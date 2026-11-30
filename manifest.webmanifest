@@ -1,8 +1,8 @@
 {
   "id": "./index.html",
-  "name": "WorldWideGames",
-  "short_name": "WWGames",
-  "description": "An Architect Industries browser gaming platform for instant-play original games.",
+  "name": "ThePlayingClub",
+  "short_name": "PlayingClub",
+  "description": "ThePlayingClub by Architect Industries — original games, 3D worlds, and classic arcade play in your browser.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

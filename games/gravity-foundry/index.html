@@ -36,7 +36,7 @@ function next(){if(li<levels.length-1){li++;load()}else{li=0;shot=0;load();flash
 });
 // A single flight produces one terminal outcome. Swept segment contacts are evaluated in
 // travel order so a fast probe cannot tunnel through a planet or claim a gate after impact.
-// This code is original to WorldWideGames; there are no imported physics dependencies.
+// This code is original to ThePlayingClub; there are no imported physics dependencies.
 function segmentHit(ax,ay,bx,by,cx,cy,r){
  const dx=bx-ax,dy=by-ay,ox=ax-cx,oy=ay-cy,A=dx*dx+dy*dy;
  if(ox*ox+oy*oy<=r*r)return 0;

@@ -88,7 +88,7 @@ let st={};
 function prefs(){try{return JSON.parse(localStorage.getItem('wwg:prefs')||'{}')}catch{return {}}}
 function tone(freq=440,dur=.06,vol=.035){const p=prefs();if(p.muted)return;try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;const a=tone.ctx||(tone.ctx=new A),o=a.createOscillator(),g=a.createGain();o.frequency.value=freq;o.type='triangle';g.gain.value=vol*Math.max(.1,Number(p.volume??.7));o.connect(g);g.connect(a.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+dur);o.stop(a.currentTime+dur)}catch{}}
 function post(event,extra={}){try{
-  // Numeric scores are interpreted as ranked runs by the unchanged WorldWideGames host.
+  // Numeric scores are interpreted as ranked runs by the unchanged ThePlayingClub host.
   // Practice wins, losses and ordinary milestones must never add competitive records.
   const ranked=event==='campaign-complete'&&st.finished&&st.won&&st.opponent===2&&st.rankedRun&&st.chainWins===3;
   const message={type:'wwg:game-event',game:GAME,gameId:GAME,event,duration:Math.max(1,Math.round((performance.now()-st.startTime)/1000)),meta:{unit:'pts',direction:'high',opponent:(st.opponent||0)+1,round:st.round,attemptScore:Math.round(st.score||0),ranked,...extra}};
