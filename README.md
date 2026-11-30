@@ -25,7 +25,7 @@ The build receipt identifies the actual source commit, game count, content-finge
 
 ## Build
 
-Requires Node.js 22 or later. `tools/asset-sources.json` records the approved URLs, byte counts and SHA-256 hashes, and `tools/fetch-public-assets.mjs` prepares the files. Seven source downloads—six official Poly Haven images and the official npm package archive for Three.js r187—produce eight runtime files totaling 7,554,421 bytes. The build verifies the resources before staging them and fails on a missing or mismatched resource. There is no esbuild transformation or dependency in the final resource pipeline.
+Requires Node.js 24.x. `tools/asset-sources.json` records the approved URLs, byte counts and SHA-256 hashes, and `tools/fetch-public-assets.mjs` prepares the files. Seven source downloads—six official Poly Haven images and the official npm package archive for Three.js r187—produce eight runtime files totaling 7,554,421 bytes. The build verifies the resources before staging them and fails on a missing or mismatched resource. There is no esbuild transformation or dependency in the final resource pipeline.
 
 ```sh
 npm run build

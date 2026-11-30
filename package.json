@@ -12,7 +12,7 @@
     "test:player": "node --test tests/player-view.test.cjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": "24.x"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1"

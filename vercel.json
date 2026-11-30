@@ -37,7 +37,8 @@
       ]
     }
   ],
-  "buildCommand": "npm run build",
+  "installCommand": "env -u npm_config_cache_dir -u NPM_CONFIG_CACHE_DIR npm ci",
+  "buildCommand": "node tools/build-public.mjs",
   "outputDirectory": "dist",
   "framework": null
 }
