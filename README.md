@@ -1,4 +1,4 @@
-# WorldWideGames
+# ThePlayingClub
 
 Original, instant-play browser games by **Architect Industries**.
 
@@ -17,8 +17,9 @@ These are actual geometry and gameplay changes. Solstice uses the self-hosted Th
 
 ## Play and verify publication
 
-- [WorldWideGames](https://worldwidegames.vercel.app/)
-- [Production release receipt](https://worldwidegames.vercel.app/release.json)
+- [ThePlayingClub (legacy production address until custom-domain activation)](https://worldwidegames.vercel.app/)
+- [Legacy production release receipt](https://worldwidegames.vercel.app/release.json)
+- **New public domain:** `theplayingclub.com` (GoDaddy registration; Vercel project-domain DNS/HTTPS verification pending).
 
 The build receipt identifies the actual source commit, game count, content-fingerprinted worker namespace and public file hashes. Confirm the receipt and executable bytes on the production domain after publication.
 

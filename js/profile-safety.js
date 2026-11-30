@@ -1,4 +1,4 @@
-/* Architect Industries · WorldWideGames homepage profile boundary.
+/* Architect Industries · ThePlayingClub homepage profile boundary.
  * Local profiles are untrusted JSON. This module performs bounded in-memory
  * normalization and supplies a truthful volatile overlay on Web Storage errors.
  * It never silently rewrites corrupted stored records on read.

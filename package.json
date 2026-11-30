@@ -1,8 +1,8 @@
 {
-  "name": "worldwidegames",
+  "name": "theplayingclub",
   "version": "499.0.0",
   "private": true,
-  "description": "Original browser games by Architect Industries",
+  "description": "ThePlayingClub original browser games by Architect Industries",
   "scripts": {
     "build": "node tools/build-public.mjs",
     "test:arcade": "node --test tests/arcade-expansion/*.cjs tests/arcade-expansion/*.mjs",

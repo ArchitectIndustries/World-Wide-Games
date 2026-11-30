@@ -1,4 +1,4 @@
-// Each WorldWideGames upgrade owns only its versioned caches. Never delete or read
+// Each ThePlayingClub upgrade owns only its versioned caches. Never delete or read
 // another app's CacheStorage buckets on a shared origin.
 const CACHE='wwg-v499-22fe7b6ba843';
 const OWNED_CACHE=/^wwg-v[0-9]+(?:-[0-9a-f]{12})?$/;

@@ -139,7 +139,7 @@ function clearSector(force=false){if(!st.active||st.finished||st.paused)return f
  const final=st.sector===SECTORS.length-1;
  const ranked=final&&st.campaignChain===st.sector;
  // Local score storage and milestone telemetry still work in practice. Only the earned
- // entire four-sector campaign submits a top-level score to WorldWideGames run history.
+ // entire four-sector campaign submits a top-level score to ThePlayingClub run history.
  post('sector-complete',undefined,{perfect,attemptScore:Math.round(st.score),ranked:false});
  if(final){if(ranked){meta.clears++;post('campaign-complete',st.score,{ranked:true})}
    else post('practice-complete',undefined,{attemptScore:Math.round(st.score),ranked:false})}

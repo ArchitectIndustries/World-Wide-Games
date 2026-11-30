@@ -19,7 +19,7 @@
   <div class="panel"><small>Jammers</small><b id="jamText">2</b><div class="bar"><i id="jamBar" style="width:100%"></i></div></div>
 </div>
 <div class="mission" id="missionText"><strong>Objective:</strong> hold HACK or E for 1.15 seconds beside each unobstructed relay, then extract. Releasing cancels progress; sprinting creates noise.</div>
-<div class="brand">Architect Industries · WorldWideGames</div>
+<div class="brand">Architect Industries · ThePlayingClub</div>
 <div class="mobile" aria-label="Touch controls">
   <button data-hold="up" aria-label="Move up">▲</button><button class="action" data-tap="hack" aria-label="Hold to hack or interact; release cancels progress" type="button">HACK</button><button class="cloak" data-tap="cloak" aria-label="Toggle cloak">CLOAK</button>
   <button data-hold="left" aria-label="Move left">◀</button><button data-hold="down" aria-label="Move down">▼</button><button data-hold="right" aria-label="Move right">▶</button>
@@ -82,7 +82,7 @@ function resize(){dpr=Math.min(2,devicePixelRatio||1);C.width=Math.round(innerWi
 function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(saved));return true}catch{warnStorage('Saving is blocked or full. Mission progress will remain available for this session, but may disappear on reload.');return false}}
 function emit(event,extra={},rankedScore=null){
  const message={type:'wwg:game-event',game:'quiet-protocol',event,duration:Math.max(1,Math.round(time)),meta:{unit:'pts',direction:'high',mission:missionIndex+1,missionName:mission?.name||'',...extra}};
- // WorldWideGames ranks ANY finite top-level score. Telemetry is never a ranked run.
+ // ThePlayingClub ranks ANY finite top-level score. Telemetry is never a ranked run.
  if(event==='mission-complete'&&Number.isSafeInteger(rankedScore)&&rankedScore>=100&&rankedScore<=7000)message.score=rankedScore;
  try{parent.postMessage(message,'*')}catch{}
 }
