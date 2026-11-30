@@ -1,6 +1,6 @@
 // Each ThePlayingClub upgrade owns only its versioned caches. Never delete or read
 // another app's CacheStorage buckets on a shared origin.
-const CACHE='wwg-v499-22fe7b6ba843';
+const CACHE='wwg-v499-21fd6ff59597';
 const OWNED_CACHE=/^wwg-v[0-9]+(?:-[0-9a-f]{12})?$/;
 const ASSETS=[
   "./",
@@ -319,6 +319,8 @@ const ASSETS=[
   "./games/verdant-echoes/index.html",
   "./games/windward-cargo/index.html",
   "./index.html",
+  "./js/analytics-init.js",
+  "./js/analytics-init.js?v499",
   "./js/app.js",
   "./js/app.js?v499",
   "./js/arcade-expansion.js",
@@ -333,6 +335,7 @@ const ASSETS=[
   "./js/player-view.js?v499",
   "./js/profile-safety.js",
   "./js/profile-safety.js?v499",
+  "./js/vercel-analytics.js",
   "./manifest.webmanifest"
 ];
 // The precache is a sealed public-resource snapshot. Never persist arbitrary
