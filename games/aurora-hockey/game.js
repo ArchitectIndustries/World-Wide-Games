@@ -210,6 +210,7 @@ function handleEvents() {
   for (const event of drainEvents(match)) {
     if (event.type === 'strike') { burst(event.x, event.y, event.player); tone(event.player === 0 ? 660 : 460, 0.06, 0.025, 0, 200); }
     else if (event.type === 'wall') tone(180, 0.035, 0.012);
+    else if (event.type === 'corner-release') { showToast('PUCK FREED', 0.65); tone(320, 0.08, 0.018); announce('The puck is free from the corner. Play continues.'); }
     else if (event.type === 'serve') { tone(440, 0.07, 0.025); hideToast(); }
     else if (event.type === 'goal') {
       trail = []; pointerTargets[0] = null; pointerTargets[1] = null;

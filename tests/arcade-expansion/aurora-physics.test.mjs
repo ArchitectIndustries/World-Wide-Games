@@ -108,4 +108,41 @@ function run(s, seconds, controls = [null, null]) { for (let i = 0; i < Math.cei
     check(s.points[0] + s.points[1] > 0, `${difficulty} sustained simulation is not score-locked`);
   }
 }
+
+// Regression: CPU corner pursuit previously pinned a puck for 5+ seconds and
+// produced over 100 phantom strikes while it remained at (50,50).
+{
+  for (const difficulty of ['easy', 'normal', 'hard']) {
+    for (const x of [RINK.left + 14, RINK.right - 14]) {
+      const s = playing('cpu', difficulty);
+      Object.assign(s.puck, { x, y: RINK.top + 14, vx: 0, vy: 0 });
+      Object.assign(s.paddles[1], { x: x < 300 ? 67 : 533, y: 67 });
+      run(s, 1.25);
+      const releases = drainEvents(s).filter(e => e.type === 'corner-release');
+      check(releases.length === 1, `${difficulty} CPU releases ${x < 300 ? 'left' : 'right'} corner exactly once`);
+      check(s.puck.y > RINK.top + 14 + 50, `${difficulty} released puck travels toward open ice`);
+      check(s.points[0] === 0 && s.points[1] === 0 && s.phase === 'playing',
+        `${difficulty} recovery preserves score and continuous play`);
+      check(s.strikes < 3, `${difficulty} recovery cannot generate phantom strike spam`);
+    }
+  }
+  const moving = playing('cpu', 'hard');
+  Object.assign(moving.puck, { x: 60, y: 75, vx: -40, vy: -20 });
+  Object.assign(moving.paddles[1], { x: 75, y: 90 });
+  run(moving, 2);
+  check(moving.puck.y > 100, 'slow arrival at the AI corner does not soft-lock');
+
+  const fast = playing('cpu', 'hard');
+  Object.assign(fast.puck, { x: 50, y: 70, vx: 500, vy: 400 });
+  run(fast, 0.2);
+  check(!drainEvents(fast).some(e => e.type === 'corner-release'),
+    'legitimate high-speed corner rebound is unchanged');
+
+  const local = playing('local');
+  Object.assign(local.puck, { x: 50, y: 50, vx: 0, vy: 0 });
+  run(local, 2);
+  check(!drainEvents(local).some(e => e.type === 'corner-release'),
+    'solo CPU recovery is disabled for two-player mode');
+}
+
 console.log(`Aurora Hockey physics: ${assertions} assertions passed.`);

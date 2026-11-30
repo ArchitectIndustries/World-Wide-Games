@@ -24,7 +24,7 @@ export function makeMatch(mode = 'cpu', difficulty = 'normal') {
       { x: 300, y: 690, vx: 0, vy: 0, r: 31 },
       { x: 300, y: 170, vx: 0, vy: 0, r: 31 }
     ],
-    ai: { x: 300, y: 145, clock: 0 }, events: [], rally: 0, longestRally: 0,
+    ai: { x: 300, y: 145, clock: 0, cornerDwell: 0, cornerRecovery: 0 }, events: [], rally: 0, longestRally: 0,
     strikes: 0, maxSpeed: 0, hitCooldown: 0, winner: null
   };
   return state;
@@ -57,6 +57,19 @@ function movePaddle(state, index, input, dt, speed) {
 
 function aiInput(state, dt) {
   const level = DIFFICULTIES[state.difficulty], ai = state.ai, p = state.puck;
+  // A puck against both top rails cannot be hit from behind. Retreat to
+  // clear space rather than attempting to occupy the unreachable corner.
+  if (ai.cornerRecovery > 0) {
+    ai.cornerRecovery = Math.max(0, ai.cornerRecovery - dt);
+    ai.clock = 0;
+    return { x: p.x < W / 2 ? 208 : W - 208, y: 178 };
+  }
+  const cornerPocket = p.y < RINK.top + 95 &&
+    (p.x < RINK.left + 95 || p.x > RINK.right - 95);
+  if (cornerPocket && Math.hypot(p.vx, p.vy) < 220) {
+    ai.clock = 0;
+    return { x: p.x < W / 2 ? 208 : W - 208, y: 178 };
+  }
   ai.clock -= dt;
   if (ai.clock <= 0) {
     ai.clock = level.reaction;
@@ -82,6 +95,28 @@ function capPuck(p) {
   if (speed > PUCK_MAX) { p.vx *= PUCK_MAX / speed; p.vy *= PUCK_MAX / speed; }
   // A slight vertical bias avoids permanent perfectly horizontal rallies.
   if (Math.abs(p.vy) < 42 && Math.abs(p.vx) > 150) p.vy = (p.vy >= 0 ? 1 : -1) * 42;
+}
+
+// A near-stationary puck held against two rails can have no reachable
+// legal striker angle. After the CPU has cleared its mallet, let the rounded
+// corner bank the puck back into play. Never award a score or restart a serve.
+function releaseTrappedCorner(state, dt) {
+  if (state.mode !== 'cpu') return;
+  const p = state.puck, ai = state.ai;
+  const trapped = p.y <= RINK.top + p.r + 72 &&
+    (p.x <= RINK.left + p.r + 72 || p.x >= RINK.right - p.r - 72) &&
+    Math.hypot(p.vx, p.vy) < 100;
+  if (!trapped) { ai.cornerDwell = 0; return; }
+  ai.cornerDwell += dt;
+  if (ai.cornerDwell < 0.9) return;
+  const pad = state.paddles[1];
+  if (Math.hypot(pad.x - p.x, pad.y - p.y) < pad.r + p.r + 20) return;
+  p.vx = (p.x < W / 2 ? 1 : -1) * 235;
+  p.vy = 290;
+  ai.cornerDwell = 0;
+  ai.cornerRecovery = 0.6;
+  ai.clock = 0;
+  state.events.push({ type: 'corner-release', x: p.x, y: p.y });
 }
 
 function contact(state, cx, cy, radius, vx = 0, vy = 0, player = -1) {
@@ -118,7 +153,7 @@ function point(state, scorer) {
   Object.assign(state.puck, { x: W / 2, y: H / 2, vx: 0, vy: 0, lastHit: -1 });
   Object.assign(state.paddles[0], { x: 300, y: 690, vx: 0, vy: 0 });
   Object.assign(state.paddles[1], { x: 300, y: 170, vx: 0, vy: 0 });
-  state.ai.clock = 0;
+  state.ai.clock = 0; state.ai.cornerDwell = 0; state.ai.cornerRecovery = 0;
 }
 
 function physics(state, inputs, dt) {
@@ -154,6 +189,7 @@ function physics(state, inputs, dt) {
     if (p.y > RINK.bottom + p.r) { point(state, 1); return; }
   }
   capPuck(p);
+  releaseTrappedCorner(state, dt);
   if (wall && state.hitCooldown <= 0) { state.events.push({ type: 'wall', x: p.x, y: p.y }); state.hitCooldown = 0.025; }
 }
 
