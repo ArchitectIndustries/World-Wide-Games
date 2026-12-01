@@ -1,0 +1,59 @@
+name: Catalog gameplay QA
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  focused-regressions:
+    # Standard hosted runners for a public repository only; no paid/private runner.
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Structural and deterministic gameplay checks
+        run: |
+          node --version
+          node --test tests/qa-regression/*.test.cjs tests/orbit-breaker-terminal.test.cjs tests/arcade-expansion/aurora-physics.test.mjs
+          node tests/recovery-specialist/lattice-menu.cjs
+
+  browser-interactions:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Browser smoke on local source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/tpc-qa"
+          source "$RUNNER_TEMP/tpc-qa/bin/activate"
+          python -m pip install --only-binary=:all: --no-deps playwright==1.57.0 greenlet==3.5.1 pyee==13.0.1 typing-extensions==4.16.0
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -x "$CHROME_BIN"
+          "$CHROME_BIN" --version
+          python -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/tpc-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:8765/games/lattice-armada/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/games/lattice-armada/index.html >/dev/null
+          python tests/qa-regression/catalog-browser.py --base http://127.0.0.1:8765
