@@ -10,7 +10,7 @@ Baseline `6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3` (v499 plus later merges). 92
 | archive-alchemist | Not yet examined in this ledger | No |
 | ashen-covenant | Not yet examined in this ledger | No |
 | ashfall-caravan | Not yet examined in this ledger | No |
-| astral-menagerie | Controller inspected; historical deterministic tests in #14 (merged); additional starter/input fix #18 (draft), 6/6 previously recorded; desktop/narrow source browser smoke passed in run 46796673292 at PR #20 head 950aaf6; not the repair candidate or live | No |
+| astral-menagerie | Exact #18 local-source browser acceptance passed (2 viewports); preview blocked; existing production baseline browser smoke passed in run 46818620703 | Yes - interaction smoke only, main 6964c21 |
 | atlas-below | Not yet examined in this ledger | No |
 | aurora-hockey | Corner-pin #13 merged; historical engine assertions and targeted simulations; 1,662 physics assertions passed again in run 46796673292, no fresh browser gameplay | No |
 | bastion-bloom | Not yet examined in this ledger | No |
@@ -44,7 +44,7 @@ Baseline `6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3` (v499 plus later merges). 92
 | ironlight-breach | Not yet examined in this ledger | No |
 | kiteglass-drift | Not yet examined in this ledger | No |
 | lantern-line | Not yet examined in this ledger | No |
-| lattice-armada | Controller inspected; historical menu repair retained; repeat-key fix #19 (draft), 5/5 previously recorded; desktop/narrow source browser smoke passed in run 46796673292 at PR #20 head 950aaf6; not the repair candidate or live | No |
+| lattice-armada | Exact #19 local-source browser acceptance passed (2 viewports); preview blocked; existing production baseline browser smoke passed in run 46818620703 | Yes - interaction smoke only, main 6964c21 |
 | lightline-circuit | Not yet examined in this ledger | No |
 | lumen-relay | Not yet examined in this ledger | No |
 | mirrormesh-relay | Not yet examined in this ledger | No |
@@ -54,7 +54,7 @@ Baseline `6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3` (v499 plus later merges). 92
 | mothlight-museum | Not yet examined in this ledger | No |
 | neon-serpent | Not yet examined in this ledger | No |
 | neon-stack | Not yet examined in this ledger | No |
-| orbit-breaker | Controller inspected; terminal ordering #11 merged; 7 prior deterministic cases; desktop/narrow source browser smoke passed in run 46796673292 at PR #20 head 950aaf6; not the repair candidate or live | No |
+| orbit-breaker | Merged #11; existing production baseline browser smoke passed in both viewports in run 46818620703 | Yes - interaction smoke only, main 6964c21 |
 | orchard-slice | Not yet examined in this ledger | No |
 | parallax-accord | Not yet examined in this ledger | No |
 | polyforge-studio | Not yet examined in this ledger | No |
@@ -106,3 +106,17 @@ PR #20 adds the source-only workflow and six browser interaction cases for the t
 Canonical main remains `6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3` (compare API identical). Vercel status success. At PR #20 head `950aaf626cdffffdafffe985e2056e3d56ea6870`, [Actions run 46796673292](https://github.com/ArchitectIndustries/World-Wide-Games/actions/runs/46796673292) completed both jobs successfully: 13 Node test cases passed, 93 HTML pages / 83 inline scripts / 164 local dependencies structurally checked, 1,662 Aurora physics assertions, all six browser scenarios passed using Chrome 158.0.8127.36. Browser job 143172384436 logs explicitly report six passes. This is baseline source smoke with service workers blocked, not proof of full campaigns, preview or production.
 
 New harness extension `4b69b96e429d1aa6edfec82be408229dcf2bd862` adds repair-specific checks (mandatory Astral starter/inert controls/focus/repeat and Lattice repeated restart versus fresh restart), exact served HTML SHA-256, and deployed receipt commit/sourceDirty/catalog/hash checks. Workflow update `934fb8d8c9cac7dab23b69b7bd157f36cc6f9919` adds temporary PR-20-only acceptance lanes for the exact #18 head `4ae5e76b267b0f2b828276ebad62ec3392f6ec8e`, #19 head `b30d5f9fb59fbcda8a907742a4b4103f2a961421`, and pinned main production. Both existing repair branches remain untouched. The new tests have been authored and read back, not yet observed passing. No external runtime code, assets or dependencies added. Public repository standard runners only, no preview protection bypass. Remove the pinned temporary lanes after recording their results, retain the reusable harness options. Public web retrieval of the legacy receipt, custom domain and PR20 preview unsuccessful; v500/v501 branch and targeted Library searches returned no matches. No merge or live verification claimed. Next: inspect the new Actions job logs, resolve attributable failures, verify candidate preview and remaining release-critical gameplay/cache gates; do not conflate prior baseline pass with new acceptance.
+
+
+## December 2, 2026 — exact repair acceptance and production smoke
+
+Evidence: [Actions run 46818620703](https://github.com/ArchitectIndustries/World-Wide-Games/actions/runs/46818620703), QA head `59820ccfd09cd26dd5cc4d68b9e80ff7892616fa`. This supplements the dated inventory above, not a full-catalog playthrough.
+
+- Production job 143246469806: public legacy host receipt matched main `6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3`; 92 unique game registrations, Cyber Wars present. Actual served game HTML SHA-256 matched exact checkout for Astral Menagerie, Lattice Armada and Orbit Breaker; all six desktop/narrow interaction scenarios passed. Service workers were blocked by the harness; full campaigns and physical mobile devices remain unverified.
+- Astral PR #18 head `4ae5e76b267b0f2b828276ebad62ec3392f6ec8e`: job 143246469781 exact checkout, 7 Node subtests (including structural guard) and 2 actual local-source browser scenarios passed. Preview receipt failed JSON decoding before gameplay.
+- Lattice PR #19 head `b30d5f9fb59fbcda8a907742a4b4103f2a961421`: job 143246469810 exact checkout, 6 Node subtests (including structural guard) and 2 actual local-source browser scenarios passed. Preview receipt failed JSON decoding before gameplay.
+- Both preview failures remain release blockers; HTTP success alone is not identity. Protection/login redirect is a plausible cause, not established. Vercel project lookup under the existing team returned 404; no project, credentials, protection or domain settings changed.
+- QA commit `f575cf8701c155f416bc3b0e47f0e4d270162035` improves receipt diagnostics: do not follow redirects, classify HTTP access failure versus non-JSON/malformed response without logging response bodies or headers containing secrets. Nine local simulated-response checks passed. Actual hosted rerun pending at this writing. Keep preview gates intact and do not merge either repair until qualified.
+- Exact v500/v501 title and branch searches returned no match. No historical build reconstructed. New domain remains independently unverified.
+
+Reference: Vercel deployment protection documentation (updated Jan 7, 2026), https://vercel.com/docs/deployment-protection. Its standard protection model may allow public production while requiring authorized preview access; no protection bypass has been configured.
