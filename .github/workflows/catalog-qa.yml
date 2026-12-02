@@ -1,0 +1,164 @@
+name: Catalog gameplay QA
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  focused-regressions:
+    # Standard hosted runners for a public repository only; no paid/private runner.
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Structural and deterministic gameplay checks
+        run: |
+          node --version
+          node --test tests/qa-regression/*.test.cjs tests/orbit-breaker-terminal.test.cjs tests/arcade-expansion/aurora-physics.test.mjs
+          node tests/recovery-specialist/lattice-menu.cjs
+
+  browser-interactions:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Browser smoke on local source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/tpc-qa"
+          source "$RUNNER_TEMP/tpc-qa/bin/activate"
+          python -m pip install --only-binary=:all: --no-deps playwright==1.57.0 greenlet==3.5.1 pyee==13.0.1 typing-extensions==4.16.0
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -x "$CHROME_BIN"
+          "$CHROME_BIN" --version
+          python -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/tpc-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:8765/games/lattice-armada/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/games/lattice-armada/index.html >/dev/null
+          python tests/qa-regression/catalog-browser.py --base http://127.0.0.1:8765
+
+  # Temporary acceptance lane for the four existing isolated repair PRs.
+  # Keep this limited to PR 20; remove the pinned matrix after recording its
+  # evidence. Ordinary PRs continue to run the two general QA jobs above.
+  repair-acceptance:
+    if: github.event.repository.private == false && github.event.pull_request.number == 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - game: astral-menagerie
+            ref: 4ae5e76b267b0f2b828276ebad62ec3392f6ec8e
+            test: tests/qa-regression/astral-starter-pointer.test.cjs
+            preview: https://worldwidegames-git-fix-astral-start-10cd35-architect-industries.vercel.app
+          - game: lattice-armada
+            ref: b30d5f9fb59fbcda8a907742a4b4103f2a961421
+            test: tests/qa-regression/lattice-repeat.test.cjs
+            preview: https://worldwidegames-git-fix-lattice-arma-763afd-architect-industries.vercel.app
+          - game: aurora-hockey
+            ref: 08d64ef261ae6ae87822b3ce24e474237dbe9058
+            test: tests/qa-regression/aurora-key-lifecycle.test.cjs
+            preview: https://worldwidegames-git-fix-aurora-key-l-d6c2f6-architect-industries.vercel.app
+          - game: orbit-breaker
+            ref: 49d364b59b5627e910ee007d0e02ec9c7f9f5101
+            test: tests/qa-regression/orbit-input-lifecycle.test.cjs
+            preview: https://worldwidegames-git-fix-orbit-input-555e3b-architect-industries.vercel.app
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ matrix.ref }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Exact candidate identity and deterministic regression
+        env:
+          EXPECTED: ${{ matrix.ref }}
+          TEST_PATH: ${{ matrix.test }}
+        run: |
+          set -euo pipefail
+          cd candidate
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          node --test "$TEST_PATH" tests/qa-regression/catalog-syntax.test.cjs
+          if [ "${{ matrix.game }}" = aurora-hockey ]; then
+            node --test tests/arcade-expansion/aurora-physics.test.mjs
+          elif [ "${{ matrix.game }}" = orbit-breaker ]; then
+            node --test tests/orbit-breaker-terminal.test.cjs
+          fi
+      - name: Install pinned browser harness dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tpc-qa"
+          "$RUNNER_TEMP/tpc-qa/bin/python" -m pip install --only-binary=:all: --no-deps playwright==1.57.0 greenlet==3.5.1 pyee==13.0.1 typing-extensions==4.16.0
+      - name: Play exact candidate checkout
+        env:
+          GAME: ${{ matrix.game }}
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome)"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory candidate > "$RUNNER_TEMP/tpc-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS "http://127.0.0.1:8765/games/$GAME/index.html" >/dev/null; then break; fi
+            sleep 1
+          done
+          "$RUNNER_TEMP/tpc-qa/bin/python" tests/qa-regression/catalog-browser.py --base http://127.0.0.1:8765 --game "$GAME" --candidate-checks --expected-root candidate
+      - name: Verify exact deployed preview receipt and play
+        env:
+          GAME: ${{ matrix.game }}
+          EXPECTED: ${{ matrix.ref }}
+          PREVIEW: ${{ matrix.preview }}
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome)"
+          "$RUNNER_TEMP/tpc-qa/bin/python" tests/qa-regression/catalog-browser.py --base "$PREVIEW" --game "$GAME" --candidate-checks --expected-root candidate --expected-commit "$EXPECTED"
+
+  deployed-baseline:
+    if: github.event.repository.private == false && github.event.pull_request.number == 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3
+          path: production
+          persist-credentials: false
+      - name: Verify public production receipt and play
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/tpc-qa"
+          source "$RUNNER_TEMP/tpc-qa/bin/activate"
+          python -m pip install --only-binary=:all: --no-deps playwright==1.57.0 greenlet==3.5.1 pyee==13.0.1 typing-extensions==4.16.0
+          export CHROME_BIN="$(command -v google-chrome)"
+          test "$(git -C production rev-parse HEAD)" = 6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3
+          python tests/qa-regression/catalog-browser.py --base https://worldwidegames.vercel.app --expected-root production --expected-commit 6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3
