@@ -11,12 +11,35 @@ def hidden(page, selector):
     assert overlay.evaluate('el => !el.contains(document.elementFromPoint(innerWidth/2, innerHeight/2))'), f'{selector} intercepts center'
 
 
+# Lattice deliberately encloses game state in an IIFE. Observe the actual
+# rendered ship instead of assuming a public mutable debug variable.
+LATTICE_SHIP_X = """() => {
+    const canvas = document.querySelector('#game');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    const scale = Math.min(w / 960, h / 600);
+    const top = Math.floor((h - 600 * scale) / 2 + 480 * scale);
+    const bottom = Math.min(h, Math.ceil((h - 600 * scale) / 2 + 560 * scale));
+    const pixels = ctx.getImageData(0, top, w, bottom - top).data;
+    let sum = 0, count = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] === 230 && pixels[i+1] === 251 && pixels[i+2] === 255 && pixels[i+3] === 255) {
+            sum += (i / 4) % w;
+            count++;
+        }
+    }
+    return count >= 8 ? sum / count / (w / innerWidth) : null;
+}"""
+
+
 def lattice(page, mobile):
     expect(page.locator('#launchBtn')).to_be_visible()
     page.locator('#launchBtn').click()
     hidden(page, '#menu')
-    page.wait_for_function('st.active && !st.paused')
-    x = page.evaluate('st.ship.x')
+    expect(page.locator('#pauseBtn')).to_have_text('Pause')
+    expect(page.locator('#hullHud')).to_have_text('4')
+    page.wait_for_function(f'() => ({LATTICE_SHIP_X})() !== null', polling=100)
+    x = page.evaluate(LATTICE_SHIP_X)
     if mobile:
         button = page.locator('[data-key="ArrowRight"]')
         expect(button).to_be_visible()
@@ -27,7 +50,7 @@ def lattice(page, mobile):
     else:
         page.keyboard.down('ArrowRight')
     try:
-        page.wait_for_function('x => st.ship.x > x+3', arg=x, timeout=3000)
+        page.wait_for_function(f'x => {{ const current = ({LATTICE_SHIP_X})(); return current !== null && current > x+3; }}', arg=x, timeout=3000, polling=100)
     finally:
         if mobile:
             page.mouse.up()
@@ -35,13 +58,21 @@ def lattice(page, mobile):
             page.keyboard.up('ArrowRight')
     page.locator('#pauseBtn').click()
     expect(page.locator('#resumeBtn')).to_be_visible()
-    page.wait_for_function('st.paused')
+    expect(page.locator('#pauseBtn')).to_have_text('Paused')
+    paused_x = page.evaluate(LATTICE_SHIP_X)
+    assert paused_x is not None
+    page.keyboard.down('ArrowRight')
+    page.wait_for_timeout(150)
+    page.keyboard.up('ArrowRight')
+    assert abs(page.evaluate(LATTICE_SHIP_X) - paused_x) < 1, 'ship moved while paused'
     page.locator('#resumeBtn').click()
     hidden(page, '#menu')
-    page.wait_for_function('st.active && !st.paused')
+    expect(page.locator('#pauseBtn')).to_have_text('Pause')
     page.keyboard.press('r')
     hidden(page, '#menu')
-    page.wait_for_function('st.active && !st.paused && st.score===0')
+    expect(page.locator('#hullHud')).to_have_text('4')
+    expect(page.locator('#scoreHud')).to_have_text('0')
+    page.wait_for_function(f'() => {{ const current = ({LATTICE_SHIP_X})(); return current !== null && Math.abs(current-innerWidth/2)<3; }}', polling=100)
 
 
 def astral(page, mobile):
