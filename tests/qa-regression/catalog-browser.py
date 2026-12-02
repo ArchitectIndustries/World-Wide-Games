@@ -178,6 +178,115 @@ def candidate_astral_after(page, mobile):
         page.keyboard.up('ArrowRight')
 
 
+# Aurora is an ES module: observe the actual rendered paddle rings, not private
+# controller state. Limit sampling to the horizontal test lanes, away from rails.
+AURORA_PADDLE_X = """player => {
+    const c = document.querySelector('#rink'), ctx = c.getContext('2d');
+    const sx = c.width/600, sy = c.height/860;
+    const x0 = Math.floor(85*sx), y0 = Math.floor((player === 0 ? 645 : 125)*sy);
+    const w = Math.floor(430*sx), h = Math.floor(90*sy);
+    const data = ctx.getImageData(x0,y0,w,h).data;
+    let sum = 0, n = 0;
+    for (let i=0; i<data.length; i+=4) {
+        const [r,g,b] = [data[i],data[i+1],data[i+2]];
+        const match = player === 0 ? r<140 && g>205 && b>180 : r>225 && g>105 && g<175 && b>95 && b<175;
+        if (match) { sum += x0+(i/4)%w; n++; }
+    }
+    return n>=8 ? sum/n/sx : null;
+}"""
+
+
+def aurora_x(page, player):
+    return page.evaluate(AURORA_PADDLE_X, player)
+
+
+def aurora_wait_x(page, player, threshold, direction=1):
+    page.wait_for_function(
+        f'([player,threshold,direction]) => {{ const x=({AURORA_PADDLE_X})(player); return x!==null && direction*(x-threshold)>0; }}',
+        arg=[player, threshold, direction], timeout=3000, polling=50)
+
+
+def aurora(page, mobile):
+    expect(page.locator('#start')).to_have_text('Start match')
+    page.locator('input[value="local"]').check()
+    page.locator('#start').click()
+    hidden(page, '#overlay')
+    expect(page.locator('#player-score')).to_have_text('0')
+    expect(page.locator('#rival-score')).to_have_text('0')
+    expect(page.locator('#player-name')).to_have_text('CYAN')
+    for player, key in [(0, 'ArrowRight'), (1, 'a')]:
+        page.wait_for_function(f'p => ({AURORA_PADDLE_X})(p)!==null', arg=player)
+        x = aurora_x(page, player)
+        direction = 1 if player == 0 else -1
+        page.keyboard.down(key)
+        try:
+            aurora_wait_x(page, player, x+direction*20, direction)
+        finally:
+            page.keyboard.up(key)
+    page.locator('#pause').click()
+    expect(page.locator('#overlay')).to_be_visible()
+    before = [aurora_x(page, i) for i in range(2)]
+    scores = [page.locator(s).inner_text() for s in ('#player-score','#rival-score')]
+    page.keyboard.down('ArrowRight')
+    page.wait_for_timeout(160)
+    page.keyboard.up('ArrowRight')
+    assert all(a is not None and b is not None and abs(a-b)<2 for a,b in zip(before,[aurora_x(page,i) for i in range(2)])), 'paddle moved while paused'
+    assert scores == [page.locator(s).inner_text() for s in ('#player-score','#rival-score')], 'score changed while paused'
+    page.locator('#start').click()
+    hidden(page, '#overlay')
+    page.keyboard.press('r')
+    expect(page.locator('#player-score')).to_have_text('0')
+    expect(page.locator('#rival-score')).to_have_text('0')
+    page.wait_for_function(f'() => [0,1].every(p => {{ const x=({AURORA_PADDLE_X})(p); return x!==null && Math.abs(x-300)<5; }})')
+    # Native mouse pointer events, including in emulated narrow layout.
+    box = page.locator('#rink').bounding_box()
+    assert box is not None
+    page.mouse.move(box['x']+box['width']*420/600, box['y']+box['height']*690/860)
+    page.mouse.down()
+    try:
+        aurora_wait_x(page, 0, 330)
+    finally:
+        page.mouse.up()
+    page.keyboard.press('r')
+    hidden(page, '#overlay')
+
+
+def candidate_aurora(page, mobile):
+    # Restart leaves the original directional key physically held; repeating it
+    # must not repopulate the cleared input. Check both players independently.
+    for player, key in [(0, 'ArrowRight'), (1, 'd')]:
+        page.keyboard.press('r')
+        page.keyboard.down(key)
+        try:
+            aurora_wait_x(page, player, 320)
+            page.keyboard.press('p')
+            expect(page.locator('#overlay')).to_be_visible()
+            page.locator('#start').click()
+            hidden(page, '#overlay')
+            before = aurora_x(page, player)
+            assert before is not None
+            page.keyboard.down(key)
+            page.wait_for_timeout(180)
+            after = aurora_x(page, player)
+            assert after is not None and abs(after-before)<3, 'stale repeat revived movement after resume'
+        finally:
+            page.keyboard.up(key)
+        # Fresh press must still work.
+        page.keyboard.down(key)
+        try:
+            aurora_wait_x(page, player, before+12)
+        finally:
+            page.keyboard.up(key)
+    page.keyboard.press('r')
+    hidden(page, '#overlay')
+
+
+def game_paths(game):
+    prefix = f'games/{game}/'
+    names = ['index.html', 'game.js', 'engine.js', 'style.css'] if game == 'aurora-hockey' else ['index.html']
+    return [prefix+name for name in names]
+
+
 def decode_receipt(response):
     # Do not follow authentication redirects or log response bodies, URLs or cookies.
     media = response.headers.get('content-type', '').split(';', 1)[0].strip().lower()
@@ -212,9 +321,11 @@ def verify_receipt(browser, base, expected_commit, expected_root, games):
         assert len(ids) == len(set(ids)) == receipt['catalogCount'], 'invalid catalog registration count'
         assert len(ids) >= 92 and 'cyber-wars' in ids, 'established catalog not retained'
         for game in games:
-            relative = f'games/{game}/index.html'
-            expected = hashlib.sha256((expected_root / relative).read_bytes()).hexdigest()
-            assert receipt['sha256'][relative] == expected, f'receipt hash mismatch: {relative}'
+            for relative in game_paths(game):
+                expected = hashlib.sha256((expected_root / relative).read_bytes()).hexdigest()
+                assert receipt['sha256'][relative] == expected, f'receipt hash mismatch: {relative}'
+                served = request.request.get(f'{base}/{relative}', timeout=15000, max_redirects=0)
+                assert served.ok and hashlib.sha256(served.body()).hexdigest() == expected, f'deployed bytes mismatch: {relative}'
         print('Verified receipt:', expected_commit, len(ids), 'unique registrations', flush=True)
     finally:
         request.close()
@@ -224,16 +335,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--base', required=True)
     parser.add_argument('--chrome', default=os.getenv('CHROME_BIN'))
-    parser.add_argument('--game', choices=['lattice-armada', 'astral-menagerie', 'orbit-breaker'])
+    parser.add_argument('--game', choices=['lattice-armada', 'astral-menagerie', 'orbit-breaker', 'aurora-hockey'])
     parser.add_argument('--candidate-checks', action='store_true')
     parser.add_argument('--expected-root', type=Path)
     parser.add_argument('--expected-commit')
     args = parser.parse_args()
     if args.expected_commit and not args.expected_root:
         parser.error('--expected-commit requires --expected-root')
-    if args.candidate_checks and args.game not in ('lattice-armada', 'astral-menagerie'):
+    if args.candidate_checks and args.game not in ('lattice-armada', 'astral-menagerie', 'aurora-hockey'):
         parser.error('--candidate-checks requires a supported repair game')
-    games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit)]
+    games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit), ('aurora-hockey', aurora)]
     if args.game:
         games = [(game, play) for game, play in games if game == args.game]
     failures = []
@@ -257,6 +368,9 @@ def main():
                         if args.expected_root:
                             expected = (args.expected_root / 'games' / game / 'index.html').read_bytes()
                             assert hashlib.sha256(response.body()).digest() == hashlib.sha256(expected).digest(), 'served game bytes differ from exact checkout'
+                            for relative in game_paths(game)[1:]:
+                                asset = context.request.get(f'{args.base.rstrip(chr(47))}/{relative}', timeout=15000, max_redirects=0)
+                                assert asset.ok and hashlib.sha256(asset.body()).digest() == hashlib.sha256((args.expected_root / relative).read_bytes()).digest(), f'served asset bytes differ: {relative}'
                         if args.candidate_checks and game == 'astral-menagerie':
                             candidate_astral_start(page)
                         play(page, mobile)
@@ -265,6 +379,8 @@ def main():
                                 candidate_lattice(page, mobile)
                             elif game == 'astral-menagerie':
                                 candidate_astral_after(page, mobile)
+                            elif game == 'aurora-hockey':
+                                candidate_aurora(page, mobile)
                         assert not errors, '; '.join(errors)
                         print('PASS', name, flush=True)
                     except Exception as exc:
