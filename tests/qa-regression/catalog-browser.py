@@ -178,13 +178,34 @@ def candidate_astral_after(page, mobile):
         page.keyboard.up('ArrowRight')
 
 
+def decode_receipt(response):
+    # Do not follow authentication redirects or log response bodies, URLs or cookies.
+    media = response.headers.get('content-type', '').split(';', 1)[0].strip().lower()
+    media_label = 'json' if media == 'application/json' or media.endswith('+json') else 'html' if media == 'text/html' else 'other/missing'
+    detail = f'HTTP {response.status}, content-type={media_label}'
+    if 300 <= response.status < 400:
+        raise AssertionError(f'release receipt redirected ({detail}); preview access or routing must be verified')
+    if response.status in (401, 403):
+        raise AssertionError(f'release receipt access denied ({detail}); authorized preview access required')
+    if not response.ok:
+        raise AssertionError(f'release receipt unavailable ({detail})')
+    if media_label != 'json':
+        raise AssertionError(f'release receipt not JSON ({detail}); possible protection page or wrong route')
+    try:
+        receipt = response.json()
+    except ValueError:
+        raise AssertionError(f'release receipt malformed JSON ({detail})') from None
+    if not isinstance(receipt, dict):
+        raise AssertionError(f'release receipt must be a JSON object ({detail})')
+    return receipt
+
+
 def verify_receipt(browser, base, expected_commit, expected_root, games):
     # An HTTP 200 or deployment status is not proof of identity.
     request = browser.new_context(service_workers='block')
     try:
-        response = request.request.get(f'{base}/release.json', timeout=15000)
-        assert response.ok, f'release receipt HTTP {response.status}'
-        receipt = response.json()
+        response = request.request.get(f'{base}/release.json', timeout=15000, max_redirects=0)
+        receipt = decode_receipt(response)
         assert receipt.get('commit') == expected_commit, f'receipt commit mismatch: {receipt.get("commit")}'
         assert receipt.get('sourceDirty') is False, 'release receipt reports dirty source'
         ids = [game['id'] for game in receipt['games']]
