@@ -58,7 +58,7 @@ jobs:
           curl -fsS http://127.0.0.1:8765/games/lattice-armada/index.html >/dev/null
           python tests/qa-regression/catalog-browser.py --base http://127.0.0.1:8765
 
-  # Temporary acceptance lane for the two existing isolated repair PRs.
+  # Temporary acceptance lane for the three existing isolated repair PRs.
   # Keep this limited to PR 20; remove the pinned matrix after recording its
   # evidence. Ordinary PRs continue to run the two general QA jobs above.
   repair-acceptance:
@@ -78,6 +78,10 @@ jobs:
             ref: b30d5f9fb59fbcda8a907742a4b4103f2a961421
             test: tests/qa-regression/lattice-repeat.test.cjs
             preview: https://worldwidegames-git-fix-lattice-arma-763afd-architect-industries.vercel.app
+          - game: aurora-hockey
+            ref: 08d64ef261ae6ae87822b3ce24e474237dbe9058
+            test: tests/qa-regression/aurora-key-lifecycle.test.cjs
+            preview: https://worldwidegames-git-fix-aurora-key-l-d6c2f6-architect-industries.vercel.app
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -99,6 +103,9 @@ jobs:
           cd candidate
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           node --test "$TEST_PATH" tests/qa-regression/catalog-syntax.test.cjs
+          if [ "${{ matrix.game }}" = aurora-hockey ]; then
+            node --test tests/arcade-expansion/aurora-physics.test.mjs
+          fi
       - name: Install pinned browser harness dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/tpc-qa"
