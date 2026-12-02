@@ -281,10 +281,71 @@ def candidate_aurora(page, mobile):
     hidden(page, '#overlay')
 
 
+def candidate_orbit(page, mobile):
+    # Use ordinary keyboard events and read-only controller observations.
+    # No fabricated terminal state; loss-to-retry remains a separate gate.
+    page.keyboard.press('r')
+    page.keyboard.down('p')
+    try:
+        assert page.evaluate('paused'), 'first pause did not suspend play'
+        page.keyboard.down('p')
+        assert page.evaluate('paused'), 'held pause toggled play'
+    finally:
+        page.keyboard.up('p')
+    page.keyboard.press('p')
+    assert not page.evaluate('paused'), 'fresh pause press did not resume'
+
+    page.keyboard.down('r')
+    try:
+        page.keyboard.down('ArrowRight')
+        try:
+            page.wait_for_function('() => player.x > W/2+15', timeout=3000)
+        finally:
+            page.keyboard.up('ArrowRight')
+        page.keyboard.down('r')
+        assert page.evaluate('player.x > W/2+10'), 'held restart erased movement'
+    finally:
+        page.keyboard.up('r')
+    page.keyboard.press('r')
+    assert page.evaluate('Math.abs(player.x-W/2)<2'), 'fresh restart did not center ship'
+
+    page.keyboard.down('ArrowRight')
+    page.keyboard.down('Space')
+    try:
+        page.wait_for_function('() => player.x > W/2+8 && lastShot > 0', timeout=3000)
+        page.keyboard.press('p')
+        assert page.evaluate('paused && player.v === 0'), 'pause retained momentum'
+        page.keyboard.press('p')
+        assert not page.evaluate('paused'), 'resume failed'
+        before = page.evaluate('({x:player.x,last:lastShot})')
+        page.keyboard.down('ArrowRight')
+        page.keyboard.down('Space')
+        page.wait_for_timeout(180)
+        after = page.evaluate('({x:player.x,last:lastShot,right:!!keys.right,fire:!!keys.primary})')
+        assert abs(after['x']-before['x']) < 1 and not after['right'], 'stale repeat revived movement'
+        assert after['last'] == before['last'] and not after['fire'], 'stale repeat revived firing'
+    finally:
+        page.keyboard.up('ArrowRight')
+        page.keyboard.up('Space')
+    page.keyboard.down('ArrowRight')
+    page.keyboard.down('Space')
+    try:
+        page.wait_for_function('b => player.x > b.x+3 && lastShot > b.last', arg=before, timeout=3000)
+    finally:
+        page.keyboard.up('ArrowRight')
+        page.keyboard.up('Space')
+    page.keyboard.press('r')
+    expect(page.locator('#hp')).to_have_text('3 / 3')
+    expect(page.locator('#sec')).to_have_text('1 / 3')
+
+
 def game_paths(game):
     prefix = f'games/{game}/'
     names = ['index.html', 'game.js', 'engine.js', 'style.css'] if game == 'aurora-hockey' else ['index.html']
-    return [prefix+name for name in names]
+    paths = [prefix+name for name in names]
+    if game == 'orbit-breaker':
+        paths.append('assets/wwg-input.js')
+    return paths
 
 
 def decode_receipt(response):
@@ -342,7 +403,7 @@ def main():
     args = parser.parse_args()
     if args.expected_commit and not args.expected_root:
         parser.error('--expected-commit requires --expected-root')
-    if args.candidate_checks and args.game not in ('lattice-armada', 'astral-menagerie', 'aurora-hockey'):
+    if args.candidate_checks and args.game not in ('lattice-armada', 'astral-menagerie', 'aurora-hockey', 'orbit-breaker'):
         parser.error('--candidate-checks requires a supported repair game')
     games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit), ('aurora-hockey', aurora)]
     if args.game:
@@ -381,6 +442,8 @@ def main():
                                 candidate_astral_after(page, mobile)
                             elif game == 'aurora-hockey':
                                 candidate_aurora(page, mobile)
+                            elif game == 'orbit-breaker':
+                                candidate_orbit(page, mobile)
                         assert not errors, '; '.join(errors)
                         print('PASS', name, flush=True)
                     except Exception as exc:
