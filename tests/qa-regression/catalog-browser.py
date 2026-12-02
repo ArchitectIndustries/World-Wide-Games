@@ -1,6 +1,8 @@
 """Interaction smoke, not a full campaign or release qualification. Python 3.10+."""
 import argparse
+import hashlib
 import os
+from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 
@@ -119,17 +121,108 @@ def orbit(page, mobile):
     expect(page.locator('#sec')).to_have_text('1 / 3')
 
 
+def candidate_lattice(page, mobile):
+    # Playwright's second down on an already-held key sets KeyboardEvent.repeat.
+    # Keep R held while steering, then repeat R: the ship must not reset.
+    page.keyboard.down('r')
+    try:
+        page.wait_for_function(f'() => {{ const x = ({LATTICE_SHIP_X})(); return x !== null && Math.abs(x-innerWidth/2)<3; }}', polling=100)
+        page.keyboard.down('ArrowRight')
+        try:
+            page.wait_for_function(f'() => {{ const x = ({LATTICE_SHIP_X})(); return x !== null && x>innerWidth/2+15; }}', polling=100)
+        finally:
+            page.keyboard.up('ArrowRight')
+        x = page.evaluate(LATTICE_SHIP_X)
+        page.keyboard.down('r')
+        page.wait_for_timeout(100)
+        after = page.evaluate(LATTICE_SHIP_X)
+        assert after is not None and abs(after-x)<3, 'held restart reset the displaced ship'
+    finally:
+        page.keyboard.up('r')
+    page.keyboard.press('r')
+    page.wait_for_function(f'() => {{ const x = ({LATTICE_SHIP_X})(); return x !== null && Math.abs(x-innerWidth/2)<3; }}', polling=100)
+
+
+def candidate_astral_start(page):
+    expect(page.locator('#ov')).to_be_visible()
+    expect(page.locator('#next')).to_be_hidden()
+    assert page.locator('.panel').evaluate('el => el.inert')
+    assert page.locator('.touch').evaluate('el => el.inert')
+    page.keyboard.press('Escape')
+    expect(page.locator('#ov')).to_be_visible()
+    assert page.evaluate('state.party.length') == 0
+
+
+def candidate_astral_after(page, mobile):
+    # Reload has already verified the starter. Open/close an informational
+    # overlay, verify focus restoration, and hold the same key across it.
+    page.locator('#guideBtn').click()
+    expect(page.locator('#ov')).to_be_visible()
+    assert page.locator('.panel').evaluate('el => el.inert')
+    page.keyboard.down('ArrowRight')
+    try:
+        page.locator('#next').click()
+        hidden(page, '#ov')
+        assert page.evaluate("document.activeElement.id") == 'c'
+        assert not page.locator('.panel').evaluate('el => el.inert')
+        x = page.evaluate('state.x')
+        page.keyboard.down('ArrowRight')
+        page.wait_for_timeout(150)
+        assert page.evaluate('state.x') == x, 'repeated key revived movement after modal'
+    finally:
+        page.keyboard.up('ArrowRight')
+    page.keyboard.down('ArrowRight')
+    try:
+        page.wait_for_function('x => state.x > x+3', arg=x, timeout=3000)
+    finally:
+        page.keyboard.up('ArrowRight')
+
+
+def verify_receipt(browser, base, expected_commit, expected_root, games):
+    # An HTTP 200 or deployment status is not proof of identity.
+    request = browser.new_context(service_workers='block')
+    try:
+        response = request.request.get(f'{base}/release.json', timeout=15000)
+        assert response.ok, f'release receipt HTTP {response.status}'
+        receipt = response.json()
+        assert receipt.get('commit') == expected_commit, f'receipt commit mismatch: {receipt.get("commit")}'
+        assert receipt.get('sourceDirty') is False, 'release receipt reports dirty source'
+        ids = [game['id'] for game in receipt['games']]
+        assert len(ids) == len(set(ids)) == receipt['catalogCount'], 'invalid catalog registration count'
+        assert len(ids) >= 92 and 'cyber-wars' in ids, 'established catalog not retained'
+        for game in games:
+            relative = f'games/{game}/index.html'
+            expected = hashlib.sha256((expected_root / relative).read_bytes()).hexdigest()
+            assert receipt['sha256'][relative] == expected, f'receipt hash mismatch: {relative}'
+        print('Verified receipt:', expected_commit, len(ids), 'unique registrations', flush=True)
+    finally:
+        request.close()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--base', required=True)
     parser.add_argument('--chrome', default=os.getenv('CHROME_BIN'))
+    parser.add_argument('--game', choices=['lattice-armada', 'astral-menagerie', 'orbit-breaker'])
+    parser.add_argument('--candidate-checks', action='store_true')
+    parser.add_argument('--expected-root', type=Path)
+    parser.add_argument('--expected-commit')
     args = parser.parse_args()
+    if args.expected_commit and not args.expected_root:
+        parser.error('--expected-commit requires --expected-root')
+    if args.candidate_checks and args.game not in ('lattice-armada', 'astral-menagerie'):
+        parser.error('--candidate-checks requires a supported repair game')
+    games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit)]
+    if args.game:
+        games = [(game, play) for game, play in games if game == args.game]
     failures = []
     with sync_playwright() as pw:
         with pw.chromium.launch(executable_path=args.chrome, headless=True) as browser:
             print('Browser:', browser.version, flush=True)
+            if args.expected_commit:
+                verify_receipt(browser, args.base.rstrip('/'), args.expected_commit, args.expected_root, [game for game, _ in games])
             for mobile, viewport in [(False, {'width': 1280, 'height': 800}), (True, {'width': 390, 'height': 844})]:
-                for game, play in [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit)]:
+                for game, play in games:
                     context = browser.new_context(viewport=viewport, is_mobile=mobile, has_touch=mobile, service_workers='block')
                     page = context.new_page()
                     page.set_default_timeout(5000)
@@ -140,7 +233,17 @@ def main():
                     try:
                         response = page.goto(f'{args.base.rstrip("/")}/games/{game}/index.html', wait_until='load', timeout=15000)
                         assert response and response.ok, 'game document unavailable'
+                        if args.expected_root:
+                            expected = (args.expected_root / 'games' / game / 'index.html').read_bytes()
+                            assert hashlib.sha256(response.body()).digest() == hashlib.sha256(expected).digest(), 'served game bytes differ from exact checkout'
+                        if args.candidate_checks and game == 'astral-menagerie':
+                            candidate_astral_start(page)
                         play(page, mobile)
+                        if args.candidate_checks:
+                            if game == 'lattice-armada':
+                                candidate_lattice(page, mobile)
+                            elif game == 'astral-menagerie':
+                                candidate_astral_after(page, mobile)
                         assert not errors, '; '.join(errors)
                         print('PASS', name, flush=True)
                     except Exception as exc:
@@ -150,7 +253,7 @@ def main():
                         context.close()
     if failures:
         raise SystemExit(f'{len(failures)} browser smoke cases failed: {", ".join(failures)}')
-    print('6 browser smoke cases passed; full campaigns, native devices, service worker and production remain separate.')
+    print(f'{len(games)*2} browser smoke cases passed; full campaigns, native devices and service worker remain separate.')
 
 
 if __name__ == '__main__':
