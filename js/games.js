@@ -967,3 +967,5 @@ window.WWG_GAMES.unshift({
   ],
   "presentation": "world"
 });
+
+window.WWG_GAMES.push({id:'ironfall-frontier',title:'Ironfall Frontier',tagline:'Recover. Survive. Extract.',description:'Explore a compact original WebGL industrial foundry, recover three power cores, evade or disable patrol drones and return to extraction.',objective:'Collect all three cores and return to the southern amber beacon.',genres:['3D','Action','Exploration'],added:'2026-12-02',updated:'2026-12-02',version:'0.1',featured:false,basePopularity:0,modes:['Solo'],cover:'covers/ironfall-frontier.svg',path:'games/ironfall-frontier/index.html',accent:'#63e8ce',controls:['WASD or arrow keys move.','Space pulses nearby drones.','Drag to orbit the camera. Escape pauses.','Touch direction and pulse buttons on coarse-pointer devices.'],presentation:'world'});
