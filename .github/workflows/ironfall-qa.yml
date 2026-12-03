@@ -54,3 +54,11 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8765/games/ironfall-frontier/index.html >/dev/null
           python tests/qa-regression/ironfall-browser.py
+      - name: Preserve actual rendered frames
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ironfall-rendered-frames
+          path: ironfall-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 7
