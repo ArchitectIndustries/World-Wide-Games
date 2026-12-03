@@ -26,7 +26,7 @@ part('armor',side*.18,.68,-sw*.15,.28,.44,.30,steel,-sw*.4);
 part('orb',side*.18,.49,-sw*.24,.25,.22,.25,dark);
 part('armor',side*.18,.29,-sw*.15,.24,.39,.26,dark,sw*.33);
 part('armor',side*.18,.11,-sw*.12+.10,.29,.19,.44,steel);}
-if(p.pulse>0){part('cylinder',.43,1.05,.32,.15,.17,.15,glow,Math.PI/2,.9);}
+if(p.kit==='relay'){for(const side of [-1,1]){part('cylinder',side*.25,1.38,-.40,.16,.62,.17,[.20,.45,.54]);part('box',side*.25,1.57,-.49,.10,.16,.04,[.32,.96,1],0,.9);}part('orb',0,1.37,-.48,.25,.25,.15,[.33,.9,1],0,.85);}else if(p.kit==='guild'){for(const side of [-1,1]){part('armor',side*.30,1.10,-.30,.22,.48,.25,[.80,.43,.17]);part('box',side*.30,1.04,-.45,.16,.17,.06,[1,.70,.26],0,.7);}}if(p.pulse>0){part('cylinder',.43,1.05,.32,.15,.17,.15,glow,Math.PI/2,.9);}
 }
 function machine(draw,d,time){const heavy=d.kind==='sentinel',scale=heavy?1.3:1,eye=d.windup>0?[1,.63,.08]:d.alert>0?[1,.17,.06]:[.18,.7,1];const bob=d.moving?.04*Math.sin(time*5+d.phase):0;
 const part=(m,x,y,z,w,h,dep,col,tilt=0,em=0)=>{const cy=Math.cos(d.heading),sy=Math.sin(d.heading);draw(m,d.x+scale*(x*cy+z*sy),scale*y+bob,d.z+scale*(z*cy-x*sy),scale*w,scale*h,scale*dep,col,d.heading,tilt,em);};
