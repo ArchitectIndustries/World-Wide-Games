@@ -231,8 +231,8 @@ function inputForFrame(dt){
 }
 function bindTouchButton(id,action){
   const button=$(id);
-  button.addEventListener('pointerdown',e=>{if(state.mode!=='playing'||state.modal)return;e.preventDefault();setInputDevice('touch');unlockAudio();button.setPointerCapture(e.pointerId);pointerActions.set(e.pointerId,action);button.classList.add('active');if(action==='interact')interactEdge=true;else touch[action]=true;});
-  const release=e=>{if(!pointerActions.has(e.pointerId))return;pointerActions.delete(e.pointerId);const active=Array.from(pointerActions.values()).includes(action);button.classList.toggle('active',active);if(action!=='interact')touch[action]=active;};
+  button.addEventListener('pointerdown',e=>{if(state.mode!=='playing'||state.modal||pointerActions.has(e.pointerId))return;e.preventDefault();try{button.setPointerCapture(e.pointerId);}catch{return;}setInputDevice('touch');unlockAudio();pointerActions.set(e.pointerId,action);button.classList.add('active');if(action==='interact')interactEdge=true;else touch[action]=true;});
+  const release=e=>{if(pointerActions.get(e.pointerId)!==action)return;pointerActions.delete(e.pointerId);const active=Array.from(pointerActions.values()).includes(action);button.classList.toggle('active',active);if(action!=='interact')touch[action]=active;};
   button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
   button.addEventListener('click',e=>{if(e.detail===0&&action==='interact')interactEdge=true;});
 }
@@ -241,12 +241,12 @@ function bindInputs(){
   window.addEventListener('blur',()=>{resetInput();pause();});document.addEventListener('visibilitychange',()=>{if(document.hidden){resetInput();pause();}});
   window.addEventListener('storage',e=>{if(e.key==='wwg:keymap')resetInput();});
   const canvas=valley.canvas;
-  canvas.addEventListener('pointerdown',e=>{if(state.mode!=='playing'||state.modal||e.button>0)return;e.preventDefault();setInputDevice(e.pointerType==='touch'?'touch':'keyboard');unlockAudio();orbit={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);safeFocus(canvas);});
+  canvas.addEventListener('pointerdown',e=>{if(state.mode!=='playing'||state.modal||e.button>0||orbit)return;e.preventDefault();try{canvas.setPointerCapture(e.pointerId);}catch{return;}setInputDevice(e.pointerType==='touch'?'touch':'keyboard');unlockAudio();orbit={id:e.pointerId,x:e.clientX,y:e.clientY};safeFocus(canvas);});
   canvas.addEventListener('pointermove',e=>{if(orbit?.id!==e.pointerId)return;const dx=e.clientX-orbit.x,dy=e.clientY-orbit.y;orbit.x=e.clientX;orbit.y=e.clientY;yaw-=dx*.006;pitch=Math.max(.24,Math.min(1.03,pitch+dy*.004));});
   const end=e=>{if(orbit?.id===e.pointerId)orbit=null;};canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',end);canvas.addEventListener('lostpointercapture',end);canvas.addEventListener('contextmenu',e=>e.preventDefault());
   const stick=$('stick');
   function drag(e){const rect=stick.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2,max=rect.width*.32;let dx=e.clientX-cx,dz=e.clientY-cy;const n=Math.hypot(dx,dz);if(n>max){dx*=max/n;dz*=max/n;}touch.x=dx/max;touch.z=dz/max;$('stickThumb').style.transform=`translate(${dx}px,${dz}px)`;}
-  stick.addEventListener('pointerdown',e=>{if(stickPointer!==null||state.mode!=='playing'||state.modal)return;e.preventDefault();setInputDevice('touch');stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);drag(e);unlockAudio();});
+  stick.addEventListener('pointerdown',e=>{if(stickPointer!==null||state.mode!=='playing'||state.modal)return;e.preventDefault();try{stick.setPointerCapture(e.pointerId);}catch{return;}setInputDevice('touch');stickPointer=e.pointerId;drag(e);unlockAudio();});
   stick.addEventListener('pointermove',e=>{if(stickPointer===e.pointerId)drag(e);});
   const release=e=>{if(stickPointer!==e.pointerId)return;stickPointer=null;touch.x=touch.z=0;$('stickThumb').style.transform='';};stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);stick.addEventListener('lostpointercapture',release);
   bindTouchButton('touchPulse','pulse');bindTouchButton('touchInteract','interact');bindTouchButton('touchSprint','sprint');
