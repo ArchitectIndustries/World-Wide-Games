@@ -1,11 +1,13 @@
 """Actual browser interaction smoke for Ironfall. No debug state mutation."""
 import hashlib
 import os
-import re
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get("IRONFALL_BASE", "http://127.0.0.1:8765")
 URL = BASE.rstrip("/") + "/games/ironfall-frontier/index.html"
+CAPTURE = Path(os.environ.get("IRONFALL_SCREENSHOTS", "ironfall-screenshots"))
+CAPTURE.mkdir(parents=True, exist_ok=True)
 
 
 def run(browser, mobile):
@@ -58,7 +60,12 @@ def run(browser, mobile):
         wait_hud("HAVEN OUTPOST")
         assert page.locator("#menu").is_hidden()
         assert page.locator("#view").evaluate("(c)=>!!c.getContext('webgl')")
-        initial = hashlib.sha256(page.locator("#view").screenshot()).hexdigest()
+        device = "mobile" if mobile else "desktop"
+        initial_bytes = page.locator("#view").screenshot()
+        initial = hashlib.sha256(initial_bytes).hexdigest()
+        (CAPTURE / (device + "-haven.png")).write_bytes(initial_bytes)
+        page.locator("#sound").click()
+        assert page.locator("#sound").get_attribute("aria-pressed") == "false"
         hold("w", lambda: wait_hud("Foundry 10m"))
         hold("a", lambda: wait_hud("E · workshop"))
         use()
@@ -87,14 +94,19 @@ def run(browser, mobile):
         page.locator("#start").click()
         wait_hud("DISABLE SENTINEL")
         assert page.locator("#menu").is_hidden()
-        later = hashlib.sha256(page.locator("#view").screenshot()).hexdigest()
+        later_bytes = page.locator("#view").screenshot()
+        later = hashlib.sha256(later_bytes).hexdigest()
+        (CAPTURE / (device + "-foundry.png")).write_bytes(later_bytes)
         assert initial != later
         page.reload(wait_until="load")
         assert page.locator("#start").inner_text() == "Enter Haven"
         page.locator("#start").click()
         wait_hud("BANKED SALVAGE 0")
+        assert page.locator("#sound").get_attribute("aria-pressed") == "false"
+        page.locator("#sound").click()
+        assert page.locator("#sound").get_attribute("aria-pressed") == "true"
         assert not errors, errors
-        print(("mobile touch" if mobile else "desktop keyboard") + " Haven workshop, travel, evade, gate, pause/resume, reload PASS; canvas hashes " + initial[:12] + " -> " + later[:12], flush=True)
+        print(("mobile touch" if mobile else "desktop keyboard") + " Haven workshop, travel, evade, gate, pause/resume, mute persistence, reload PASS; canvas hashes " + initial[:12] + " -> " + later[:12], flush=True)
     finally:
         context.close()
 
