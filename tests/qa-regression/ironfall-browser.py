@@ -17,7 +17,9 @@ def run(browser, mobile):
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+    page.on("console", lambda message: errors.append(message.text + " @ " + str(message.location.get("url", ""))) if message.type == "error" else None)
+    page.on("response", lambda response: errors.append("HTTP " + str(response.status) + " " + response.url) if response.status >= 400 else None)
+    page.on("requestfailed", lambda request: errors.append("Request failed " + request.url + " " + str(request.failure)))
     cdp = context.new_cdp_session(page) if mobile else None
     hud = page.locator("#hud")
 
