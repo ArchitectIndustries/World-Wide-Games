@@ -15,7 +15,7 @@ function cost(kind,p=snapshot()){if(kind!=='armor'&&kind!=='capacitor')return nu
 function buy(kind){return change(p=>{const price=cost(kind,p);if(price===null)return {ok:false,reason:'Upgrade unavailable'};if(p.salvage<price)return {ok:false,reason:'Not enough salvage'};p.salvage-=price;p[kind]++;return {ok:true};});}
 function begin(){return change(p=>{if(p.serial>=LIMIT)return {ok:false,reason:'Expedition limit reached'};p.active=++p.serial;return {ok:true,id:p.active};});}
 function finish(id,collected){if(!validInt(collected,3)||!validInt(id,LIMIT)||id===0)return {ok:false,reason:'Invalid reward'};return change(p=>{if(p.active!==id)return {ok:false,reason:'Expedition already settled or superseded'};if(p.expeditions>=LIMIT||p.salvage+3+collected>LIMIT)return {ok:false,reason:'Profile limit reached'};p.active=null;p.expeditions++;p.salvage+=3+collected;return {ok:true,reward:3+collected};});}
-function reset(){try{const p=fresh();if(persistent)storage.setItem(KEY,JSON.stringify(p));memory=p;return {ok:true};}catch{return {ok:false,reason:'Reset unavailable'};}}
+function reset(){return change(p=>{const serial=p.serial;Object.assign(p,fresh(),{serial});return {ok:true};});}
 return Object.freeze({snapshot,cost,buy,begin,finish,reset,persistent,warning});
 }
 root.IronfallProgression=Object.freeze({create,KEY,valid});
