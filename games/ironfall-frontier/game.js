@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id),canvas=$('view'),gl=canvas.getContext('webgl',{antialias:true,alpha:false}),keys=new Set(),pointers=new Map();
 let mode='menu',player,cores,drones,health,energy,elapsed,yaw=0,drag=null,last=0,frame=0;
 const walls=[[-9,-5,3,8],[9,-6,3,10],[-5,7,8,2],[6,8,3,6],[0,-13,12,2],[-13,2,2,8],[13,3,2,8]];
-const spawn=[[-10,-10],[10,-11],[9,11]],exit=[0,14],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const spawn=[[-10,-10],[12,-12],[9,12]],exit=[0,14],clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 function reset(){player={x:0,z:12};cores=spawn.map(([x,z])=>({x,z,got:false}));drones=[[-7,-10],[8,-3],[10,10]].map(([x,z],i)=>({x,z,homeX:x,homeZ:z,phase:i*2,hp:2,cool:0}));health=100;energy=0;elapsed=0;yaw=0;keys.clear();pointers.clear();drag=null;}
 function free(x,z){return Math.abs(x)<17&&Math.abs(z)<17&&!walls.some(([a,b,w,d])=>Math.abs(x-a)<w/2+.5&&Math.abs(z-b)<d/2+.5);}
 function move(o,x,z){if(free(o.x+x,o.z))o.x+=x;if(free(o.x,o.z+z))o.z+=z;}
