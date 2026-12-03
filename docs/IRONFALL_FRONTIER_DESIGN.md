@@ -23,3 +23,10 @@ Upgradeable equipment, inventory, engineering/combat/reconnaissance/survival ski
 
 ## Next playable milestone
 A structured Foundry encounter: purposeful approaches with safe cover, a repairable power gate, optional salvage, a Sentinel encounter and meaningful extraction. Then Haven Outpost and workshop/equipment progression. Improve mesh detail and animation based on actual rendered evidence; evaluate an optimized Three.js/GLB pipeline if measured benefits justify it. Maintain existing candidate branch and do not overwrite concurrent changes.
+
+## Foundry expansion — candidate v0.2
+- A sealed north/south bulkhead, reachable maintenance console and animated gate now define the expedition sequence. Collision opens only after the lift animation finishes; enemy navigation invalidates its cached routes at clearance.
+- Extraction requires an opened gate, three recovered reactor cores and a disabled Sentinel. Trackers can be avoided. Three optional one-use salvage pickups restore eight integrity each, capped at 100. Interact with E or the touch button. Final mission summary reports salvage and elapsed time.
+- Six new source regression cases cover inaccessible north before repair, animation clearance, pickup reachability, duplicate salvage prevention, Sentinel victory gate and reset; the previous core route and completion cases now exercise the new requirements. First pass 14/15 identified a blocked salvage at (12,6); moved it to (11,6), then all 15 passed on exact fetched source in the JS isolate with Node adapters and mocked WebGL/DOM. These are not full playthrough or real GPU/browser evidence.
+- Catalog entry advanced to candidate v0.2. Preview and real browser playthrough remain release blockers. No production merge or paid infrastructure change.
+- Next: build a small safe Haven Outpost with a workshop and meaningful salvage-to-equipment decisions; integrate saved progression only after defining versioning, reset and anti-duplicate reward behavior. First qualify the existing Foundry slice in an actual browser, including gate animation, interaction, Sentinel combat, retry and touch.
