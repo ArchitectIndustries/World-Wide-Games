@@ -73,6 +73,8 @@ def run(browser, mobile):
         use()
         wait_hud("RESTORE GATE")
         assert page.locator("#menu").is_hidden()
+        hold("q", lambda: wait_hud("EVADE RECHARGING"))
+        wait_hud("EVADE READY")
         hold("w", lambda: wait_hud("restore gate"))
         use()
         wait_hud("DISABLE SENTINEL")
@@ -92,7 +94,7 @@ def run(browser, mobile):
         page.locator("#start").click()
         wait_hud("BANKED SALVAGE 0")
         assert not errors, errors
-        print(("mobile touch" if mobile else "desktop keyboard") + " Haven workshop, travel, gate, pause/resume, reload PASS; canvas hashes " + initial[:12] + " -> " + later[:12], flush=True)
+        print(("mobile touch" if mobile else "desktop keyboard") + " Haven workshop, travel, evade, gate, pause/resume, reload PASS; canvas hashes " + initial[:12] + " -> " + later[:12], flush=True)
     finally:
         context.close()
 
