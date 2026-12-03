@@ -111,6 +111,60 @@ def run(browser, mobile):
         context.close()
 
 
+def faction_fixture(browser, choice, kit, label, health):
+    # Explicit saved-profile fixture; tests shop controls and persistence,
+    # not organically earning the Accord or completing combat.
+    context=browser.new_context(viewport={"width":1280,"height":800}, reduced_motion="reduce")
+    page=context.new_page()
+    errors=[]
+    page.on("pageerror",lambda error: errors.append(str(error)))
+    profile={"version":1,"salvage":6,"expeditions":1,"armor":0,"capacitor":0,
+             "serial":1,"active":None,"accord":choice}
+    import json
+    page.add_init_script("if (!localStorage.getItem('theplayingclub.ironfall.profile.v1')) localStorage.setItem('theplayingclub.ironfall.profile.v1', "+json.dumps(json.dumps(profile))+");")
+    def wait_hud(text):
+        page.wait_for_function("(s)=>document.getElementById('hud').textContent.includes(s)",arg=text,timeout=18000)
+    def hold(key,text):
+        page.keyboard.down(key)
+        try: wait_hud(text)
+        finally: page.keyboard.up(key)
+    def use():
+        page.keyboard.press("e",delay=180)
+    try:
+        page.goto(URL,wait_until="load")
+        page.locator("#start").click()
+        wait_hud("HAVEN OUTPOST")
+        hold("w","Foundry 10m")
+        hold("a","E · workshop")
+        use()
+        assert page.locator("#buy-kit").is_visible()
+        assert label in page.locator("#buy-kit").inner_text()
+        page.locator("#buy-kit").click()
+        assert "Banked salvage 1" in page.locator("#workshop-status").inner_text()
+        assert page.locator("#buy-kit").is_hidden()
+        page.locator("#equip-kit").click()
+        assert page.locator("#equip-kit").is_disabled()
+        assert label in page.locator("#faction-status").inner_text()
+        page.locator("#equip-standard").click()
+        assert page.locator("#equip-standard").is_disabled()
+        page.locator("#equip-kit").click()
+        page.locator("#start").click()
+        wait_hud(label)
+        (CAPTURE/(kit+"-haven.png")).write_bytes(page.locator("#view").screenshot())
+        page.reload(wait_until="load")
+        page.locator("#start").click()
+        wait_hud(label)
+        hold("w","E · depart for Foundry")
+        use()
+        wait_hud("INTEGRITY "+str(health)+"/"+str(health))
+        wait_hud(label.upper())
+        assert page.evaluate("JSON.parse(localStorage.getItem('theplayingclub.ironfall.profile.v1')).kit")==kit
+        assert not errors,errors
+        print("PASS explicit "+kit+" profile fixture: shop purchase, equip, re-equip, reload and expedition stats",flush=True)
+    finally:
+        context.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(
         executable_path=os.environ.get("CHROME_BIN"),
@@ -120,5 +174,7 @@ with sync_playwright() as p:
     try:
         run(browser, False)
         run(browser, True)
+        faction_fixture(browser,'restore','relay','Relay resonator',100)
+        faction_fixture(browser,'dismantle','guild','Guild runner',85)
     finally:
         browser.close()
