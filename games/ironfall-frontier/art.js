@@ -45,5 +45,15 @@ for(const side of [-1,1])for(let j=-w/2+.5;j<w/2;j+=1.2)draw('box',x+j,.65,z+sid
 }
 for(let i=-14;i<=14;i+=7){draw('cylinder',i,2,-16,.36,4,.36,steel);draw('armor',i,4,-16,.77,.35,.77,brass);draw('orb',i,4,-15.7,.29,.25,.12,[1,.65,.22],0,0,.85);}
 }
-root.IronfallArt=Object.freeze({meshes,person,machine,foundry});
+function haven(draw,walls,workshop,guide,departure){
+const sand=[.43,.42,.30],canvas=[.45,.48,.37],amber=[1,.67,.23];
+for(const [x,z,w,d] of walls){draw('box',x,1.05,z,w,2.1,d,steel);draw('box',x,2.18,z,w+.35,.22,d+.35,canvas);for(const side of [-1,1]){draw('box',x+side*(w/2-.35),1.12,z+d/2+.03,.45,1.6,.12,rust);draw('box',x+side*(w/2-.85),1.45,z+d/2+.04,.55,.45,.1,glow,0,0,.5);}draw('box',x,.12,z,w+.15,.24,d+.15,sand);}
+for(let z=-8;z<=8;z+=2){draw('box',0,.025,z,2.2,.05,1.82,sand);}
+for(const [x,z] of [[-3,-3],[3,-3],[-3,4],[3,4]]){draw('cylinder',x,1.3,z,.13,2.6,.13,dark);draw('armor',x,2.55,z,.4,.25,.4,brass);draw('orb',x,2.42,z,.22,.15,.22,amber,0,0,.9);}
+for(const side of [-1,1]){draw('box',side*2,.9,departure.z,.55,1.8,.55,steel);draw('orb',side*2,1.9,departure.z,.35,.35,.35,amber,0,0,.8);}
+draw('box',0,2.45,departure.z,4.5,.42,.48,rust);draw('box',0,.06,departure.z,3.3,.12,2.1,brass);
+draw('box',workshop.x,.08,workshop.z,2.3,.16,2.3,teal);draw('box',workshop.x,.74,workshop.z-1,.95,.8,.45,steel);draw('box',workshop.x,1.2,workshop.z-1,1.22,.12,.66,brass);draw('armor',workshop.x,1.44,workshop.z-1,.38,.44,.4,glow,0,0,.75);
+draw('box',guide.x,.06,guide.z,1.7,.12,1.7,sand);person(draw,{x:guide.x,z:guide.z,heading:0,phase:0,gait:0,lean:0,pulse:0});draw('orb',guide.x,2.33,guide.z,.2,.2,.2,amber,0,0,.9);
+}
+root.IronfallArt=Object.freeze({meshes,person,machine,foundry,haven});
 })(typeof window==='object'?window:globalThis);
