@@ -40,7 +40,9 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome)"
           test -x "$CHROME_BIN"
           "$CHROME_BIN" --version
-          python -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/solstice-http.log" 2>&1 &
+          node tools/build-public.mjs
+          test -s dist/assets/vendor/three-r187/three.module.js
+          python -m http.server 8765 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/solstice-http.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for attempt in {1..20}; do
