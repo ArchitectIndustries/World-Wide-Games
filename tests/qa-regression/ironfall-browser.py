@@ -165,6 +165,74 @@ def faction_fixture(browser, choice, kit, label, health):
         context.close()
 
 
+def ashwood_fixture(browser):
+    # Explicit prior-Foundry save fixture. All Ashwood gameplay uses real input.
+    import json
+    context=browser.new_context(viewport={"width":1280,"height":800}, reduced_motion="reduce")
+    page=context.new_page()
+    errors=[]
+    page.on("pageerror",lambda error: errors.append(str(error)))
+    page.on("response",lambda response: errors.append("HTTP "+str(response.status)+" "+response.url) if response.status>=400 else None)
+    page.on("requestfailed",lambda request: errors.append("Request failed "+request.url+" "+str(request.failure)))
+    profile={"version":1,"salvage":0,"expeditions":6,"armor":2,"capacitor":2,
+             "serial":6,"active":None,"accord":"restore"}
+    page.add_init_script("if (!localStorage.getItem('theplayingclub.ironfall.profile.v1')) localStorage.setItem('theplayingclub.ironfall.profile.v1', "+json.dumps(json.dumps(profile))+");")
+    def wait_hud(text, timeout=25000):
+        page.wait_for_function("(s)=>document.getElementById('hud').textContent.includes(s)",arg=text,timeout=timeout)
+    def use():
+        page.keyboard.press("e",delay=180)
+    def grid():
+        return page.evaluate("""()=>{const m=document.getElementById('hud').textContent.match(/SURVEY GRID (-?[0-9.]+), (-?[0-9.]+)/);return m?[Number(m[1]),Number(m[2])]:null}""")
+    def walk(axis,target):
+        index=0 if axis=="x" else 1
+        current=grid()[index]
+        if abs(current-target)<=.26:
+            return
+        positive=current<target
+        key=("d" if positive else "a") if axis=="x" else ("s" if positive else "w")
+        page.keyboard.down(key)
+        try:
+            page.wait_for_function("""({index,target,positive})=>{if(!document.getElementById('menu').hidden)return true;const m=document.getElementById('hud').textContent.match(/SURVEY GRID (-?[0-9.]+), (-?[0-9.]+)/);if(!m)return false;const v=Number(m[index+1]);return positive?v>=target-.23:v<=target+.23}""",arg={"index":index,"target":target,"positive":positive},timeout=45000)
+        finally:
+            page.keyboard.up(key)
+        if not page.locator("#menu").is_hidden():
+            assert page.locator("#heading").inner_text()=="Ashwood survey complete"
+    try:
+        page.goto(URL,wait_until="load")
+        page.locator("#start").click()
+        wait_hud("HAVEN OUTPOST")
+        page.keyboard.down("s")
+        try: wait_hud("E · depart for Ashwood")
+        finally: page.keyboard.up("s")
+        use()
+        wait_hud("ASHWOOD BASIN")
+        wait_hud("RELAYS 0/2")
+        (CAPTURE/"ashwood-arrival.png").write_bytes(page.locator("#view").screenshot())
+        page.keyboard.down("Space")
+        try:
+            walk("z",3);use();wait_hud("CACHE RECOVERED")
+            walk("x",-10);walk("z",-4);wait_hud("RELAYS 1/2")
+            walk("z",0);walk("x",10);walk("z",-8);wait_hud("RELAYS 2/2")
+            walk("z",0);walk("x",0);walk("z",-12)
+            (CAPTURE/"ashwood-station.png").write_bytes(page.locator("#view").screenshot())
+            use();wait_hud("RETURN SOUTH")
+            walk("z",14)
+        finally:
+            page.keyboard.up("Space")
+        assert page.locator("#heading").inner_text()=="Ashwood survey complete"
+        saved=page.evaluate("JSON.parse(localStorage.getItem('theplayingclub.ironfall.profile.v1'))")
+        assert saved["ashwoodExpeditions"]==1 and saved["ashwoodRecord"] is True
+        assert saved["salvage"]==4 and saved["expeditions"]==7
+        page.reload(wait_until="load")
+        page.locator("#start").click()
+        wait_hud("BANKED SALVAGE 4")
+        assert page.evaluate("JSON.parse(localStorage.getItem('theplayingclub.ironfall.profile.v1')).ashwoodRecord") is True
+        assert not errors,errors
+        print("PASS Ashwood fixture unlock and input-only complete survey/extraction/record reload",flush=True)
+    finally:
+        context.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(
         executable_path=os.environ.get("CHROME_BIN"),
@@ -176,5 +244,6 @@ with sync_playwright() as p:
         run(browser, True)
         faction_fixture(browser,'restore','relay','Relay resonator',100)
         faction_fixture(browser,'dismantle','guild','Guild runner',85)
+        ashwood_fixture(browser)
     finally:
         browser.close()
