@@ -18,7 +18,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("response", lambda r: errors.append(f"HTTP {r.status}: {r.url}") if r.status >= 400 and not r.url.endswith("/favicon.ico") else None)
     # Observe native pointer IDs; Chromium CDP touch IDs and DOM pointer IDs differ.
-    page.add_init_script("""window.qaTouchIds={}; document.addEventListener('pointerdown',e=>{
+    page.add_init_script("""window.qaTouchIds={}; window.qaCaptureEvents=[]; for(const type of ['gotpointercapture','lostpointercapture','pointercancel','pointerup']) document.addEventListener(type,e=>{window.qaCaptureEvents.push({type,id:e.pointerId,target:e.target.id});},true); document.addEventListener('pointerdown',e=>{
       const owner=e.target.closest('#stick,#touchPulse,#touchSprint,#world');
       if(owner)window.qaTouchIds[owner.id]=e.pointerId;
     },true);""")
@@ -44,10 +44,16 @@ with sync_playwright() as p:
         wait("()=>document.getElementById('touchPulse').classList.contains('active')")
         assert page.locator("#stickThumb").evaluate("(e)=>e.style.transform !== ''")
         assert page.locator("#touchPulse").evaluate("(e)=>e.hasPointerCapture(window.qaTouchIds.touchPulse)")
-        # Inject a native capture loss on the pulse control only.
-        page.locator("#touchPulse").evaluate("(e)=>e.releasePointerCapture(window.qaTouchIds.touchPulse)")
-        pulse["x"] -= 2
+        # Commit pending implicit/explicit capture with actual movement first.
+        # A sub-threshold 2px movement can be coalesced by Chromium and never
+        # process a pending capture transition. Observe native events explicitly.
+        pulse["x"] -= 18
         send("touchMove", [stick, pulse])
+        wait("()=>window.qaCaptureEvents.some(e=>e.type==='gotpointercapture'&&e.id===window.qaTouchIds.touchPulse)")
+        page.locator("#touchPulse").evaluate("(e)=>e.releasePointerCapture(window.qaTouchIds.touchPulse)")
+        pulse["x"] += 30
+        send("touchMove", [stick, pulse])
+        wait("()=>window.qaCaptureEvents.some(e=>e.type==='lostpointercapture'&&e.id===window.qaTouchIds.touchPulse)")
         wait("()=>!document.getElementById('touchPulse').classList.contains('active')")
         assert page.locator("#stickThumb").evaluate("(e)=>e.style.transform !== ''")
         send("touchEnd")
@@ -66,6 +72,10 @@ with sync_playwright() as p:
         wait("()=>document.getElementById('pauseMenu').hidden && !document.getElementById('touchControls').hidden")
         assert not errors, errors
         print("PASS emulated mobile: simultaneous joystick/pulse, isolated native capture loss, dual action release, pause/resume; no state mutation", flush=True)
+    except Exception:
+        print('Native capture event trace:', page.evaluate('window.qaCaptureEvents'), flush=True)
+        print('Browser errors:', errors, flush=True)
+        raise
     finally:
         context.close()
         browser.close()
