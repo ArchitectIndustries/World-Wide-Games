@@ -3,16 +3,32 @@
 Architect Industries / ThePlayingClub. Existing candidate PR #23.
 Creator approved the third-person open-zone action RPG direction in the December 2, 2026 conversation. This is an original IP; references inform techniques, not copied content.
 
+## Studio handoff at v0.8
+
+The playable candidate on PR #23 includes Haven’s guide and workshop, the Foundry’s bulkhead and guarded Sentinel, a persistent decision in *The Broken Accord*, faction equipment and the unlockable Ashwood survey mission. Its original procedural geometry, animation, lighting and synthesized sound are editable in the game sources. The milestone notes below the experience brief preserve earlier snapshots. Use the runtime and current PR checks for the latest state. [Candidate source at 86bfcfe](https://github.com/ArchitectIndustries/World-Wide-Games/tree/86bfcfe/games/ironfall-frontier) · [PR #23](https://github.com/ArchitectIndustries/World-Wide-Games/pull/23)
+
+| Milestone | What to preserve in playtesting |
+| --- | --- |
+| [Broken Accord](IRONFALL_BROKEN_ACCORD.md) | After disabling the Sentinel, restore or dismantle the survey unit, extract and revisit Mara. |
+| [Sentinel breach](IRONFALL_COMBAT_V05.md) | Read the committed strike, evade its sweep, recognize the vulnerable pose and land a pulse. |
+| [Foundry atmosphere](IRONFALL_ENVIRONMENT_V06.md) | Reacquire the bulkhead after rounding cover. Keep attack warnings readable against fog, surface wear and machinery lighting, including with sound muted. |
+| [Faction field kits](IRONFALL_FACTIONS_V07.md) | Use an earned faction alignment in Haven, buy and equip its kit and verify its tradeoff on the next expedition. |
+| [The Silent Survey](IRONFALL_ASHWOOD_V08.md) | Complete a Foundry extraction, depart for Ashwood, restore both relays, activate the station and extract with the profile intact. |
+
+At `86bfcfe`, all 53 source regressions passed locally with mocked DOM and WebGL. The browser suite includes a saved-profile fixture for Ashwood. Keep fixture-assisted results distinct from a continuous new-profile playthrough. Read the hosted result for the candidate being promoted and verify its corresponding Vercel deployment when releasing. [Mechanics suite](../tests/qa-regression/ironfall-art-gameplay.test.cjs) · [Browser suite](../tests/qa-regression/ironfall-browser.py) · [Hosted workflow](../.github/workflows/ironfall-qa.yml)
+
+For subsequent visual work, inspect the actual third-person camera view during movement and combat. Check the Explorer’s foot contact, machine silhouettes at patrol distance, sight lines through openings and the width of traversable service aisles. Compare equivalent frames in Haven, the Foundry and Ashwood on the recorded device. Keep the roadmap for crafting, skill trees, additional regions and *The Last Reactor* distinct from the existing equipment system and Broken Accord choice.
+
 ## Experience
 Explore a machine-haunted industrial frontier. Recover technology, restore infrastructure, improve equipment, and decide how human settlements and machine communities coexist. Environmental storytelling, responsive tactical combat, memorable geography, meaningful exploration and consequential choices are primary design pillars. Use real 3D geometry, not simulated camera layers. Build complete playable milestones before increasing geographic scope.
 
 ## Planned world
-Haven Outpost (central settlement, workshop, NPCs, missions); The Foundry (industrial exploration, salvage, machinery); Ashwood Basin (reclaimed wilderness); Sunken District (flooded city); Blackrail Mines (subterranean hazards); Signal Tower (communications and faction missions); The Citadel (endgame machine stronghold). These are planned, not yet implemented.
+Haven Outpost (central settlement, workshop, NPCs, missions); The Foundry (industrial exploration, salvage, machinery); Ashwood Basin (reclaimed wilderness); Sunken District (flooded city); Blackrail Mines (subterranean hazards); Signal Tower (communications and faction missions); The Citadel (endgame machine stronghold). The repository design names Signal Tower as the seventh region. At v0.8, Haven, the Foundry and Ashwood have playable areas. The other four are on the roadmap.
 
 ## Planned progression
 Upgradeable equipment, inventory, engineering/combat/reconnaissance/survival skills, faction relationships, persistent checkpoints and branching missions. The Last Reactor encounter should allow human-priority, machine-priority, or difficult repair-based outcomes. Balance values and outcomes are provisional, subject to playtesting. No multiplayer or paid services assumed.
 
-## Current candidate: Foundry visual reconstruction
+## Initial candidate — Foundry visual reconstruction
 - Original reusable box, faceted armor, cylinder, orb and crystal meshes with surface normals; articulated operator and quadruped machine assemblies in art.js.
 - Directional/rim lighting, emissive accents, distance fog, camera clearance and movement-driven gait.
 - Trackers: two pulse hits, quicker pursuit; Sentinel: four hits, slower pursuit, longer telegraphed strike and greater damage.
@@ -21,7 +37,7 @@ Upgradeable equipment, inventory, engineering/combat/reconnaissance/survival ski
 - Public runtime uses only original procedural geometry; no new external dependencies or third-party assets.
 - Outstanding: actual shader compile and rendered visual review, full browser combat and win/loss, mobile and performance checks, deployment preview. Do not merge until release gates pass.
 
-## Next playable milestone
+## Original Foundry milestone brief
 A structured Foundry encounter: purposeful approaches with safe cover, a repairable power gate, optional salvage, a Sentinel encounter and meaningful extraction. Then Haven Outpost and workshop/equipment progression. Improve mesh detail and animation based on actual rendered evidence; evaluate an optimized Three.js/GLB pipeline if measured benefits justify it. Maintain existing candidate branch and do not overwrite concurrent changes.
 
 ## Foundry expansion — candidate v0.2
