@@ -6,6 +6,8 @@ on:
     paths:
       - 'games/ironfall-frontier/**'
       - 'tests/qa-regression/ironfall-*'
+      - 'js/games.js'
+      - 'js/event-rules.js'
       - '.github/workflows/ironfall-qa.yml'
 
 permissions:
@@ -34,7 +36,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED"
-          node --test tests/qa-regression/ironfall-art-gameplay.test.cjs
+          node --test tests/qa-regression/ironfall-*.test.cjs
+      - name: Build the public catalog and verify the release receipt
+        run: |
+          npm run build
+          npm run test:release
       - name: Browser gameplay smoke
         shell: bash
         run: |
@@ -45,7 +51,7 @@ jobs:
           export CHROME_BIN="$(command -v google-chrome)"
           test -x "$CHROME_BIN"
           "$CHROME_BIN" --version
-          python -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/ironfall-http.log" 2>&1 &
+          python -m http.server 8765 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/ironfall-http.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for attempt in {1..20}; do

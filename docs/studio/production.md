@@ -42,3 +42,9 @@ Start with the existing WebGL path. It already integrates the Foundry camera and
 | meshoptimizer | With authored meshes, measure transfer size, decoding time and vertex work on a real scene. Inspect simplified silhouettes and moving joints at gameplay distance. [meshoptimizer](https://github.com/zeux/meshoptimizer) |
 
 The repository already contains reference implementations for articulated vehicle silhouettes and validated checkpoint restoration. Inspect them when a slice needs similar behavior. Follow title-specific design and measure the result in context. [Aegis Verge](../Aegis-3D-upgrade.md) · [Solstice Wilds](../Solstice-Wilds.md)
+
+## Tool selection for browser production
+
+Use Playwright to exercise the catalog iframe with real controls. Assert a visible objective change, its saved outcome after reload, and the absence of a reward on failure. Capture the frame at the problem location for art review. A successful page load alone cannot establish these behaviors. [Playwright](https://github.com/microsoft/playwright)
+
+For the next editable character, evaluate a Blender-to-glTF export against the existing Ironfall rig on the same camera and device. Compare silhouette, animation transitions, download size and frame time. The Blender MCP bridge is an optional authoring tool. Three.js already has a pinned distribution in the catalog. Consider Rapier when a title needs rigid-body contacts that its current collision model cannot resolve. [Blender MCP](https://github.com/ahujasid/mcp-for-blender) · [Three.js](https://github.com/mrdoob/three.js) · [Rapier](https://github.com/dimforge/rapier)

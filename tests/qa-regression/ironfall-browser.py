@@ -1,5 +1,8 @@
 """Actual browser interaction smoke for Ironfall. No debug state mutation."""
 import hashlib
+import json
+import re
+import sys
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -165,70 +168,204 @@ def faction_fixture(browser, choice, kit, label, health):
         context.close()
 
 
-def ashwood_fixture(browser):
-    # Explicit prior-Foundry save fixture. All Ashwood gameplay uses real input.
-    import json
-    context=browser.new_context(viewport={"width":1280,"height":800}, reduced_motion="reduce")
-    page=context.new_page()
-    errors=[]
-    page.on("pageerror",lambda error: errors.append(str(error)))
-    page.on("response",lambda response: errors.append("HTTP "+str(response.status)+" "+response.url) if response.status>=400 else None)
-    page.on("requestfailed",lambda request: errors.append("Request failed "+request.url+" "+str(request.failure)))
-    profile={"version":1,"salvage":0,"expeditions":6,"armor":2,"capacitor":2,
-             "serial":6,"active":None,"accord":"restore"}
-    page.add_init_script("if (!localStorage.getItem('theplayingclub.ironfall.profile.v1')) localStorage.setItem('theplayingclub.ironfall.profile.v1', "+json.dumps(json.dumps(profile))+");")
-    def wait_hud(text, timeout=25000):
-        page.wait_for_function("(s)=>document.getElementById('hud').textContent.includes(s)",arg=text,timeout=timeout)
-    def use():
-        page.keyboard.press("e",delay=180)
-    def grid():
-        return page.evaluate("""()=>{const m=document.getElementById('hud').textContent.match(/SURVEY GRID (-?[0-9.]+), (-?[0-9.]+)/);return m?[Number(m[1]),Number(m[2])]:null}""")
-    def walk(axis,target):
-        index=0 if axis=="x" else 1
-        current=grid()[index]
-        if abs(current-target)<=.26:
-            return
-        positive=current<target
-        key=("d" if positive else "a") if axis=="x" else ("s" if positive else "w")
+# A fixed animation-frame clock lets the browser deliver exact movement intervals.
+# Gameplay, rendering, input handlers, message delivery, and storage all run live.
+FRAME_CLOCK = """
+if (location.pathname.endsWith('/games/ironfall-frontier/index.html')) {
+  let t = performance.now(), id = 0;
+  const callbacks = new Map();
+  requestAnimationFrame = fn => { callbacks.set(++id, fn); return id; };
+  cancelAnimationFrame = id => callbacks.delete(id);
+  window.activeFrames = 0;
+  window.playFrames = (count, until = '') => {
+    for (let i = 0; i < count; i++) {
+      if (document.querySelector('#menu').hidden) window.activeFrames++;
+      t += 50;
+      const frame = [...callbacks.values()];
+      callbacks.clear();
+      frame.forEach(fn => fn(t));
+      if (until && document.querySelector('#hud').textContent.includes(until)) break;
+    }
+  };
+} else if (location.pathname.endsWith('/game.html')) {
+  window.earned = [];
+  addEventListener('message', event => {
+    if (event.origin === location.origin && event.source === document.querySelector('#gameFrame').contentWindow &&
+        event.data?.type === 'wwg:game-event') window.earned.push(event.data);
+  });
+}
+"""
+
+
+def catalog_extraction(browser, region):
+    """Existing profile makes Ashwood available. Every objective uses normal keyboard input."""
+    context = browser.new_context(viewport={"width": 780, "height": 560}, reduced_motion="reduce",
+                                  service_workers="block")
+    errors = []
+    page = context.new_page()
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script(FRAME_CLOCK)
+    # This older v1 shape intentionally omits fields introduced for Ashwood.
+    if region == 'ashwood':
+        profile = {"version": 1, "salvage": 0, "expeditions": 6, "armor": 2, "capacitor": 2,
+                   "serial": 6, "active": None, "accord": "restore"}
+        page.add_init_script("if (!localStorage.getItem('theplayingclub.ironfall.profile.v1')) "
+                             "localStorage.setItem('theplayingclub.ironfall.profile.v1'," + json.dumps(json.dumps(profile)) + ");")
+
+    def frame_for_game():
+        game = page.locator("#gameFrame").element_handle().content_frame()
+        game.wait_for_url("**/games/ironfall-frontier/index.html*")
+        return game
+
+    def step(frames, until=""):
+        game.evaluate("([n, s]) => playFrames(n, s)", [frames, until])
+
+    def move(key, frames):
         page.keyboard.down(key)
         try:
-            page.wait_for_function("""({index,target,positive})=>{if(!document.getElementById('menu').hidden)return true;const m=document.getElementById('hud').textContent.match(/SURVEY GRID (-?[0-9.]+), (-?[0-9.]+)/);if(!m)return false;const v=Number(m[index+1]);return positive?v>=target-.23:v<=target+.23}""",arg={"index":index,"target":target,"positive":positive},timeout=45000)
+            step(frames)
         finally:
             page.keyboard.up(key)
-        if not page.locator("#menu").is_hidden():
-            assert page.locator("#heading").inner_text()=="Ashwood survey complete"
+
+    def hud():
+        return game.locator("#hud").inner_text()
+
+    def use():
+        move("e", 1)
+        step(1)
+
+    def capture(name):
+        (CAPTURE / (name + ".png")).write_bytes(game.locator("#view").screenshot())
+
+    def stored(key, default="{}"):
+        return page.evaluate("([k,d])=>JSON.parse(localStorage.getItem(k)||d)", [key, default])
+
+    def enter():
+        game.locator("#start").click(force=True)
+        step(1)
+        assert "HAVEN OUTPOST" in hud()
+
+    def depart():
+        move("s" if region == "ashwood" else "w", 20 if region == "ashwood" else 72)
+        assert "depart for " + ("Ashwood" if region == "ashwood" else "Foundry") in hud(), hud()
+        move("e", 1)
+        game.evaluate("window.activeFrames = 0")
+        step(1)
+
+    event = region + "-extracted"
+    key = "ironfall-frontier:" + event
     try:
-        page.goto(URL,wait_until="load")
-        page.locator("#start").click()
-        wait_hud("HAVEN OUTPOST")
-        page.keyboard.down("s")
-        try: wait_hud("E · depart for Ashwood")
-        finally: page.keyboard.up("s")
-        use()
-        wait_hud("ASHWOOD BASIN")
-        wait_hud("RELAYS 0/2")
-        (CAPTURE/"ashwood-arrival.png").write_bytes(page.locator("#view").screenshot())
-        page.keyboard.down("Space")
-        try:
-            walk("z",3);use();wait_hud("CACHE RECOVERED")
-            walk("x",-10);walk("z",-4);wait_hud("RELAYS 1/2")
-            walk("z",0);walk("x",10);walk("z",-8);wait_hud("RELAYS 2/2")
-            walk("z",0);walk("x",0);walk("z",-12)
-            (CAPTURE/"ashwood-station.png").write_bytes(page.locator("#view").screenshot())
-            use();wait_hud("RETURN SOUTH")
-            walk("z",14)
-        finally:
-            page.keyboard.up("Space")
-        assert page.locator("#heading").inner_text()=="Ashwood survey complete"
-        saved=page.evaluate("JSON.parse(localStorage.getItem('theplayingclub.ironfall.profile.v1'))")
-        assert saved["ashwoodExpeditions"]==1 and saved["ashwoodRecord"] is True
-        assert saved["salvage"]==4 and saved["expeditions"]==7
-        page.reload(wait_until="load")
-        page.locator("#start").click()
-        wait_hud("BANKED SALVAGE 4")
-        assert page.evaluate("JSON.parse(localStorage.getItem('theplayingclub.ironfall.profile.v1')).ashwoodRecord") is True
-        assert not errors,errors
-        print("PASS Ashwood fixture unlock and input-only complete survey/extraction/record reload",flush=True)
+        page.goto(BASE.rstrip("/") + "/?q=Ironfall+Frontier")
+        page.locator('#gameGrid a[aria-label="Play Ironfall Frontier"]').click()
+        page.wait_for_url("**/game.html?id=ironfall-frontier")
+        game = frame_for_game()
+        enter()
+        assert not page.evaluate("earned.length") and not stored("wwg:events").get(key)
+        depart()
+        assert game.locator("#view").evaluate("(c)=>!!c.getContext('webgl')")
+        page.keyboard.press("Escape")
+        assert game.locator("#heading").inner_text() == "Expedition paused"
+        step(40)
+        page.keyboard.press("Escape")
+        if region == "ashwood":
+            assert "RELAYS 0/2" in hud()
+            capture("ashwood-arrival")
+            page.keyboard.down("Space")
+            move("w", 36)
+            use()
+            assert "CACHE RECOVERED" in hud()
+            move("a", 40)
+            move("w", 28)
+            assert "RELAYS 1/2" in hud()
+            move("s", 16)
+            move("d", 80)
+            move("w", 32)
+            assert "RELAYS 2/2" in hud()
+            move("s", 32)
+            move("a", 40)
+            move("w", 48)
+            capture("ashwood-station")
+            use()
+            assert "RETURN SOUTH" in hud()
+            move("s", 104)
+        else:
+            # Lose one unarmed expedition deliberately, and confirm retry grants no credit.
+            move("d", 36)
+            step(460)
+            assert game.locator("#heading").inner_text() == "Signal lost", hud()
+            assert not page.evaluate("earned.length") and not stored("wwg:events").get(key)
+            enter()
+            depart()
+            page.keyboard.down("Space")
+            move("d", 36)
+            step(24)
+            move("a", 36)
+            assert "CORES 1/3" in hud()
+            move("w", 68)
+            use()
+            step(16)
+            assert "DISABLE SENTINEL" in hud()
+            for i in range(5):
+                step(120, "SWEEP · LEAVE MARKED SECTOR")
+                if "DISABLE SENTINEL" not in hud():
+                    break
+                assert "SWEEP · LEAVE MARKED SECTOR" in hud(), hud()
+                move("s", 16)
+                step(6)
+                move("w", 16)
+                step(20)
+            assert "RECOVER CORES" in hud(), hud()
+            move("w", 22)
+            move("a", 40)
+            assert "CORES 2/3" in hud(), hud()
+            move("d", 68)
+            move("w", 6)
+            move("d", 20)
+            assert "CORES 3/3" in hud(), hud()
+            move("a", 20)
+            move("s", 6)
+            move("a", 28)
+            move("s", 100)
+        page.keyboard.up("Space")
+        expected_heading = "Ashwood survey complete" if region == "ashwood" else "Foundry recovered"
+        assert game.locator("#heading").inner_text() == expected_heading, hud()
+        message = game.locator("#message").inner_text()
+        assert "Banked" in message
+        reported_seconds = int(re.search(r"Expedition time (\d+) seconds", message).group(1))
+        step(4)
+        # Read the event from the parent frame and check the shell's own persistence.
+        events = page.evaluate("earned")
+        assert len(events) == 1, f"{expected_heading} with {events} earned catalog events"
+        result = events[0]
+        assert result["event"] == event and stored("wwg:events").get(key) == 1
+        assert page.evaluate("k=>WWG_EVENT_RULES.isMilestoneKey(k)", key)
+        assert page.evaluate("k=>WWG_EVENT_RULES.isCompletionKey(k)", key) == (region == "ashwood")
+        duration = result["duration"]
+        assert reported_seconds <= duration <= reported_seconds + 1
+        assert duration == round(duration, 1)
+        assert abs(duration - game.evaluate("activeFrames / 20")) <= .051, (duration, game.evaluate("activeFrames"))
+        history = stored("wwg:run-history", "[]")
+        if region == "ashwood":
+            assert result["score"] == duration and len(history) == 1
+            assert history[0]["score"] == history[0]["duration"] == duration
+            assert history[0]["event"] == event and stored("wwg:scores")["ironfall-frontier"] == duration
+            assert "lower is better" in page.locator("#localBest").inner_text()
+            profile = stored("theplayingclub.ironfall.profile.v1")
+            assert profile["ashwoodExpeditions"] == 1 and profile["ashwoodRecord"] is True
+            assert profile["salvage"] == 4 and profile["expeditions"] == 7
+        else:
+            assert "score" not in result and not history and "ironfall-frontier" not in stored("wwg:scores")
+        page.reload()
+        game = frame_for_game()
+        enter()
+        if region == "ashwood":
+            assert "BANKED SALVAGE 4" in hud()
+        assert stored("wwg:events")[key] == 1 and not page.evaluate("earned.length")
+        page.goto(BASE.rstrip("/") + "/?q=Ironfall+Frontier")
+        page.locator("#statusFilter").select_option("Cleared")
+        assert page.locator('#gameGrid [data-id="ironfall-frontier"]').count() == (1 if region == "ashwood" else 0)
+        assert not errors, errors
+        print("PASS", region, "catalog extraction, active seconds", duration, "and reload", flush=True)
     finally:
         context.close()
 
@@ -240,10 +377,16 @@ with sync_playwright() as p:
         args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
     )
     try:
+        if len(sys.argv) > 1:
+            for mission in sys.argv[1:]:
+                assert mission in ("foundry", "ashwood")
+                catalog_extraction(browser, mission)
+            sys.exit(0)
         run(browser, False)
         run(browser, True)
         faction_fixture(browser,'restore','relay','Relay resonator',100)
         faction_fixture(browser,'dismantle','guild','Guild runner',85)
-        ashwood_fixture(browser)
+        catalog_extraction(browser, "foundry")
+        catalog_extraction(browser, "ashwood")
     finally:
         browser.close()

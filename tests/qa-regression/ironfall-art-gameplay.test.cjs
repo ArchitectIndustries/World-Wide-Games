@@ -7,11 +7,13 @@ const art=fs.readFileSync(path.join(base,'art.js'),'utf8');
 const game=fs.readFileSync(path.join(base,'game.js'),'utf8');
 const progression=fs.readFileSync(path.join(base,'progression.js'),'utf8');
 const audioSource=fs.readFileSync(path.join(base,'audio.js'),'utf8');
+const navigationSource=fs.readFileSync(path.join(base,'navigation.js'),'utf8');
 const ashwoodSource=fs.readFileSync(path.join(base,'ashwood.js'),'utf8');
 // This mock verifies geometry and simulation wiring, not GPU compilation or browser visuals.
 function mockStorage(){const data=new Map();return {getItem:k=>data.has(k)?data.get(k):null,setItem:(k,v)=>data.set(k,v)};}
 function harness({haven=false,storage=mockStorage()}={}){
-  const win={localStorage:storage};new Function('window',art)(win);new Function('window',progression)(win);new Function('window',audioSource)(win);new Function('window',ashwoodSource)(win);
+  const events=[];
+  const win={localStorage:storage,location:{origin:"https://games.example"},parent:{postMessage:(message,origin)=>events.push({message,origin})}};new Function('window',art)(win);new Function('window',progression)(win);new Function('window',audioSource)(win);new Function('window',ashwoodSource)(win);new Function('window',navigationSource)(win);
   const calls={draw:0,invalid:0};
   const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,getAttribLocation:(_,name)=>name==='a'?0:1,getUniformLocation:(_,name)=>name,drawArrays:(_,__,count)=>{calls.draw++;if(!(count>0&&count%3===0))calls.invalid++;},uniform3fv:(_,v)=>{if(v.length!==3||!v.every(Number.isFinite))calls.invalid++;},uniform1f:(_,v)=>{if(!Number.isFinite(v))calls.invalid++;}},{get:(o,k)=>k in o?o[k]:typeof k==='string'&&k===k.toUpperCase()?1:()=>({})});
   const elems={};const el=id=>elems[id]??={hidden:false,textContent:'',focus(){},addEventListener(){},clientWidth:1280,clientHeight:720,getContext:()=>gl};
@@ -21,7 +23,7 @@ function harness({haven=false,storage=mockStorage()}={}){
   assert.notEqual(instrumented,game);
   new Function('window','document','matchMedia','addEventListener','requestAnimationFrame','cancelAnimationFrame','devicePixelRatio',instrumented)(win,doc,()=>({matches:false}),()=>{},()=>1,()=>{},1);
   if(!haven)assert.equal(win.testAPI.startExpedition(),true);
-  return {api:win.testAPI,meshes:win.IronfallArt.meshes,calls,progression:win.IronfallProgression,audioFactory:win.IronfallAudio,storage};
+  return {events,api:win.testAPI,meshes:win.IronfallArt.meshes,calls,progression:win.IronfallProgression,audioFactory:win.IronfallAudio,storage};
 }
 test('every mesh has finite positions and unit normals',()=>{const {meshes}=harness();assert.equal(Object.keys(meshes).length,5);for(const v of Object.values(meshes)){assert.equal(v.length%18,0);assert.ok(v.length>0);for(let i=0;i<v.length;i+=6){assert.ok(v.slice(i,i+6).every(Number.isFinite));assert.ok(Math.abs(Math.hypot(v[i+3],v[i+4],v[i+5])-1)<1e-5);}}});
 test('mock renderer receives finite uniforms and valid geometry counts',()=>{const {api,calls}=harness();api.play();api.render();assert.ok(calls.draw>100);assert.equal(calls.invalid,0);});
@@ -94,3 +96,34 @@ test('Ashwood combat remains responsive and reset clears local region state',()=
 test('Ashwood save migration and reset reject impossible region data and prevent stale settlement',()=>{const {api,progression,storage}=harness({haven:true});unlockAshwood(api,'restore');const p=api.profileStore;const first=p.begin('ashwood');assert.equal(first.ok,true);const second=p.begin('foundry');assert.equal(second.ok,true);assert.equal(p.finish(first.id,0,null,'ashwood',true).ok,false);assert.equal(p.finish(second.id,0,null,'foundry',true).ok,false);assert.equal(p.finish(second.id,0).ok,true);assert.equal(progression.valid({...p.snapshot(),ashwoodExpeditions:99}),false);assert.equal(progression.valid({...p.snapshot(),ashwoodRecord:true}),false);assert.equal(p.reset().ok,true);assert.equal(p.snapshot().ashwoodExpeditions,0);assert.equal(p.begin('ashwood').ok,false);});
 
 test('Ashwood input-only complete survey route, live Stalkers and durable archive',()=>{const {api,storage}=harness({haven:true});unlockAshwood(api,'restore');const p=api.profileStore;for(let i=0;i<5;i++){const a=p.begin();p.finish(a.id,3);}p.buy('armor');p.buy('armor');p.buy('capacitor');p.buy('capacitor');assert.equal(api.startExpedition('ashwood'),true);api.keys.add(' ');const walk=(axis,target)=>{const positive=axis==='x'?'d':'s',negative=axis==='x'?'a':'w';const key=api.player[axis]<target?positive:negative;api.keys.add(key);let steps=0;while(api.mode==='play'&&Math.abs(api.player[axis]-target)>.26&&steps++<300)api.tick(.025);api.keys.delete(key);assert.ok(Math.abs(api.player[axis]-target)<=.26||api.mode==='won','blocked route '+axis+' '+target+' at '+api.player.x+','+api.player.z+' mode '+api.mode);};walk('z',3);api.keys.add('e');api.tick(.025);api.keys.delete('e');api.tick(.025);assert.equal(api.cacheClaimed,true);walk('x',-10);walk('z',-4);assert.equal(api.cores[0].got,true);walk('z',0);walk('x',10);walk('z',-8);assert.equal(api.cores[1].got,true);walk('z',0);walk('x',0);walk('z',-12);api.keys.add('e');api.tick(.025);api.keys.delete('e');assert.equal(api.stationOnline,true);walk('z',14);assert.equal(api.mode,'won');assert.equal(p.snapshot().ashwoodExpeditions,1);assert.equal(p.snapshot().ashwoodRecord,true);assert.equal(harness({haven:true,storage}).api.profileStore.snapshot().ashwoodRecord,true);});
+
+test('the catalog receives only settled expeditions and compares Ashwood times', () => {
+  const {api,events} = harness();
+  openGate(api);
+  extract(api);
+  api.tick(.05);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].origin, 'https://games.example');
+  const foundry = events[0].message;
+  assert.equal(foundry.type, 'wwg:game-event');
+  assert.equal(foundry.game, 'ironfall-frontier');
+  assert.equal(foundry.event, 'foundry-extracted');
+  assert.equal(foundry.duration, .8);
+  assert.equal(foundry.score, undefined);
+
+  assert.ok(api.startExpedition('ashwood'));
+  for (const core of api.cores) core.got = true;
+  api.player.z = api.ashwood.station.z;
+  assert.ok(api.interact());
+  api.player.z = 14;
+  api.tick(.13);
+  assert.equal(events[1].message.event, 'ashwood-extracted');
+  assert.equal(events[1].message.duration, .1);
+  assert.equal(events[1].message.score, .1);
+
+  assert.ok(api.startExpedition());
+  openGate(api);
+  api.profileStore.begin(); // Another expedition superseded this reward.
+  extract(api);
+  assert.equal(events.length, 2);
+});
