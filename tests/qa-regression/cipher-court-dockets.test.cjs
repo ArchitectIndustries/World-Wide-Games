@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {CASES,docket,candidates}=require('../../games/cipher-court/cases.js');
+const {CASES,docket,candidates}=require('../../games/cipher-court/cases.js').CipherCourt;
 test('all 12 mysteries have one consistent solution and increasing suspect depth',()=>{
   assert.equal(CASES.length,12);
   assert.equal(new Set(CASES.map(c=>c.title)).size,12);
@@ -23,7 +23,7 @@ test('ranked classic retains original four cases and extended retains all 12',()
   const before=JSON.stringify(CASES);
   const positions=new Set();
   for(let n=0;n<100;n++){
-    let seed=n+1;const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    let seed=Math.imul(n+1,0x9e3779b1)>>>0;const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const run=docket('extended',rng);
     positions.add(run[0].sus.findIndex(s=>s[0]===run[0].culprit));
     for(let i=0;i<run.length;i++){
