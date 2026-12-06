@@ -13,5 +13,10 @@
 
 .peer-panel{margin:12px 0}.peer-panel label{display:block;font-size:12px;margin:7px 0;color:#c6dedb}.peer-panel textarea{display:block;width:100%;resize:vertical;background:#132837;color:#d9eee8;border:1px solid #557682;border-radius:6px;padding:9px;font:12px ui-monospace,monospace;margin-top:4px}.peer-panel .bar{flex-wrap:wrap;margin:8px 0}#peerHud{color:#a6ead5}
 
+/* Preserve the narrow-screen layout repair after the v4 fighter/selector expansion. */
+.selectors label{min-width:0;grid-template-columns:minmax(0,1fr)}.selectors select{width:100%;min-width:0;max-width:100%}.pad-row{min-width:0;grid-template-columns:repeat(auto-fit,minmax(60px,1fr))}.pad button{min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:40px}.hero>*{min-width:0}
+@media(max-width:640px){.selectors label{flex:1 1 135px}.pad-row{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}.pad button{min-height:44px}.roster{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:560px) and (orientation:landscape){.pad-row{grid-template-columns:repeat(auto-fit,minmax(56px,1fr))}.pad button{min-height:34px}}
+
 .convergence-link{display:inline-block;margin-top:12px;padding:8px 14px;border-radius:8px;border:1px solid #a978ff;background:rgba(80,40,160,.35);color:#f0e8ff;font-weight:700;text-decoration:none}
 .convergence-link:hover{background:rgba(120,70,220,.5)}

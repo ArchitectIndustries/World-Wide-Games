@@ -1,11 +1,11 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cipher Court 1.3 — Evidence-Bound Dockets</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 20% 0,#30264e,#0d1020 62%);color:#f8fafc;font-family:system-ui,sans-serif;padding:18px}.wrap{max-width:1000px;margin:auto}.top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.stat,.panel,.suspect{background:#11182be8;border:1px solid #394468;border-radius:14px}.stat{padding:8px 12px}.panel{padding:15px;margin-top:12px}.clues{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}.clue{background:#171f36;border:1px solid #3f4c70;border-radius:10px;padding:10px;color:#dbeafe;min-height:64px}.suspects{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:10px}.suspect{padding:12px;cursor:pointer;transition:.15s}.suspect:hover,.suspect.selected{border-color:#c084fc;transform:translateY(-2px)}.suspect .suspect-name{display:block;margin:0 0 7px;font-size:1.17em;font-weight:700}.traits{font-size:12px;color:#cbd5e1;line-height:1.55}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button{border:1px solid #64748b;background:#1e293b;color:white;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer}.primary{background:#7c3aed;border-color:#a78bfa}.danger{background:#7f1d1d}.message{min-height:42px;color:#fde68a;font-weight:700}.case-title{font-size:26px;margin:4px 0}.meta{color:#a5b4fc;font-size:12px}button:focus-visible{outline:3px solid #fde68a;outline-offset:3px}.suspect{display:block;width:100%;text-align:left;font:inherit;min-height:92px}.suspect[aria-pressed="true"]{border-color:#f0abfc;background:#2c2150;box-shadow:inset 0 0 0 2px #b794f8}.suspect:disabled{opacity:.68;cursor:default;transform:none}.instruction{margin:10px 0;font-size:13px;color:#dbeafe;line-height:1.5}kbd{background:#252449;border:1px solid #756eaa;border-radius:5px;padding:1px 4px;color:#fff}@media(prefers-reduced-motion:reduce){.suspect{transition:none}.suspect:hover,.suspect.selected{transform:none}}@media(max-width:480px){body{padding:10px}.suspects{grid-template-columns:repeat(2,minmax(0,1fr))}.suspect{min-width:0;min-height:112px}.panel{padding:12px}.case-title{font-size:22px}}
-</style></head><body><div class="wrap"><div class="top"><div><div class="meta">ARCHITECT INDUSTRIES · THEPLAYINGCLUB</div><h1 class="case-title">Cipher Court</h1></div><div class="stat">Case <b id="caseNo">1/4</b> · Score <b id="score">0</b> · Strikes <b id="strikes">0</b>/4</div></div><div class="panel"><h2 id="title">Loading case…</h2><p id="brief"></p><p class="instruction" id="guide">Choose a suspect with touch or pointer, or <kbd>Tab</kbd> to a suspect and <kbd>Enter</kbd>/<kbd>Space</kbd> to select. <kbd>Arrow keys</kbd>/<kbd>WASD</kbd> move and select suspects; <kbd>C</kbd> accuses, <kbd>E</kbd> reveals a clue, <kbd>R</kbd> restarts. Controller: D-pad or stick selects, A accuses, X reveals, Start restarts. After reconnecting or returning to the tab, release all controller inputs before acting. Four incorrect accusations close the docket unranked; use evidence to keep your strike count below four.</p><div class="clues" id="clues"></div><div class="actions"><button id="reveal">Reveal another clue (-120)</button><button id="accuse" class="primary">Accuse selected suspect</button><button id="restart" class="danger">Restart docket</button></div><p class="message" id="message" role="status" aria-live="polite" aria-atomic="true">Select a suspect to begin.</p></div><div class="panel"><h2>Suspects</h2><div class="suspects" id="suspects" role="group" aria-label="Suspects; choose one before accusing" aria-describedby="guide"></div></div></div><script>
-const cases=[{title:'The Violet Seal',brief:'A sealed design vanished during a four-minute blackout. Cross-reference access, location, and the residue report.',culprit:'Mira Voss',sus:[['Mira Voss','Violet badge','Archive','Copper dust'],['Oren Pike','Amber badge','Foundry','Oil'],['Sela Thorn','Violet badge','Gallery','Glass'],['Juno Hale','Cyan badge','Archive','Ink']],clues:['The thief wore a violet badge.','Archive sensors logged the thief during the blackout.','Copper dust was found inside the broken seal.','The Gallery remained fully illuminated.']},{title:'The Silent Lift',brief:'A courier capsule was redirected from the east lift. Only one operator satisfies every authenticated trace.',culprit:'Pax Neri',sus:[['Pax Neri','Night shift','East lift','Key 7'],['Ava Kest','Day shift','East lift','Key 2'],['Roan Mere','Night shift','West lift','Key 7'],['Tess Arlo','Night shift','East lift','Key 4']],clues:['The redirect happened during the night shift.','The command came from the east lift.','Authentication used Key 7.','West-lift terminals were physically disconnected.']},{title:'The Glass Orchard',brief:'A prototype seed was swapped with an inert copy. Match glove trace, greenhouse row, and transit log.',culprit:'Niko Vale',sus:[['Niko Vale','Silver gloves','Row C','Tram'],['Ember Sol','Green gloves','Row C','Foot'],['Rhea Moss','Silver gloves','Row A','Tram'],['Cal Ire','Black gloves','Row C','Tram']],clues:['Microscope fibers came from silver gloves.','The exchange occurred in Row C.','The culprit arrived by tram.','Row A was under continuous camera coverage.']},{title:'The Echo Ledger',brief:'A ledger was altered between two audit pulses. Identify the only analyst matching terminal, cipher family, and access window.',culprit:'Yara Quill',sus:[['Yara Quill','Terminal 3','Helix cipher','Window B'],['Kade Rune','Terminal 1','Helix cipher','Window B'],['Lio Crest','Terminal 3','Spiral cipher','Window B'],['Fenn Oris','Terminal 3','Helix cipher','Window A']],clues:['The edit came from Terminal 3.','The forged checksum used the Helix cipher.','The access timestamp falls inside Window B.','Window A closed before the first audit pulse.']}];
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cipher Court — Expanded Evidence Dockets</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 20% 0,#30264e,#0d1020 62%);color:#f8fafc;font-family:system-ui,sans-serif;padding:18px}.wrap{max-width:1000px;margin:auto}.top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.stat,.panel,.suspect{background:#11182be8;border:1px solid #394468;border-radius:14px}.stat{padding:8px 12px}.docket-select{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;color:#dbeafe}.docket-select select{font:inherit;color:#f8fafc;background:#1e293b;border:1px solid #64748b;border-radius:9px;padding:9px;max-width:100%}.evidence-state{font-size:13px;color:#a5f3fc;margin:10px 0}.chapter{font-size:12px;font-weight:700;color:#c4b5fd}.panel{padding:15px;margin-top:12px}.clues{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}.clue{background:#171f36;border:1px solid #3f4c70;border-radius:10px;padding:10px;color:#dbeafe;min-height:64px}.suspects{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:10px}.suspect{padding:12px;cursor:pointer;transition:.15s}.suspect:hover,.suspect.selected{border-color:#c084fc;transform:translateY(-2px)}.suspect .suspect-name{display:block;margin:0 0 7px;font-size:1.17em;font-weight:700}.traits{font-size:12px;color:#cbd5e1;line-height:1.55}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button{border:1px solid #64748b;background:#1e293b;color:white;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer}.primary{background:#7c3aed;border-color:#a78bfa}.danger{background:#7f1d1d}.message{min-height:42px;color:#fde68a;font-weight:700}.case-title{font-size:26px;margin:4px 0}.meta{color:#a5b4fc;font-size:12px}button:focus-visible{outline:3px solid #fde68a;outline-offset:3px}.suspect{display:block;width:100%;text-align:left;font:inherit;min-height:92px}.suspect[aria-pressed="true"]{border-color:#f0abfc;background:#2c2150;box-shadow:inset 0 0 0 2px #b794f8}.suspect:disabled{opacity:.68;cursor:default;transform:none}.instruction{margin:10px 0;font-size:13px;color:#dbeafe;line-height:1.5}kbd{background:#252449;border:1px solid #756eaa;border-radius:5px;padding:1px 4px;color:#fff}@media(prefers-reduced-motion:reduce){.suspect{transition:none}.suspect:hover,.suspect.selected{transform:none}}@media(max-width:480px){body{padding:10px}.suspects{grid-template-columns:repeat(2,minmax(0,1fr))}.suspect{min-width:0;min-height:112px}.panel{padding:12px}.case-title{font-size:22px}}
+</style></head><body><div class="wrap"><div class="top"><div><div class="meta">ARCHITECT INDUSTRIES · THEPLAYINGCLUB</div><h1 class="case-title">Cipher Court</h1></div><div class="stat"><span id="chapter" class="chapter">Original docket</span><br>Case <b id="caseNo">1/4</b> · <span id="scoreLabel">Score</span> <b id="score">0</b> · Strikes <b id="strikes">0</b>/4</div></div><div class="docket-select"><label for="docket">Docket</label><select id="docket"><option value="classic">Classic · 4 cases · ranked</option><option value="extended">Extended · 12 cases · unranked</option></select><span class="meta">Changing dockets starts a fresh run.</span></div><div class="panel"><h2 id="title">Loading case…</h2><p id="brief"></p><p class="instruction" id="guide">Choose a suspect with touch or pointer, or <kbd>Tab</kbd> to a suspect and <kbd>Enter</kbd>/<kbd>Space</kbd> to select. <kbd>Arrow keys</kbd>/<kbd>WASD</kbd> move and select suspects; <kbd>C</kbd> accuses, <kbd>E</kbd> reveals a clue, <kbd>R</kbd> restarts. Controller: D-pad or stick selects, A accuses, X reveals, Start restarts. After reconnecting or returning to the tab, release all controller inputs before acting. Four incorrect accusations close the docket unranked. An accusation is allowed only when revealed evidence uniquely identifies one suspect; reveal clues to resolve ambiguity. Suspect order is shuffled each run.</p><div class="clues" id="clues"></div><p class="evidence-state" id="evidenceState" role="status" aria-live="polite"></p><div class="actions"><button id="reveal">Reveal another clue (-120)</button><button id="accuse" class="primary">Accuse selected suspect</button><button id="restart" class="danger">Restart docket</button></div><p class="message" id="message" role="status" aria-live="polite" aria-atomic="true">Select a suspect to begin.</p></div><div class="panel"><h2>Suspects</h2><div class="suspects" id="suspects" role="group" aria-label="Suspects; choose one before accusing" aria-describedby="guide"></div></div></div><script src="cases.js"></script><script>
+let mode='classic',cases=CipherCourt.docket(mode);
 const STRIKE_LIMIT=4;let idx=0,revealed=2,selected='',score=0,strikes=0,start=performance.now(),done=false;
 const $=s=>document.querySelector(s);
 const CASE=$('#caseNo'),SCORE=$('#score'),STRIKES=$('#strikes'),TITLE=$('#title'),BRIEF=$('#brief'),CLUES=$('#clues'),SUS=$('#suspects'),MSG=$('#message');
 const announce=text=>{MSG.textContent=text};
-function syncStats(){CASE.textContent=Math.min(idx+1,cases.length)+'/4';SCORE.textContent=score;STRIKES.textContent=strikes}
+function syncStats(){CASE.textContent=Math.min(idx+1,cases.length)+'/'+cases.length;SCORE.textContent=score;STRIKES.textContent=strikes;$('#scoreLabel').textContent=mode==='classic'?'Score':'Case points (unranked)';$('#chapter').textContent=mode==='classic'?'Original docket':idx<4?'Chapter I · Origins':idx<8?'Chapter II · Crossed Trails':'Chapter III · The Final Audit'}
 function syncSelection(){
   SUS.querySelectorAll('.suspect').forEach(button=>{
     const active=button.dataset.name===selected;
@@ -30,7 +30,7 @@ function render(){
   CLUES.replaceChildren(...c.clues.slice(0,revealed).map((clue,i)=>{
     const node=document.createElement('div');node.className='clue';
     const heading=document.createElement('b');heading.textContent=`Evidence ${i+1}`;
-    node.append(heading,document.createElement('br'),document.createTextNode(clue));
+    node.append(heading,document.createElement('br'),document.createTextNode(clue.text));
     return node;
   }));
   SUS.replaceChildren(...c.sus.map((suspect,i)=>{
@@ -44,7 +44,7 @@ function render(){
     button.addEventListener('click',()=>choose(i));
     return button;
   }));
-  syncSelection();$('#reveal').disabled=revealed>=c.clues.length||done;$('#accuse').disabled=done;
+  syncSelection();const remaining=CipherCourt.candidates(c,revealed).length;$('#evidenceState').textContent=done?'Docket closed.':`${remaining} ${remaining===1?'suspect matches':'suspects match'} the ${revealed} revealed clues. ${remaining===1?'Evidence sufficient.':'Reveal another clue before accusing.'}`;$('#reveal').disabled=revealed>=c.clues.length||done;$('#accuse').disabled=done;
 }
 function finish(){
   if(done)return;
@@ -52,9 +52,9 @@ function finish(){
   const secs=Math.max(1,Math.round((performance.now()-start)/1000));
   score=Math.max(200,score+1200-strikes*160);
   render();
-  announce(`Docket solved. All four cases completed. Final score ${score.toLocaleString()}. Press Restart docket to play again.`);
+  announce(`Docket solved. All ${cases.length} cases completed. ${mode==='classic'?'Final score':'Unranked case points'} ${score.toLocaleString()}. Press Restart docket to play again.`);
   $('#restart').focus({preventScroll:true});
-  try{parent.postMessage({type:'wwg:game-event',game:'cipher-court',event:'docket-solved',score,duration:secs,meta:{unit:'pts',direction:'high',cases:4,strikes}},'*')}catch{}
+  try{const result={type:'wwg:game-event',game:'cipher-court',event:'docket-solved',duration:secs,meta:{unit:'pts',direction:'high',cases:cases.length,strikes,mode}};if(mode==='classic')result.score=score;else result.meta.attemptValue=score;parent.postMessage(result,'*')}catch{}
 }
 function fail(){
   if(done)return;
@@ -65,7 +65,7 @@ function fail(){
   announce(`Docket closed: ${strikes}/${STRIKE_LIMIT} incorrect accusations, ${idx} of ${cases.length} cases solved. ${attemptValue.toLocaleString()} attempt points are unranked. Press Restart docket to try again.`);
   $('#restart').focus({preventScroll:true});
   // Failure is telemetry only: no score property, no ranked completion event.
-  try{parent.postMessage({type:'wwg:game-event',game:'cipher-court',event:'docket-failed',duration:secs,meta:{unit:'pts',direction:'high',strikes,casesSolved:idx,outcome:'failed',attemptValue}},'*')}catch{}
+  try{parent.postMessage({type:'wwg:game-event',game:'cipher-court',event:'docket-failed',duration:secs,meta:{unit:'pts',direction:'high',strikes,casesSolved:idx,outcome:'failed',attemptValue,mode}},'*')}catch{}
 }
 function reveal(){
   if(done)return;
@@ -77,6 +77,7 @@ function accuse(){
   if(done)return;
   if(!selected){announce('Select a suspect before accusing. Use Tab, Arrow keys or WASD to find the suspects.');return}
   const c=cases[idx];
+  if(CipherCourt.candidates(c,revealed).length!==1){announce('Evidence is not yet conclusive. Reveal another clue before making an accusation. No strike or score change.');return;}
   if(selected===c.culprit){
     score+=1000+(c.clues.length-revealed)*180;
     const solved=selected;
@@ -93,8 +94,9 @@ function accuse(){
 }
 function restart(){
   disarmPad();
+  mode=$('#docket').value==='extended'?'extended':'classic';cases=CipherCourt.docket(mode);
   idx=0;revealed=2;selected='';score=0;strikes=0;start=performance.now();done=false;
-  render();announce('Docket reset. Case 1 of 4 is open. Choose a suspect.');
+  render();announce(`Docket reset. Case 1 of ${cases.length} is open. Choose a suspect.`);
 }
 function navigate(delta){
   if(done)return;
@@ -107,8 +109,9 @@ function navigate(delta){
 $('#reveal').addEventListener('click',reveal);
 $('#accuse').addEventListener('click',accuse);
 $('#restart').addEventListener('click',restart);
+$('#docket').addEventListener('change',restart);
 document.addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing||e.repeat)return;
+  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing||e.repeat||e.target?.closest?.('select,input,textarea'))return;
   const focusedSuspect=document.activeElement?.classList?.contains('suspect');
   const backgroundFocus=document.activeElement===document.body;
   const inActions=document.activeElement?.closest?.('.actions');
@@ -116,7 +119,7 @@ document.addEventListener('keydown',e=>{
   if(delta&&(focusedSuspect||backgroundFocus)){
     e.preventDefault();navigate(delta);return;
   }
-  if(/^Digit[1-4]$/.test(e.code)&&!inActions){
+  if(/^Digit[1-6]$/.test(e.code)&&!inActions){
     e.preventDefault();choose(Number(e.code.slice(-1))-1,{focus:true});return;
   }
   if(e.code==='KeyC'){e.preventDefault();accuse()}
@@ -168,5 +171,5 @@ function pollGamepad(now){
   }catch{padIdentity=null;disarmPad()}
   requestAnimationFrame(pollGamepad);
 }
-render();requestAnimationFrame(pollGamepad);
+restart();requestAnimationFrame(pollGamepad);
 </script></body></html>

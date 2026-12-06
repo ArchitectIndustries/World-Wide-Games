@@ -301,11 +301,11 @@ window.WWG_GAMES = [
     id: 'cipher-court',
     title: 'Cipher Court',
     tagline: 'Every clue narrows the room.',
-    description: 'Solve four deduction cases with native keyboard, pointer, touch and gamepad controls. Investigate clues before accusing: four incorrect accusations close the docket unranked, while earned full-case solutions score normally.',
+    description: 'Solve four classic ranked cases or a twelve-case extended mystery campaign with three chapters, shuffled suspects, progressively more complex clues and up to six suspects. Evidence must uniquely identify a suspect before an accusation; extended case points do not affect classic rankings.',
     genres: ['Deduction', 'Mystery', 'Logic', 'Puzzle'],
-    added: '2026-09-30', version: '1.3', featured: false, basePopularity: 136,
+    added: '2026-09-30', version: '1.4', featured: false, basePopularity: 136,
     cover: 'covers/cipher-court.svg', path: 'games/cipher-court/index.html', accent: '#c084fc',
-    controls: ['Click/tap or Tab to a suspect; Enter/Space selects', 'Arrow keys or WASD cycle and select suspects; 1-4 chooses directly', 'C accuses, E reveals a clue (-120), R restarts', 'Fourth incorrect accusation ends the attempt unranked; solve all four cases to earn a score', 'Gamepad D-pad/left stick selects, A accuses, X reveals, Start restarts; release all controls after connecting, reconnecting or returning to the tab'], scoreMeta:{unit:'pts',direction:'high',label:'deduction score'}
+    controls: ['Click/tap or Tab to a suspect; Enter/Space selects', 'Arrow keys or WASD cycle and select suspects; 1-6 chooses directly', 'C accuses, E reveals a clue (-120), R restarts', 'Select a ranked four-case or unranked twelve-case docket; reveal enough evidence before accusing; four strikes end the run', 'Gamepad D-pad/left stick selects, A accuses, X reveals, Start restarts; release all controls after connecting, reconnecting or returning to the tab'], scoreMeta:{unit:'pts',direction:'high',label:'deduction score'}
   },
   {
     id: 'moonwake-angler',
@@ -1337,3 +1337,81 @@ window.WWG_GAMES.push({
 });
 
 window.WWG_GAMES.push({id:'ironfall-frontier',title:'Ironfall Frontier',tagline:'Recover. Survive. Extract.',description:'Begin at Haven Outpost, visit the guide and equipment workshop, then venture into the Foundry. Restore the bulkhead, battle Trackers and outmaneuver the guarded Sentinel, extract reactor cores, discover the Broken Accord and invest banked salvage in lasting local equipment upgrades and faction field kits. Explore weathered industrial structures and the wooded Ashwood Basin, with original positional sound cues.',objective:'Depart Haven for the Foundry. Restore the gate, disable the Sentinel, recover all three cores, and extract to bank salvage. Return to the workshop to upgrade armor, pulse capacitor and field equipment. Complete the Foundry to unlock Ashwood Basin: collect two survey relays, restore the station and extract.',genres:['3D','Action','Exploration','RPG'],added:'2026-12-02',updated:'2026-12-03',version:'0.8',featured:false,basePopularity:0,modes:['Solo'],cover:'covers/ironfall-frontier.svg',path:'games/ironfall-frontier/index.html',accent:'#63e8ce',scoreMeta:{unit:'s',direction:'low',label:'Ashwood survey time'},controls:['WASD or arrow keys move.','Space pulses visible nearby machines. Shift sprints. Q evades. Evade the Sentinel’s marked sweep, then pulse its exposed core. E interacts with the guide, workshop, departure gate, maintenance console, surveyor, research cache, transmission station and salvage.','Drag to orbit the camera. Escape pauses. Sound toggle persists locally.','Touch movement, sprint, evade, pulse and interaction buttons on coarse-pointer devices.'],presentation:'world'});
+
+// Velocity Wilds original momentum platformer.
+window.WWG_GAMES.push({
+  "id": "velocity-wilds",
+  "title": "Velocity Wilds",
+  "tagline": "Build speed. Follow the wild routes.",
+  "description": "An original momentum-based 2D platformer across five themed courses. Sloped terrain, rolling speed, charge-limited boost, buffered jumps, launch pads, raised alternative paths, collectible shards, checkpoint recovery and time medals with locally saved course unlocks.",
+  "objective": "Race to the finish in five courses. Time jumps over ravines and collect optional shards; start at course one and complete all five for a championship score.",
+  "genres": [
+    "Platformer",
+    "Racing",
+    "Action",
+    "Arcade",
+    "Classic Arcade"
+  ],
+  "accent": "#a8e4c8",
+  "controls": [
+    "A/D or arrows move. Space, W or Up jumps; hold Shift or J to boost, S or Down to brake.",
+    "Use springs and elevated paths; thorns and falls add time penalties. P or Escape pauses; R restarts. Labeled on-screen controls support touch.",
+    "Complete all five courses from the first for a ranked score. Replaying unlocked later courses is practice."
+  ],
+  "added": "2026-12-06",
+  "updated": "2026-12-06",
+  "version": "1.0",
+  "featured": true,
+  "basePopularity": 0,
+  "remappable": false,
+  "modes": [
+    "Solo"
+  ],
+  "cover": "covers/velocity-wilds.svg",
+  "path": "games/velocity-wilds/index.html",
+  "scoreMeta": {
+    "unit": "pts",
+    "direction": "high",
+    "label": "Five-course championship score"
+  }
+});
+
+// Royal Tactics original classical chess.
+window.WWG_GAMES.push({
+  "id": "royal-tactics",
+  "title": "Royal Tactics",
+  "tagline": "Precision. Patience. Checkmate.",
+  "description": "Original classical chess with a tested legal-move engine, castling, en passant, four promotions, checkmate and draw detection, three bounded local AI levels, selectable side, same-device two-player play, legal highlights, algebraic move ledger and PGN export.",
+  "objective": "Checkmate your opponent. Play against three AI difficulties or a friend on the same device; earned solo checkmates award points.",
+  "genres": [
+    "Strategy",
+    "Board Game",
+    "Classic Arcade",
+    "Multiplayer"
+  ],
+  "accent": "#d4bd8a",
+  "controls": [
+    "Select a piece, then a highlighted legal square. Keyboard: Tab to the board, arrows navigate, Enter or Space selects.",
+    "Choose solo AI or local two-player, Ivory or Obsidian, and Rookie, Standard or Master difficulty. Flip the board or pause between moves.",
+    "Castling, en passant and all four promotions are supported. Claim a draw in qualifying current positions. Only solo checkmate victories earn points."
+  ],
+  "added": "2026-12-06",
+  "updated": "2026-12-06",
+  "version": "1.0",
+  "featured": true,
+  "basePopularity": 0,
+  "remappable": false,
+  "modes": [
+    "Solo",
+    "Local Multiplayer"
+  ],
+  "cover": "covers/royal-tactics.svg",
+  "path": "games/royal-tactics/index.html",
+  "scoreMeta": {
+    "unit": "pts",
+    "direction": "high",
+    "label": "Solo checkmate points"
+  }
+});
+
+window.WWG_GAMES.push({"id":"space-pirate","title":"Space Pirate","tagline":"Build a ship. Reach the moon. Chart the frontier.","description":"A 3D solo development expedition: mine a starting planet, assemble a spacecraft, expend the entire starter fuel budget on Selene, restore a lunar base and disable its security drone, then survey an uncharted world or raid an NPC outpost. Planet claims are local only; real multiplayer is not connected.","objective":"Collect 12 ore, 4 alloy, 6 crystal and 6 fuel. Assemble and launch from the pad, restore the moon relay, defeat the drone and refuel. Reach the landing pad, explore Rime IX or Vandal Reach and reserve fuel for your return.","genres":["3D","Exploration","Survival","Space","Adventure"],"added":"2026-12-06","updated":"2026-12-06","version":"0.1","featured":false,"basePopularity":0,"modes":["Solo prototype"],"cover":"covers/space-pirate.svg","path":"games/space-pirate/index.html","accent":"#85ebee","controls":["WASD or arrow keys move; touch direction buttons also work.","E interacts with nearby resources and sites; Space fires at the nearest drone within 10 meters. Touch INTERACT and PULSE are available.","P or Escape pauses. The moon flight computer opens near the landing pad after refueling. Progress is local to this device."],"presentation":"world","delivery":"streamed","remappable":false});

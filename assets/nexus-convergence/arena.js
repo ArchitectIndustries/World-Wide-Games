@@ -103,12 +103,12 @@ function loadAll() {
   const names = {arena: 'arcane-sanctum.glb', props: 'sanctum-props.glb', arcanon: 'arcanon.glb', 'raijin-kade': 'raijin-kade.glb'};
   let done = 0;
   const total = Object.keys(names).length;
-  $('loadStatus').textContent = 'Loading Blender assets…';
+  $('loadStatus').textContent = 'Loading arena assets…';
   loading = Promise.all(Object.entries(names).map(([k, file]) => loadGLB(file).then((g) => {
     assets[k] = g;
     done++;
-    $('loadStatus').textContent = `Loading Blender assets… ${done}/${total}`;
-  }))).then(() => { setupArena(); $('loadStatus').textContent = 'Ready.'; });
+    $('loadStatus').textContent = `Loading arena assets… ${done}/${total}`;
+  }))).then(() => { setupArena(); $('loadStatus').textContent = 'Ready.'; }).catch(error=>{loading=null;throw error;});
   return loading;
 }
 
@@ -334,7 +334,8 @@ const SFX = {
 const keys = new Set();
 addEventListener('keydown', (e) => {
   if (!game) return;
-  if (['Escape', 'KeyP'].includes(e.code)) { togglePause(); e.preventDefault(); return; }
+  if (['Escape', 'KeyP'].includes(e.code)) { if(!e.repeat)togglePause(); e.preventDefault(); return; }
+  if(game.paused)return;
   keys.add(e.code);
   if (/Arrow|Space|Numpad|Shift/.test(e.code)) e.preventDefault();
 });
@@ -389,8 +390,10 @@ function setupTouch() {
 }
 
 // ------------------------------------------------------------------ game session
-let game = null;
+let game = null, frameRequest = 0;
 function start() {
+  if(game) return;
+  keys.clear();
   const mode = $('mode').value, level = $('level').value;
   const quality = $('quality').value;
   renderer.shadowMap.enabled = quality === 'high';
@@ -413,18 +416,19 @@ function start() {
   resize();
   canvas.focus();
   announce('ROUND 1', 'ARCANE SANCTUM', 1400);
-  requestAnimationFrame(loop);
+  frameRequest = requestAnimationFrame(loop);
 }
 function stop() {
   if (!game) return;
+  cancelAnimationFrame(frameRequest); frameRequest=0; keys.clear();
   for (const v of game.views) v.dispose();
   for (const m of [...game.props.values(), ...game.frags.values(), ...game.shots.values()]) scene.remove(m);
-  game = null;
+  game = null; window.__nexusArena = null;
   $('game').hidden = true; $('select').hidden = false; $('pause').hidden = true; $('results').hidden = true;
 }
 function togglePause() {
   if (!game || game.s.phase === 'matchEnd') return;
-  game.paused = !game.paused;
+  game.paused = !game.paused; keys.clear(); game.acc=0;
   $('pause').hidden = !game.paused;
   if (!game.paused) { game.last = performance.now(); canvas.focus(); }
 }
@@ -624,7 +628,7 @@ function updateHitboxes(g) {
 function loop(now) {
   const g = game;
   if (!g) return;
-  requestAnimationFrame(loop);
+  frameRequest = requestAnimationFrame(loop);
   const dtReal = Math.min(0.1, (now - g.last) / 1000);
   g.last = now;
   g.frameTimes.push(dtReal * 1000);
@@ -634,7 +638,7 @@ function loop(now) {
     let steps = 0;
     while (g.acc >= 1 / TICK && steps < 5) {
       const ins = inputsFor(g).map(encodeInput);
-      g.inputs.push(ins);
+      // The preview has no replay export. Avoid an unbounded input journal in training.
       step(g.s, ins);
       handleEvents(g);
       g.acc -= 1 / TICK;
@@ -679,4 +683,4 @@ $('muteBtn').onclick = () => { muted = !muted; $('muteBtn').textContent = muted 
 $('hitboxBtn').onclick = () => { if (game) { game.hitbox = !game.hitbox; $('hitboxBtn').setAttribute('aria-pressed', String(game.hitbox)); } };
 setupTouch();
 loadAll().catch((e) => { console.error(e); $('loadStatus').textContent = 'Could not load the arena assets.'; });
-if (params.get('autostart')) loadAll().then(start);
+if (params.get('autostart')) loadAll().then(start).catch(()=>{});
