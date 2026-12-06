@@ -1374,3 +1374,41 @@ window.WWG_GAMES.push({
     "label": "Five-course championship score"
   }
 });
+
+// Royal Tactics original classical chess.
+window.WWG_GAMES.push({
+  "id": "royal-tactics",
+  "title": "Royal Tactics",
+  "tagline": "Precision. Patience. Checkmate.",
+  "description": "Original classical chess with a tested legal-move engine, castling, en passant, four promotions, checkmate and draw detection, three bounded local AI levels, selectable side, same-device two-player play, legal highlights, algebraic move ledger and PGN export.",
+  "objective": "Checkmate your opponent. Play against three AI difficulties or a friend on the same device; earned solo checkmates award points.",
+  "genres": [
+    "Strategy",
+    "Board Game",
+    "Classic Arcade",
+    "Multiplayer"
+  ],
+  "accent": "#d4bd8a",
+  "controls": [
+    "Select a piece, then a highlighted legal square. Keyboard: Tab to the board, arrows navigate, Enter or Space selects.",
+    "Choose solo AI or local two-player, Ivory or Obsidian, and Rookie, Standard or Master difficulty. Flip the board or pause between moves.",
+    "Castling, en passant and all four promotions are supported. Claim a draw in qualifying current positions. Only solo checkmate victories earn points."
+  ],
+  "added": "2026-12-06",
+  "updated": "2026-12-06",
+  "version": "1.0",
+  "featured": true,
+  "basePopularity": 0,
+  "remappable": false,
+  "modes": [
+    "Solo",
+    "Local Multiplayer"
+  ],
+  "cover": "covers/royal-tactics.svg",
+  "path": "games/royal-tactics/index.html",
+  "scoreMeta": {
+    "unit": "pts",
+    "direction": "high",
+    "label": "Solo checkmate points"
+  }
+});

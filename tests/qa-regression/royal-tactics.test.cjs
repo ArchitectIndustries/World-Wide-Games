@@ -27,3 +27,5 @@ const regression=function regression(E,assert){
  return {checks,positions,plies};
 };
 test('Royal Tactics: reference perft, legal moves, notation, draws and AI',()=>{const r=regression(ctx.window.TPC_ROYAL,(v,m)=>assert.ok(v,m));assert.equal(r.checks,1301);assert.equal(r.positions,319306);assert.equal(r.plies,400);});
+
+test('Royal browser and worker parse and worker returns legal move',()=>{new vm.Script(read('assets/royal-tactics-play.js'));const messages=[],self={postMessage:m=>messages.push(m)};const workerCtx=vm.createContext({self,importScripts:()=>{}});vm.runInContext(read('assets/royal-tactics-rules.js'),workerCtx);vm.runInContext(read('assets/royal-tactics-ai.js'),workerCtx);self.onmessage({data:{id:1,fen:self.TPC_ROYAL.START,difficulty:'rookie'}});assert.equal(messages[0].id,1);assert.ok(self.TPC_ROYAL.legal(self.TPC_ROYAL.fromFEN()).some(m=>self.TPC_ROYAL.same(m,messages[0].move)));self.onmessage({data:{id:2,fen:'bad',difficulty:'master'}});assert.ok(messages[1].error);assert.match(read('covers/royal-tactics.svg'),/<svg/);assert.ok(read('games/royal-tactics/index.html').includes('royal-tactics-play.js'));});
