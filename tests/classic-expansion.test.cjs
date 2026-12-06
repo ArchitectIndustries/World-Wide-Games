@@ -1,0 +1,13 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const ctx=vm.createContext({window:{}});vm.runInContext(read('assets/classic-expansion-rules.js'),ctx);
+const regression=function regression(S,C,assert){
+ let checks=0;const ok=(v,m)=>{assert(v,m);checks++;};
+ for(let seed=1;seed<=6;seed++){let n=seed,r=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);for(let level=0;level<3;level++){const s=S.make(level,r);ok(S.count(s.given)===1,'unique solution');ok(S.done({...s,board:s.answer}), 'valid solution');ok(s.given.filter(Boolean).length>=( [39,34,30][level]),'clue floor');ok(s.given.filter(Boolean).length<=45,'not trivially full');const i=s.given.findIndex(v=>v===0),g=s.given.findIndex(Boolean);ok(!S.entry(s,g,0),'givens immutable');ok(S.entry(s,i,2,true)&&s.notes[i]===4,'pencil marks');ok(S.undo(s)&&s.notes[i]===0,'undo marks');ok(S.hint(s,i)&&s.board[i]===s.answer[i]&&s.hints===1,'hint fills one');ok(S.undo(s)&&s.hints===1,'undo cannot refund hint');for(let j=0;j<81;j++)if(!s.given[j])S.entry(s,j,s.answer[j]);ok(s.over&&S.score(s)===850+level*500,'earned completion and penalty');}}
+ for(let stage=1;stage<=3;stage++){let s=C.make(stage);ok(s.lanes.every(l=>l.pattern.some(Boolean)&&l.pattern.some(v=>!v)),'lanes contain gaps');ok(!C.move(s,1,1),'diagonal rejected');const road=s.lanes.find(l=>l.y===7);s.x=Array.from({length:9},(_,i)=>i).find(i=>C.occupied(road,i));C.move(s,0,-1);ok(s.lives===2&&s.y===8,'collision returns to shore');s=C.make(stage);const river=s.lanes.find(l=>l.y===3);s.y=3;s.x=Array.from({length:9},(_,i)=>i).find(i=>i+river.dir>=0&&i+river.dir<9&&C.occupied(river,i));let x=s.x;s.tick=river.period-1;C.tick(s);ok(s.x===x+river.dir&&s.lives===3,'ferry carries player');s=C.make(stage);s.x=4;s.y=1;s.furthest=1;C.move(s,0,-1);ok(s.over===(stage===3?'won':'next')&&s.score>0,'stage transition');s=C.make(stage,0,1);s.x=Array.from({length:9},(_,i)=>i).find(i=>C.occupied(s.lanes.find(l=>l.y===7),i));C.move(s,0,-1);ok(s.over==='lost'&&s.lives===0,'last collision ends run');}
+ return checks;
+};
+test('Sudoku uniqueness, immutable givens, notes, hints, wins and crossing collision, ferries and stage gates',()=>{assert.equal(regression(ctx.window.TPC_NUMBER_RULES,ctx.window.TPC_CROSSING_RULES,(v,m)=>assert.ok(v,m)),198);});
+test('expansion scripts parse and local assets exist',()=>{new vm.Script(read('assets/classic-expansion-play.js'));for(const id of ['number-sanctuary','crossway-rush']){assert.match(read('games/'+id+'/index.html'),/classic-expansion-play.js/);assert.match(read('covers/'+id+'.svg'),/<svg/);}});

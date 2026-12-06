@@ -980,7 +980,8 @@ window.WWG_GAMES.push(...[
       "Puzzle",
       "Arcade",
       "Block Puzzle",
-      "Score Attack"
+      "Score Attack",
+      "Classic Arcade"
     ],
     "accent": "#68dfc4",
     "controls": [
@@ -1015,7 +1016,8 @@ window.WWG_GAMES.push(...[
       "Maze Chase",
       "Arcade",
       "Action",
-      "Score Attack"
+      "Score Attack",
+      "Classic Arcade"
     ],
     "accent": "#f9ca71",
     "controls": [
@@ -1050,7 +1052,8 @@ window.WWG_GAMES.push(...[
       "FPS",
       "3D",
       "Action",
-      "Arcade"
+      "Arcade",
+      "Classic Arcade"
     ],
     "accent": "#ff9d68",
     "controls": [
@@ -1084,7 +1087,8 @@ window.WWG_GAMES.push(...[
       "Platformer",
       "Adventure",
       "Arcade",
-      "Action"
+      "Action",
+      "Classic Arcade"
     ],
     "accent": "#a6e27b",
     "controls": [
@@ -1118,7 +1122,8 @@ window.WWG_GAMES.push(...[
       "Puzzle",
       "Number Puzzle",
       "Arcade",
-      "Strategy"
+      "Strategy",
+      "Classic Arcade"
     ],
     "accent": "#c8a8ff",
     "controls": [
@@ -1136,6 +1141,78 @@ window.WWG_GAMES.push(...[
     ],
     "cover": "covers/merge-foundry.svg",
     "path": "games/merge-foundry/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  }
+]);
+
+// Classic Arcade expansion: independently authored number and crossing games.
+window.WWG_GAMES.push(...[
+  {
+    "id": "number-sanctuary",
+    "title": "Number Sanctuary",
+    "tagline": "Find the pattern. Restore the harmony.",
+    "description": "A freshly generated, uniquely solvable nine-by-nine number puzzle with three clue-density settings, pencil marks, conflict indicators, undo and three optional hints.",
+    "objective": "Fill every row, column and three-by-three region with digits 1–9 exactly once.",
+    "genres": [
+      "Puzzle",
+      "Logic",
+      "Number Puzzle",
+      "Classic Arcade"
+    ],
+    "accent": "#a8ded5",
+    "controls": [
+      "Choose a clue-density setting and Start. Select any editable cell with tap or arrow keys; enter 1–9 with keys or the number pad.",
+      "Notes toggles pencil marks. Erase and Undo correct mistakes; Hint fills one cell (maximum three, each costs 150 points). P pauses."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/number-sanctuary.svg",
+    "path": "games/number-sanctuary/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  },
+  {
+    "id": "crossway-rush",
+    "title": "Crossway Rush",
+    "tagline": "Read the traffic. Ride the current.",
+    "description": "A grid-based crossing arcade adventure through three increasingly fast districts. Dodge traffic, ride moving ferries and reach the far bank with your remaining lives.",
+    "objective": "Reach the far bank in all three crossings without losing all three lives.",
+    "genres": [
+      "Arcade",
+      "Action",
+      "Timing",
+      "Classic Arcade"
+    ],
+    "accent": "#f4d38a",
+    "controls": [
+      "Press Start. Arrow keys or WASD step one square; the labeled touch controls work too.",
+      "Avoid occupied road tiles, step onto ferries to cross water, and beware drifting off the board. P pauses. Reach the far bank three times."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/crossway-rush.svg",
+    "path": "games/crossway-rush/index.html",
     "scoreMeta": {
       "unit": "pts",
       "direction": "high",
