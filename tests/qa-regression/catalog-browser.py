@@ -410,6 +410,25 @@ def nexus(page, mobile):
     expect(page.locator('#status')).to_contain_text('Rival 1/5')
     expect(page.locator('#p2pad')).to_be_hidden()
     expect(page.locator('#detail')).to_contain_text('Kestrel')
+    page.locator('#exit').click()
+    page.locator('#mode').select_option('training')
+    expect(page.locator('#p1 option')).to_have_count(6)
+    expect(page.locator('#stageSelect option')).to_have_count(5)
+    page.locator('[data-fighter="nyx"]').click()
+    expect(page.locator('#p1')).to_have_value('nyx')
+    page.locator('#stageSelect').select_option('4')
+    page.locator('#dummySelect').select_option('low')
+    page.locator('#start').click()
+    expect(page.locator('#status')).to_contain_text('Training')
+    expect(page.locator('#resetPractice')).to_be_visible()
+    expect(page.locator('#detail')).to_contain_text('Nyx 88/88 HP')
+    page.keyboard.press('b')
+    expect(page.locator('#moveReadout')).to_contain_text('SUPER',timeout=3000)
+    page.locator('#resetPractice').click()
+    expect(page.locator('#moveReadout')).to_contain_text('SUPER READY')
+    page.locator('#exit').click()
+    expect(page.locator('#setup')).to_be_visible()
+
 
 
 def game_paths(game):
@@ -420,6 +439,7 @@ def game_paths(game):
         paths.append('assets/wwg-input.js')
     if game == 'nexus-fighters':
         paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css'])
+        paths.extend('assets/nexus-fighters/'+name+'.svg' for name in ['vela','kestrel','rampart','solenne','nyx','orion'])
     return paths
 
 
