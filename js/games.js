@@ -1336,3 +1336,41 @@ window.WWG_GAMES.push({
 });
 
 window.WWG_GAMES.push({id:'ironfall-frontier',title:'Ironfall Frontier',tagline:'Recover. Survive. Extract.',description:'Begin at Haven Outpost, visit the guide and equipment workshop, then venture into the Foundry. Restore the bulkhead, battle Trackers and outmaneuver the guarded Sentinel, extract reactor cores, discover the Broken Accord and invest banked salvage in lasting local equipment upgrades and faction field kits. Explore weathered industrial structures and the wooded Ashwood Basin, with original positional sound cues.',objective:'Depart Haven for the Foundry. Restore the gate, disable the Sentinel, recover all three cores, and extract to bank salvage. Return to the workshop to upgrade armor, pulse capacitor and field equipment. Complete the Foundry to unlock Ashwood Basin: collect two survey relays, restore the station and extract.',genres:['3D','Action','Exploration','RPG'],added:'2026-12-02',updated:'2026-12-03',version:'0.8',featured:false,basePopularity:0,modes:['Solo'],cover:'covers/ironfall-frontier.svg',path:'games/ironfall-frontier/index.html',accent:'#63e8ce',scoreMeta:{unit:'s',direction:'low',label:'Ashwood survey time'},controls:['WASD or arrow keys move.','Space pulses visible nearby machines. Shift sprints. Q evades. Evade the Sentinel’s marked sweep, then pulse its exposed core. E interacts with the guide, workshop, departure gate, maintenance console, surveyor, research cache, transmission station and salvage.','Drag to orbit the camera. Escape pauses. Sound toggle persists locally.','Touch movement, sprint, evade, pulse and interaction buttons on coarse-pointer devices.'],presentation:'world'});
+
+// Velocity Wilds original momentum platformer.
+window.WWG_GAMES.push({
+  "id": "velocity-wilds",
+  "title": "Velocity Wilds",
+  "tagline": "Build speed. Follow the wild routes.",
+  "description": "An original momentum-based 2D platformer across five themed courses. Sloped terrain, rolling speed, charge-limited boost, buffered jumps, launch pads, raised alternative paths, collectible shards, checkpoint recovery and time medals with locally saved course unlocks.",
+  "objective": "Race to the finish in five courses. Time jumps over ravines and collect optional shards; start at course one and complete all five for a championship score.",
+  "genres": [
+    "Platformer",
+    "Racing",
+    "Action",
+    "Arcade",
+    "Classic Arcade"
+  ],
+  "accent": "#a8e4c8",
+  "controls": [
+    "A/D or arrows move. Space, W or Up jumps; hold Shift or J to boost, S or Down to brake.",
+    "Use springs and elevated paths; thorns and falls add time penalties. P or Escape pauses; R restarts. Labeled on-screen controls support touch.",
+    "Complete all five courses from the first for a ranked score. Replaying unlocked later courses is practice."
+  ],
+  "added": "2026-12-06",
+  "updated": "2026-12-06",
+  "version": "1.0",
+  "featured": true,
+  "basePopularity": 0,
+  "remappable": false,
+  "modes": [
+    "Solo"
+  ],
+  "cover": "covers/velocity-wilds.svg",
+  "path": "games/velocity-wilds/index.html",
+  "scoreMeta": {
+    "unit": "pts",
+    "direction": "high",
+    "label": "Five-course championship score"
+  }
+});
