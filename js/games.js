@@ -1220,3 +1220,78 @@ window.WWG_GAMES.push(...[
     }
   }
 ]);
+
+// Classic Arcade action campaign expansion.
+window.WWG_GAMES.push(...[
+  {
+    "id": "blast-borough",
+    "title": "Blast Borough",
+    "tagline": "Plant a pulse. Outwit the drones.",
+    "description": "A three-district tactical arcade campaign with procedural destructible arenas, chain-reaction pulse charges, two drone AI behaviors, upgrade pickups and locked exits.",
+    "objective": "Disable all drones with pulse charges and reach the marked exit in each of three districts. Avoid active pulses and drone contact.",
+    "genres": [
+      "Arcade",
+      "Strategy",
+      "Action",
+      "Classic Arcade"
+    ],
+    "accent": "#81e0c9",
+    "controls": [
+      "Arrow keys or WASD move one tile at a time. Space or J places a timed pulse charge; release before planting another.",
+      "Clear crates to find range and capacity upgrades. Pulses chain and stop at intact walls; step away before the charge ignites.",
+      "P pauses; R restarts. On-screen movement and charge buttons support touch."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/blast-borough.svg",
+    "path": "games/blast-borough/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local campaign score"
+    }
+  },
+  {
+    "id": "steel-rebellion",
+    "title": "Steel Rebellion",
+    "tagline": "Cross the ruins. Break the sentinels.",
+    "description": "An original side-scrolling run-and-gun campaign with three industrial landscapes, one-way ledges, running and turret enemies, telegraphed attacks, health pickups, stage bosses and precision projectile collision.",
+    "objective": "Defeat every hostile construct and boss, then reach the extraction gate. Cross all three sectors with your remaining lives.",
+    "genres": [
+      "Shooter",
+      "Platformer",
+      "Action",
+      "Arcade",
+      "Classic Arcade"
+    ],
+    "accent": "#f3c88e",
+    "controls": [
+      "Left/Right or A/D move; K or Z jumps. Hold Space or J to fire; hold Up or W to aim upward.",
+      "Watch the warning ring before enemy fire; leap gaps and collect repair pickups. All hostiles must be cleared before extraction.",
+      "P pauses; R restarts. On-screen movement, aim, jump and fire buttons support touch."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/steel-rebellion.svg",
+    "path": "games/steel-rebellion/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local campaign score"
+    }
+  }
+]);
