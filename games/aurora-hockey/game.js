@@ -186,7 +186,9 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'KeyP' && !event.repeat && (view === 'play' || view === 'paused')) { event.preventDefault(); view === 'paused' ? resumeMatch() : pauseMatch(); return; }
   if (event.code === 'KeyR' && !event.repeat && ['play', 'paused', 'result'].includes(view)) { event.preventDefault(); startMatch(); return; }
   if (view !== 'play' || !directional.has(event.code)) return;
-  event.preventDefault(); keys.add(event.code);
+  event.preventDefault();
+  if (event.repeat) return;
+  keys.add(event.code);
   pointerTargets[match.mode === 'local' && event.code.startsWith('Key') ? 1 : 0] = null;
 });
 window.addEventListener('keyup', (event) => { keys.delete(event.code); });
