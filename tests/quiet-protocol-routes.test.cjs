@@ -2,10 +2,10 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'../games/quiet-protocol/index.html'),'utf8');const source=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 const harness=function harness(source,initial={}){
- class El{constructor(){this.style={};this.dataset={};this.options=[];this.textContent='';this.innerHTML='';this.value='';this.hidden=false;this.classList={add(){},remove(){},toggle(){}};}addEventListener(){}appendChild(e){this.options.push(e);}getBoundingClientRect(){return {top:600,bottom:80,left:810,width:0,height:0};}getContext(){return {};}focus(){}click(){}closest(){return null;}}
+ class El{constructor(){this.style={};this.dataset={};this.options=[];this.textContent='';this.innerHTML='';this.value='';this.hidden=false;this.classList={add(){},remove(){},toggle(){}};}addEventListener(){}appendChild(e){this.options.push(e);}getBoundingClientRect(){return {top:600,bottom:80,left:810,width:0,height:0};}getContext(){return new Proxy({createRadialGradient(){return {addColorStop(){}}},createLinearGradient(){return {addColorStop(){}}}},{get(o,k){return k in o?o[k]:(()=>{})}});}focus(){}click(){}closest(){return null;}}
  const els=new Map(),get=id=>{if(!els.has(id))els.set(id,new El());return els.get(id);},events=[],store={...initial},document={getElementById:get,querySelector:get,querySelectorAll:()=>[],createElement:()=>new El(),addEventListener(){},hidden:false};
  const window={},parent={postMessage(e){events.push(e);}},storage={getItem(k){return Object.prototype.hasOwnProperty.call(store,k)?store[k]:null;},setItem(k,v){store[k]=String(v);}};
- const inject=`window.__fixture={missions:MISSIONS,progress:PROGRESSION,record:()=>saved,mission:()=>mission,index:()=>missionIndex,load:loadMission,collide,pointInWall,segmentBlocked,guardClear,guardRoute,canReachRelay,canExtract,completeMission,player:()=>p,relays:()=>relays,guards:()=>guards,cameras:()=>cameras,disableSensors:()=>{guards=[];cameras=[]},setKeys:(v)=>{keys={up:false,down:false,left:false,right:false,sprint:false,...v}},begin:()=>beginHack('keyboard'),release:()=>releaseHack('keyboard'),step:(dt)=>step(dt,time*1000),state:()=>({won,failed,relayCount,hackProgress}),picker:()=>levelPicker};`;
+ const inject=`window.__fixture={missions:MISSIONS,progress:PROGRESSION,record:()=>saved,mission:()=>mission,index:()=>missionIndex,load:loadMission,collide,pointInWall,segmentBlocked,guardClear,guardRoute,canReachRelay,canExtract,completeMission,player:()=>p,relays:()=>relays,guards:()=>guards,cameras:()=>cameras,disableSensors:()=>{guards=[];cameras=[]},setKeys:(v)=>{keys={up:false,down:false,left:false,right:false,sprint:false,...v}},begin:()=>beginHack('keyboard'),release:()=>releaseHack('keyboard'),step:(dt)=>step(dt,time*1000),state:()=>({won,failed,relayCount,hackProgress,alert,detected,detections,jammers,time}),draw:()=>draw(time*1000),toggleCloak,jammer,sees,wallRay,picker:()=>levelPicker};`;
  const patched=source.replace("loadMission(missionIndex);requestAnimationFrame(frame);",inject+"\nloadMission(missionIndex);requestAnimationFrame(frame);");
  new Function("window","document","parent","localStorage","navigator","performance","URLSearchParams","Element","addEventListener","requestAnimationFrame","setTimeout","devicePixelRatio","innerWidth","innerHeight","location",patched)(window,document,parent,storage,{getGamepads:()=>[]},{now:()=>0},class{get(){return null;}},El,()=>{},()=>{},()=>{},1,1000,700,{search:""});return {...window.__fixture,events,store};
 };
@@ -37,3 +37,14 @@ const runChecks=function runChecks(source,assert){
  return {checks,signals,patrolLegs,walkSteps};
 };
 test('Ghostline 100: geometry, signals, patrols, actual movement/hacking, earned progression and persistence',()=>{const result=runChecks(source,(v,m)=>assert.ok(v,m));assert.equal(result.checks,5222);assert.equal(result.signals,702);assert.equal(result.patrolLegs,904);});
+
+const activeChecks=function activeChecks(source,assert,harness){
+ const h=harness(source,{"wwg:quiet-protocol:meta-v3":JSON.stringify({unlocked:99,completed:99,clears:0,best:5000,clean:0})});
+ let frames=0,guardsChecked=0,guardMovement=0,renderChecks=0,checks=0;const ok=(v,m)=>{assert(v,m);checks++;};
+ for(let i=0;i<100;i++){h.load(i);const m=h.mission(),start=h.guards().map(g=>[g.x,g.y]);h.draw();renderChecks++;
+  for(let j=0;j<180;j++){h.step(1/60);frames++;ok(!h.state().failed,'spawn should not auto-lockdown: level '+(i+1));for(const g of h.guards()){guardsChecked++;ok(!h.pointInWall(g.x,g.y,10),'patrol must not clip a wall: level '+(i+1));}}
+  const moved=h.guards().filter((g,j)=>Math.hypot(g.x-start[j][0],g.y-start[j][1])>2).length;guardMovement+=moved;ok(moved===h.guards().length,'all guards move: level '+(i+1));h.draw();renderChecks++;
+ }
+ return {frames,guardsChecked,guardMovement,renderChecks,checks};
+};
+test('Ghostline 100: active patrol movement, protected starting position and draw smoke checks',()=>{const r=activeChecks(source,(v,m)=>assert.ok(v,m),harness);assert.equal(r.frames,18000);assert.equal(r.renderChecks,200);assert.equal(r.guardMovement,452);});

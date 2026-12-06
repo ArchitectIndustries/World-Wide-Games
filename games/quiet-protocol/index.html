@@ -77,9 +77,9 @@ const MISSIONS=(function buildCampaign(){
   const count=level===1?3:level===2?4:level<=20?5:level<=40?6:level<=60?7:level<=80?8:level<=95?9:10;
   const signalRooms=[],pool=candidates.slice(),spread=[dist,distances(exitRoom)];
   while(signalRooms.length<count){pool.sort((a,b)=>Math.min(...spread.map(v=>v[b]))-Math.min(...spread.map(v=>v[a])));const j=pool.shift();signalRooms.push(j);spread.push(distances(j));}
-  const guardCount=2+Math.floor(6*d),cameraCount=Math.min(5,Math.floor((level-1)/18)),patrolRooms=candidates.slice().sort((a,b)=>(dist[a]===1)-(dist[b]===1));
+  const guardCount=2+Math.floor(6*d),cameraCount=Math.min(5,Math.floor((level-1)/18)),patrolRooms=candidates.filter(j=>dist[j]>1);
   const guards=patrolRooms.slice(0,guardCount).map((room,i)=>{
-   const [x,y]=centers[room],near=shuffle(neighbors[room].filter(j=>j!==spawnRoom&&j!==exitRoom),rand),useDoor=near.length&&level>12&&i%3===0;
+   const [x,y]=centers[room],near=shuffle(neighbors[room].filter(j=>dist[j]>1&&j!==exitRoom),rand),useDoor=near.length&&level>12&&i%3===0;
    const path=useDoor?[centers[room].slice(),centers[near[0]].slice()]:shuffle([[-29,-23],[29,-23],[29,23],[-29,23]],rand).slice(0,2).map(([dx,dy])=>[x+dx,y+dy]);
    return {path,speed:Math.round(49+36*d)+i*2};
   });
