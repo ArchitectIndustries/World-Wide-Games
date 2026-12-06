@@ -1,0 +1,50 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const path=require('node:path'),{pathToFileURL}=require('node:url');
+const root=path.resolve(__dirname,'../..');
+const model=import(pathToFileURL(path.join(root,'games/space-pirate/model.js')).href);
+const core=import(pathToFileURL(path.join(root,'assets/wwg-world-core.js')).href);
+function near(s,n){s.player={x:n.x,z:n.z}}
+function enter(m,s,kind){const n=m.AREAS[s.area].nodes.find(n=>n.kind===kind);near(s,n);m.interact(s)}
+function launch(m){
+ const s=m.newGame();near(s,m.AREAS.home.pad);m.interact(s);assert.equal(s.ship,false);
+ for(const n of m.AREAS.home.nodes){near(s,n);m.interact(s)}
+ near(s,m.AREAS.home.pad);m.interact(s);assert.equal(s.ship,true);assert.equal(s.fuel,6);m.interact(s);assert.equal(s.area,'moon');assert.equal(s.fuel,0);return s
+}
+function unlock(m,s){
+ enter(m,s,'depot');assert.equal(s.fuel,0);
+ enter(m,s,'relay');assert.equal(s.relay,false);
+ enter(m,s,'cell');enter(m,s,'relay');assert.equal(s.relay,true);
+ enter(m,s,'depot');assert.equal(s.fuel,0);
+ near(s,s.enemy);m.fire(s);assert.equal(s.enemy.hp,30);m.fire(s);assert.equal(s.enemy.hp,30);m.step(s,.1,0,0);m.step(s,.1,0,0);m.step(s,.1,0,0);m.step(s,.1,0,0);m.fire(s);assert.equal(s.moonDefeated,true);
+ enter(m,s,'depot');assert.equal(s.fuel,20);assert.equal(s.refueled,true);
+}
+test('starter resources are finite, recipe required, fuel reaches only moon',async()=>{
+ const m=await model,s=m.newGame();m.travel(s,'rime');assert.equal(s.area,'home');
+ const n=m.AREAS.home.nodes[0];near(s,n);m.interact(s);m.interact(s);assert.equal(s.inventory.ore,3);
+ const launched=launch(m);assert.equal(launched.ship,true);assert.deepEqual(launched.inventory,{ore:0,alloy:0,crystal:0});assert.equal(launched.area,'moon');
+});
+test('moon power, combat and refuel gates; round-trip reserves prevent stranding',async()=>{
+ const m=await model,s=launch(m);m.travel(s,'rime');assert.equal(s.area,'moon');
+ unlock(m,s);m.travel(s,'rime');assert.equal(s.area,'moon');near(s,m.AREAS.moon.pad);m.travel(s,'rime');assert.equal(s.area,'rime');assert.equal(s.fuel,13);
+ enter(m,s,'claim');assert.equal(s.claimed,false);enter(m,s,'survey');enter(m,s,'claim');assert.equal(s.claimed,true);
+ near(s,m.AREAS.rime.pad);m.interact(s);assert.equal(s.area,'moon');assert.equal(s.fuel,6);
+ m.travel(s,'vandal');assert.equal(s.area,'moon');enter(m,s,'depot');near(s,m.AREAS.moon.pad);m.travel(s,'vandal');assert.equal(s.area,'vandal');assert.equal(s.fuel,11);
+ enter(m,s,'vault');assert.equal(s.raided,false);near(s,s.enemy);
+ for(let i=0;i<3;i++){m.fire(s);for(let j=0;j<4;j++)m.step(s,.1,0,0)}
+ assert.equal(s.vandalDefeated,true);enter(m,s,'vault');assert.equal(s.raided,true);near(s,m.AREAS.vandal.pad);m.interact(s);assert.equal(s.fuel,2);assert.equal(s.area,'moon');
+});
+test('checkpoints retain completed progression and reject malformed/impossible saves',async()=>{
+ const m=await model,s=launch(m);unlock(m,s);near(s,m.AREAS.moon.pad);m.travel(s,'rime');enter(m,s,'survey');enter(m,s,'claim');
+ const c=m.checkpoint(s),restored=m.restore(c);assert.deepEqual(m.checkpoint(restored),c);
+ for(const bad of [{...c,fuel:0},{...c,ship:false},{...c,harvested:['ore-1','ore-1']},{...c,player:{x:99,z:0}},{...c,surveyed:false},null])assert.equal(m.restore(bad),null);
+});
+test('movement bounded, diagonal normalized, enemy recovery stays playable',async()=>{
+ const m=await model,s=m.newGame();const before={...s.player};m.step(s,.1,1,1);assert.ok(Math.abs(Math.hypot(s.player.x-before.x,s.player.z-before.z)-.72)<1e-8);
+ for(let i=0;i<200;i++)m.step(s,.1,1,0);assert.equal(s.player.x,m.LIMIT);
+ const moon=launch(m);near(moon,moon.enemy);moon.invulnerable=0;moon.health=.1;assert.equal(m.step(moon,.1,0,0),'recovered');assert.deepEqual(moon.player,m.AREAS.moon.spawn);assert.equal(moon.health,100);assert.equal(moon.fuel,0);
+});
+test('reusable fixed-step clock, seed and storage boundaries',async()=>{
+ const c=await core,clock=c.fixedClock();let count=0;clock.advance(100,()=>count++);assert.equal(count,6);clock.reset();assert.equal(clock.advance(0,()=>count++),0);
+ assert.deepEqual(Array.from({length:4},c.seeded(12)),Array.from({length:4},c.seeded(12)));
+ assert.deepEqual(c.movement(Infinity,NaN),{x:0,z:0});assert.equal(c.safeSave(null,'x',{}),false);assert.equal(c.safeLoad({getItem(){throw Error('blocked')}},'x'),null);
+});
