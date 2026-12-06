@@ -11,9 +11,12 @@ const release=JSON.parse(read('release.json'));
 const ctx=vm.createContext({window:{},document:{getElementById:()=>null},console});
 for(const p of ['js/games.js','js/event-rules.js','js/arcade-expansion.js'])vm.runInContext(read(p),ctx,{filename:p,timeout:3000});
 const games=ctx.window.WWG_GAMES;
-test('all 92 registrations and recovered tracks have executable files and covers',()=>{
-  assert.equal(games.length,92);assert.equal(new Set(games.map(g=>g.id)).size,92);
-  assert.equal(release.catalogCount,92);
+test('all 93 registrations and recovered tracks have executable files and covers',()=>{
+  assert.equal(games.length,93);assert.equal(new Set(games.map(g=>g.id)).size,93);
+  assert.equal(release.catalogCount,93);
+  const ironfall=games.find(g=>g.id==='ironfall-frontier');
+  assert.equal(ironfall.path,'games/ironfall-frontier/index.html');
+  assert.equal(ironfall.scoreMeta.direction,'low');
   for(const game of games){assert.ok(fs.statSync(path.join(dist,game.path)).size>1000,game.id);assert.ok(fs.statSync(path.join(dist,game.cover)).size>0,game.id)}
   assert.equal(games.find(g=>g.id==='aegis-verge').version,'3.1');
   assert.equal(games.find(g=>g.id==='cyber-wars').version,'0.66');
