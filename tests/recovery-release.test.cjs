@@ -11,9 +11,9 @@ const release=JSON.parse(read('release.json'));
 const ctx=vm.createContext({window:{},document:{getElementById:()=>null},console});
 for(const p of ['js/games.js','js/event-rules.js','js/arcade-expansion.js'])vm.runInContext(read(p),ctx,{filename:p,timeout:3000});
 const games=ctx.window.WWG_GAMES;
-test('all 103 registrations and recovered tracks have executable files and covers',()=>{
-  assert.equal(games.length,103);assert.equal(new Set(games.map(g=>g.id)).size,103);
-  assert.equal(release.catalogCount,103);
+test('all 104 registrations and recovered tracks have executable files and covers',()=>{
+  assert.equal(games.length,104);assert.equal(new Set(games.map(g=>g.id)).size,104);
+  assert.equal(release.catalogCount,104);
   for(const game of games){assert.ok(fs.statSync(path.join(dist,game.path)).size>1000,game.id);assert.ok(fs.statSync(path.join(dist,game.cover)).size>0,game.id)}
   assert.equal(games.find(g=>g.id==='aegis-verge').version,'3.1');
   assert.equal(games.find(g=>g.id==='cyber-wars').version,'0.66');
@@ -61,7 +61,7 @@ test('combined release retains every legacy ID and both expansion scoring contra
   const legacy=["aegis-verge","aetherfoil-circuit","aetherstead-colony","archive-alchemist","ashen-covenant","ashfall-caravan","astral-menagerie","atlas-below","aurora-hockey","bastion-bloom","blackglass-watch","chronofold-courier","cinderline-velocity","cipher-court","circuit-rush","cloudforge-pinball","command-bloom","crownline-tactics","cyber-wars","deepwater-signal","driftglass-links","echo-bazaar","echofall-caverns","emberdeck-pilgrim","emberfield-survival","fluxward-conclave","forgeflow","frostline-rescue","glasswild-ascent","glasswing-polo","glyphsmith","gravity-foundry","harbor-pulse","hearthline-kitchen","hexbound-tactics","hushwave-operator","iron-meridian","ironlight-breach","kiteglass-drift","lantern-line","lattice-armada","lightline-circuit","lumen-relay","mirrormesh-relay","moonwake-angler","mosaic-memory","mosslight-vale","mothlight-museum","neon-serpent","neon-stack","orbit-breaker","orchard-slice","parallax-accord","polyforge-studio","prism-duel","prismweave-atelier","pulse-archive","pulse-maze","pulsevine-parkour","quiet-protocol","railspire-dispatch","rift-relay","riftwake-regatta","rootsong-architect","rune-depths","runelight-locksmith","signal-choir","skyhook-sprint","skyline-hoops","skyvault-cartographer","solar-loom","solstice-wilds","spanwright","spectra-safari","starfall-observatory","starweaver-drift","stoneveil-ascent","stormwake-rescue","strata-cipher","tabletop-commons","terrace-keeper","tessera-commons","tetherline-salvage","tidal-foundry","tideglass-surveyor","twinforge-expedition","vanta-frontline","vector-league","vector-shatter","verdant-circuit","verdant-echoes","windward-cargo"];
   const classics=["mosaic-drop","lantern-labyrinth","ion-outpost","sproutbound","merge-foundry","number-sanctuary","crossway-rush","blast-borough","steel-rebellion","nexus-fighters"];
   const byId=new Map(games.map(g=>[g.id,g]));
-  assert.deepEqual([...byId.keys()].sort(),[...legacy,...classics,'ironfall-frontier'].sort());
+  assert.deepEqual([...byId.keys()].sort(),[...legacy,...classics,'ironfall-frontier','space-pirate'].sort());
   assert.deepEqual(Array.from(release.games,g=>g.id).sort(),[...byId.keys()].sort());
   assert.equal(byId.get('quiet-protocol').version,"3.0");
   assert.equal(byId.get('quiet-protocol').description,"A 100-mission stealth campaign in ten chapters, with deterministic connected floor plans, clear numbered signals, continuous wall collision and occluded vision, escalating patrols and cameras, held hacking, cloak and jammers, earned mission selection and migrated local progress.");
