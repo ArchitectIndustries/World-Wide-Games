@@ -14,7 +14,7 @@ EXPECTED=os.environ['EXPECTED']
 DEVICE=os.environ['DEVICE']
 SHARD=int(os.environ['SHARD'])
 MOBILE=DEVICE=='mobile'
-VIEW={'width':390,'height':844} if MOBILE else {'width':1280,'height':800'}
+VIEW={'width':390,'height':844} if MOBILE else {'width':1280,'height':800}
 OUT=Path(os.getenv('TPC_AUDIT_OUTPUT','catalog-audit.json'))
 
 def receipt(request):
