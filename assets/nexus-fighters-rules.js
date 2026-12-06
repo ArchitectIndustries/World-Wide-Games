@@ -7,9 +7,19 @@ window.TPC_NEXUS=(function engine(){
  {id:'rampart',name:'Rampart',role:'Armored grappler',accent:'#c893e4',dark:'#63517d',trim:'#f8e5ff',hp:124,speed:3.35,power:1.21,reach:1.06,regen:.40,shape:'shield',signature:'Citadel Crash',bio:'An armored special absorbs one normal strike; enhanced throws.',style:'grapple'},
  {id:'solenne',name:'Solenne',role:'Reach specialist',accent:'#ed967f',dark:'#8b4a57',trim:'#ffe1bf',hp:100,speed:3.9,power:.97,reach:1.17,regen:.50,shape:'horn',signature:'Solar Skewer',bio:'Exceptional reach, strong spacing and long recovery.',style:'zone'},
  {id:'nyx',name:'Nyx',role:'Evasive assassin',accent:'#9daeff',dark:'#3f4b88',trim:'#e1e6ff',hp:88,speed:4.8,power:.91,reach:1,regen:.60,shape:'veil',signature:'Phantom Step',bio:'A brief evasive window followed by a fast advancing slash.',style:'rush'},
- {id:'orion',name:'Orion',role:'Counter fighter',accent:'#9ae5a6',dark:'#326952',trim:'#dff6ce',hp:108,speed:3.8,power:1.05,reach:1.03,regen:.49,shape:'visor',signature:'Skybreaker',bio:'High-reaching anti-air special launches opponents.',style:'counter'}
+ {id:'orion',name:'Orion',role:'Counter fighter',accent:'#9ae5a6',dark:'#326952',trim:'#dff6ce',hp:108,speed:3.8,power:1.05,reach:1.03,regen:.49,shape:'visor',signature:'Skybreaker',bio:'High-reaching anti-air special launches opponents.',style:'counter'},
+ {"id":"astra","name":"Astra","role":"High guard breaker","accent":"#e6a7d1","dark":"#694467","trim":"#fff1df","hp":96,"speed":4.45,"power":1.02,"reach":1.06,"regen":0.54,"shape":"crown","signature":"Starfall","bio":"An overhead descending strike punishes crouch guard.","style":"rush","faction":"Crown","origin":"A former observatory champion challenging the Crown’s monopoly on the circuit."},
+ {"id":"bront","name":"Bront","role":"Siege heavyweight","accent":"#ffb074","dark":"#7b493a","trim":"#ffdfbe","hp":132,"speed":3.15,"power":1.15,"reach":1.08,"regen":0.37,"shape":"forge","signature":"Faultline","bio":"A powerful low strike with unusually high guard cost.","style":"grapple","faction":"Forge","origin":"A viaduct engineer who built his own exoskeleton to protect his district."},
+ {"id":"mirage","name":"Mirage","role":"Long-range tactician","accent":"#8ad8ff","dark":"#355b85","trim":"#e0f6ff","hp":90,"speed":4.05,"power":0.92,"reach":1.11,"regen":0.58,"shape":"halo","signature":"Prism Arc","bio":"A long-lived energy shot with generous vertical reach.","style":"zone","faction":"Relay","origin":"A signal archivist pursuing the truth behind the circuit’s founding."},
+ {"id":"riven","name":"Riven","role":"Mobile breaker","accent":"#f08089","dark":"#742e4b","trim":"#ffe1df","hp":94,"speed":4.85,"power":1.01,"reach":0.96,"regen":0.55,"shape":"blade","signature":"Redline","bio":"A swift, committed forward lunge with high guard pressure.","style":"rush","faction":"Forge","origin":"An independent courier whose rival is the armored champion Rampart."},
+ {"id":"sage","name":"Sage","role":"Defensive technician","accent":"#b5e1c1","dark":"#416957","trim":"#f5ffe1","hp":110,"speed":3.75,"power":0.96,"reach":1.08,"regen":0.7,"shape":"monk","signature":"Stillpoint","bio":"A low-cost armored counter strike; slower startup rewards anticipation.","style":"counter","faction":"Verdant","origin":"A reactor custodian who entered the tournament to negotiate peace."},
+ {"id":"cinder","name":"Cinder","role":"Low-pressure specialist","accent":"#f5c85f","dark":"#855830","trim":"#fff0b0","hp":99,"speed":4.4,"power":1.04,"reach":1,"regen":0.48,"shape":"flare","signature":"Ember Slide","bio":"A fast low advancing attack that forces crouching defense.","style":"rush","faction":"Forge","origin":"A foundry prodigy whose inventions are outlawed by the Crown."},
+ {"id":"equinox","name":"Equinox","role":"Stance disruptor","accent":"#b2a4ef","dark":"#4e477e","trim":"#f0eaff","hp":102,"speed":4.05,"power":1.03,"reach":1.12,"regen":0.53,"shape":"dual","signature":"Eclipse Heel","bio":"A wide overhead strike that launches a grounded opponent.","style":"counter","faction":"Relay","origin":"A former guard who deserted after learning the tournament’s hidden rules."},
+ {"id":"titan","name":"Titan","role":"Power grappler","accent":"#c3b6a0","dark":"#545d68","trim":"#fff0c8","hp":138,"speed":3.05,"power":1.18,"reach":1.04,"regen":0.36,"shape":"colossus","signature":"Gravity Clamp","bio":"A close-range special throw, vulnerable to jumping or throw escapes.","style":"grapple","faction":"Crown","origin":"The Crown’s former enforcer seeking control of his own future."},
+ {"id":"zephyr","name":"Zephyr","role":"Aerial skirmisher","accent":"#a6f2dd","dark":"#327b80","trim":"#e4fff4","hp":89,"speed":5,"power":0.9,"reach":1,"regen":0.63,"shape":"fin","signature":"Updraft","bio":"A long vertical anti-air launcher with rapid recovery.","style":"rush","faction":"Verdant","origin":"A wind-tunnel racer defending the reactor’s independent guild."},
+ {"id":"umbra","name":"Umbra","role":"Evasive controller","accent":"#b597ce","dark":"#3d2e59","trim":"#efe2fa","hp":100,"speed":4.25,"power":1.02,"reach":1.1,"regen":0.5,"shape":"mask","signature":"Null Wave","bio":"A slow advancing phase strike with extended reach.","style":"zone","faction":"Relay","origin":"A masked challenger searching for the source of the Nexus signal."}
  ];
- const arenas=[{name:'Aurora Terminal',sky:['#11263d','#3c6173'],far:'#45687b',near:'#162c42',glow:'#73d6df'},{name:'Ember Viaduct',sky:['#35233c','#a46659'],far:'#75465b',near:'#372d40',glow:'#fac088'},{name:'Nexus Observatory',sky:['#101b39','#3e3c6e'],far:'#55548e',near:'#222a4b',glow:'#c6a8ff'},{name:'Verdant Reactor',sky:['#142f32','#4e8270'],far:'#436c5e',near:'#153c3c',glow:'#a0e6ad'},{name:'Obsidian Crown',sky:['#211c33','#69576f'],far:'#60506d',near:'#30283d',glow:'#ffbc88'}];
+ const arenas=[{name:'Aurora Terminal',sky:['#11263d','#3c6173'],far:'#45687b',near:'#162c42',glow:'#73d6df'},{name:'Ember Viaduct',sky:['#35233c','#a46659'],far:'#75465b',near:'#372d40',glow:'#fac088'},{name:'Nexus Observatory',sky:['#101b39','#3e3c6e'],far:'#55548e',near:'#222a4b',glow:'#c6a8ff'},{name:'Verdant Reactor',sky:['#142f32','#4e8270'],far:'#436c5e',near:'#153c3c',glow:'#a0e6ad'},{name:'Obsidian Crown',sky:['#211c33','#69576f'],far:'#60506d',near:'#30283d',glow:'#ffbc88'},...[{"name":"Glass Harbor","sky":["#183443","#719aa8"],"far":"#506b82","near":"#26464e","glow":"#96f2e2"},{"name":"Iron Cathedral","sky":["#39292c","#896955"],"far":"#795e56","near":"#39313c","glow":"#ffd0a0"},{"name":"Eclipse Spire","sky":["#171c40","#584c80"],"far":"#4a4a72","near":"#27283e","glow":"#b9b1ff"}]];
  const moves={
  light:{start:6,active:4,recover:13,damage:8,reach:66,vertical:43,stun:23,cost:8,guardCost:13,push:13,rank:1,height:'mid'},
  heavy:{start:15,active:5,recover:22,damage:18,reach:91,vertical:48,stun:33,cost:20,guardCost:25,push:27,rank:2,height:'mid'},
@@ -27,10 +37,20 @@ window.TPC_NEXUS=(function engine(){
  rampart:{armor:true,reach:123,damage:32,start:19,active:7,recover:32,guardCost:51},
  solenne:{reach:190,damage:27,start:15,active:6,recover:35,vertical:85},
  nyx:{evade:true,lunge:6.4,reach:100,damage:23,start:11,active:6,recover:24},
- orion:{launch:9,reach:108,damage:26,start:10,active:7,recover:25,vertical:154}
+ orion:{launch:9,reach:108,damage:26,start:10,active:7,recover:25,vertical:154},
+ astra:{"height":"high","reach":116,"damage":26,"start":17,"active":6,"recover":24},
+ bront:{"height":"low","armor":true,"reach":108,"damage":30,"start":20,"active":6,"recover":36,"guardCost":54,"vertical":24},
+ mirage:{"projectile":true,"reach":155,"damage":21,"start":16,"active":6,"recover":30,"vertical":90,"speed":9,"life":65},
+ riven:{"lunge":7,"reach":79,"damage":25,"start":12,"active":6,"recover":30,"guardCost":43},
+ sage:{"armor":true,"cost":12,"meter":35,"reach":95,"damage":23,"start":18,"active":6,"recover":21},
+ cinder:{"height":"low","lunge":5,"reach":92,"damage":22,"start":10,"active":6,"recover":27,"vertical":20},
+ equinox:{"height":"high","launch":6.5,"reach":128,"damage":24,"start":18,"active":7,"recover":30},
+ titan:{"height":"throw","reach":69,"damage":34,"start":13,"active":4,"recover":39,"vertical":15},
+ zephyr:{"launch":10,"reach":94,"damage":20,"start":9,"active":7,"recover":19,"vertical":170},
+ umbra:{"evade":true,"lunge":3.4,"reach":152,"damage":23,"start":15,"active":7,"recover":31}
  };
  const diff={rookie:{interval:20,guard:.28,attack:.58,chain:.24,advanced:.10},standard:{interval:11,guard:.57,attack:.76,chain:.60,advanced:.45},master:{interval:6,guard:.80,attack:.91,chain:.88,advanced:.82}};
- const get=id=>roster.find(f=>f.id===id)||roster[0],moveData=(f,k)=>k==='special'?{...moves.special,...signatures[f.id]}:k==='throw'&&f.id==='rampart'?{...moves.throw,damage:25,reach:70}:moves[k],
+ const get=id=>roster.find(f=>f.id===id)||roster[0],moveData=(f,k)=>k==='special'?{...moves.special,...signatures[f.id]}:k==='throw'&&['rampart','titan','bront'].includes(f.id)?{...moves.throw,damage:f.id==='titan'?27:25,reach:70}:moves[k],
  empty=()=>({axis:0,jump:false,guard:false,crouch:false,light:false,heavy:false,special:false,launcher:false,throw:false,parry:false,dash:false,super:false});
  function fighter(id,x,face){const f=get(id);return {id:f.id,x,y:0,vy:0,face,hp:f.hp,stamina:100,meter:20,attack:null,stun:0,blockstun:0,guard:false,crouch:false,walk:0,hitFlash:0,combo:0,maxCombo:0,hits:0,dash:0,dashDir:0,invuln:0,parry:0,parryLock:0,tech:0,buffer:null,armor:0,ai:{wait:0,axis:0,guard:false,crouch:false}};}
  function create({mode='solo',p1='vela',p2='rampart',difficulty='standard',arena=0,dummy='stand',rng=Math.random}={}){
@@ -42,7 +62,7 @@ window.TPC_NEXUS=(function engine(){
  function endRound(s,winner,reason){if(s.phase!=='fight'||s.mode==='training')return;s.winner=winner;s.result=reason;s.phase='round-over';if(winner!==-1)s.wins[winner]++;
   if(s.mode==='solo'&&winner===0)s.score+=Math.round(450+s.fighters[0].hp*5+s.time/60*3+s.fighters[0].maxCombo*100);
   if(s.wins.some(v=>v>=2)){if(s.mode==='local')s.phase='local-over';else if(winner===1)s.phase='failed';else if(s.stage===s.opponents.length-1)s.phase='complete';else s.phase='match-over';}s.events.push({type:'round',winner,reason,phase:s.phase});}
- function canStart(f,kind){const m=moveData(f,kind);if(!m||f.stun||f.blockstun||f.dash||f.parry||f.parryLock||f.stamina<m.cost||f.meter<(m.meter||0))return false;if((kind==='throw'||kind==='sweep'||kind==='overhead'||kind==='launcher')&&f.y>0)return false;if(kind==='air'&&f.y<=0)return false;
+ function canStart(f,kind){const m=moveData(f,kind);if(!m||f.stun||f.blockstun||f.dash||f.parry||f.parryLock||f.stamina<m.cost||f.meter<(m.meter||0))return false;if((m.height==='throw'||kind==='sweep'||kind==='overhead'||kind==='launcher')&&f.y>0)return false;if(kind==='air'&&f.y<=0)return false;
   if(!f.attack)return true;const a=f.attack,old=a.data;return a.confirmed&&a.t>=old.start+old.active&&m.rank>old.rank&&m.rank>0&&old.rank>0;}
  function begin(f,kind){if(!canStart(f,kind))return false;const m=moveData(f,kind);f.stamina-=m.cost;f.meter-=m.meter||0;f.attack={kind,data:m,t:0,hit:false,confirmed:false,face:f.face,spawned:false};f.guard=false;f.crouch=kind==='sweep';f.armor=m.armor?1:0;return true;}
  function kindFor(f,u){if(u.super)return 'super';if(u.throw)return 'throw';if(u.special)return 'special';if(u.launcher)return 'launcher';if((u.light||u.heavy)&&f.y>0)return 'air';if(u.heavy)return u.crouch?'sweep':u.axis*f.face>.5?'overhead':'heavy';if(u.light)return 'light';return null;}
@@ -52,7 +72,7 @@ window.TPC_NEXUS=(function engine(){
    else if(f.attack){if(f.attack.confirmed&&s.rng()<p.chain){if(canStart(f,'super'))out.super=true;else if(canStart(f,'special'))out.special=true;else if(canStart(f,'launcher')&&adv)out.launcher=true;else if(canStart(f,'heavy'))out.heavy=true;}}
    else if((threat||bolt)&&f.y<1&&f.stamina>15&&s.rng()<p.guard){if(adv&&threat&&o.attack.data.height!=='throw'&&o.attack.data.start-o.attack.t<=5&&o.attack.data.start-o.attack.t>=1)out.parry=true;else if(o.attack?.data.height==='throw'&&adv){ai.axis=-dir;out.dash=true;}else{ai.guard=true;ai.crouch=o.attack?.data.height==='low';}}
    else if(f.stamina<16){ai.axis=-dir;ai.guard=s.rng()<.20;}
-   else if(f.id==='vela'&&f.meter>=45&&dist>160&&dist<480&&adv)out.special=true;
+   else if(signatures[f.id].projectile&&f.meter>=(signatures[f.id].meter||45)&&dist>160&&dist<480&&adv)out.special=true;
    else if(dist>100*reach){ai.axis=dir;if(dist>190&&adv&&style==='rush'&&f.stamina>35)out.dash=true;else if(dist>185&&s.rng()<.12&&f.y===0)out.jump=true;}
    else if(s.rng()<p.attack){if(o.guard&&dist<62&&adv)out.throw=true;else if(o.y>35&&adv)out.launcher=true;else if(f.meter>=100&&dist<145&&adv)out.super=true;else if(f.meter>=45&&dist<moveData(f,'special').reach&&s.rng()<.35)out.special=true;else if(adv&&o.guard){out.heavy=true;if(o.crouch)ai.axis=dir;else ai.crouch=true;}else if(dist>69*reach||s.rng()<.35)out.heavy=true;else out.light=true;}
    else{ai.axis=dist>75*reach?dir:-dir;ai.guard=s.rng()<.35;}
@@ -80,7 +100,7 @@ window.TPC_NEXUS=(function engine(){
    if(f.dash)motion=f.dashDir*(spec.speed+6);if(f.attack?.data.lunge&&f.attack.t<=f.attack.data.start+3)motion+=f.attack.face*f.attack.data.lunge;
    f.x=clamp(f.x+motion,LEFT,RIGHT);if(Math.abs(motion)>.1)f.walk+=Math.abs(motion)*.06;
    if(!f.attack&&!f.stun&&!f.guard&&!f.dash&&!f.parryLock)f.stamina=clamp(f.stamina+spec.regen,0,100);
-   if(f.attack?.data.projectile&&!f.attack.spawned&&f.attack.t>=f.attack.data.start){f.attack.spawned=true;s.projectiles.push({owner:i,x:f.x+f.attack.face*26,y:f.y,vx:f.attack.face*13,life:47,a:f.attack});s.events.push({type:'projectile',fighter:i});}
+   if(f.attack?.data.projectile&&!f.attack.spawned&&f.attack.t>=f.attack.data.start){f.attack.spawned=true;s.projectiles.push({owner:i,x:f.x+f.attack.face*26,y:f.y,vx:f.attack.face*(f.attack.data.speed||13),life:f.attack.data.life||47,a:f.attack});s.events.push({type:'projectile',fighter:i});}
   }
   separate(fs);for(let i=0;i<2;i++)if(!fs[i].attack&&!fs[i].dash)fs[i].face=fs[1-i].x>=fs[i].x?1:-1;
   const hits=[];function contact(i,a,origin,projectile=false){const f=fs[i],o=fs[1-i],m=a.data;if(o.invuln||o.attack?.data.evade&&o.attack.t<7)return;
