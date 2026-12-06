@@ -43,3 +43,25 @@ test('waiting at the target suppresses an undefined bearing', () => {
   assert.equal(atStation.direction,'at destination');
   assert.equal(atStation.meters,0);
 });
+
+test('Foundry bearing advances through mandatory objectives and ignores optional actors', () => {
+  const {foundryCourse, foundryReady} = browser.IronfallNavigation;
+  const player = {x:0,z:0}, consolePanel = {x:0,z:-5}, extraction=[0,14];
+  const drones=[{kind:'sentinel',x:5,z:0,hp:1},{kind:'tracker',x:0,z:1,hp:2}];
+  const cores=[{x:1,z:0,got:false},{x:0,z:-4,got:false}];
+  const target=(open,lift,yaw=0) => foundryCourse(player,yaw,consolePanel,open,lift,drones,cores,extraction);
+  assert.equal(target(false,0).label,'Maintenance console');
+  assert.equal(target(false,0,Math.PI/2).direction,'right');
+  assert.equal(target(true,.5).label,'Gate opening · wait');
+  assert.equal(target(true,1).label,'Guarded Sentinel');
+  assert.equal(foundryReady(1,drones,cores),false);
+  drones[0].hp=0;
+  assert.equal(target(true,1).label,'Reactor core');
+  assert.equal(target(true,1).meters,1);
+  cores[0].got=true;
+  assert.equal(target(true,1).meters,4);
+  cores[1].got=true;
+  assert.equal(target(true,1).label,'South extraction');
+  assert.equal(foundryReady(.99,drones,cores),false);
+  assert.equal(foundryReady(1,drones,cores),true);
+});

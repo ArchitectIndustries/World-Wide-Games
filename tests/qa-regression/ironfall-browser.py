@@ -289,6 +289,25 @@ def catalog_extraction(browser, region):
             assert "RETURN SOUTH" in hud()
             move("s", 104)
         else:
+            bearing = game.locator("#survey-bearing")
+            destination = game.locator("#survey-target")
+            assert game.locator("#survey-course").is_visible(), "Foundry course must be visible"
+            assert destination.inner_text().startswith("Maintenance console · "), destination.inner_text()
+            initial_arrow = bearing.inner_text()
+            initial_direction = bearing.get_attribute("aria-label")
+            canvas = game.locator("#view").bounding_box()
+            cx, cy = canvas["x"] + canvas["width"] * .6, canvas["y"] + canvas["height"] * .65
+            page.mouse.move(cx, cy)
+            page.mouse.down()
+            page.mouse.move(cx + 175, cy)
+            step(1)
+            assert bearing.inner_text() != initial_arrow
+            assert bearing.get_attribute("aria-label") != initial_direction
+            page.mouse.move(cx, cy)
+            page.mouse.up()
+            step(1)
+            assert bearing.inner_text() == initial_arrow
+
             # Lose one unarmed expedition deliberately, and confirm retry grants no credit.
             move("d", 36)
             step(460)
@@ -303,8 +322,10 @@ def catalog_extraction(browser, region):
             assert "CORES 1/3" in hud()
             move("w", 68)
             use()
+            assert destination.inner_text().startswith("Gate opening · wait · "), destination.inner_text()
             step(16)
             assert "DISABLE SENTINEL" in hud()
+            assert destination.inner_text().startswith("Guarded Sentinel · "), destination.inner_text()
             for i in range(5):
                 step(120, "SWEEP · LEAVE MARKED SECTOR")
                 if "DISABLE SENTINEL" not in hud():
@@ -315,6 +336,7 @@ def catalog_extraction(browser, region):
                 move("w", 16)
                 step(20)
             assert "RECOVER CORES" in hud(), hud()
+            assert destination.inner_text().startswith("Reactor core · "), destination.inner_text()
             move("w", 22)
             move("a", 40)
             assert "CORES 2/3" in hud(), hud()
@@ -322,6 +344,7 @@ def catalog_extraction(browser, region):
             move("w", 6)
             move("d", 20)
             assert "CORES 3/3" in hud(), hud()
+            assert destination.inner_text().startswith("South extraction · "), destination.inner_text()
             move("a", 20)
             move("s", 6)
             move("a", 28)
