@@ -430,10 +430,16 @@ def nexus(page, mobile):
     page.locator('#exit').click()
     expect(page.locator('#setup')).to_be_visible()
     page.locator('#graphicsMode').select_option('3d')
+    page.locator('#cinemaMode').select_option('reduced')
+    page.locator('#musicMode').select_option('off')
     page.locator('[data-fighter="umbra"]').click()
     page.locator('#stageSelect').select_option('7')
     page.locator('#start').click()
     expect(page.locator('#detail')).to_contain_text('Umbra 100/100 HP')
+    expect(page.locator('#musicButton')).to_have_text('Music off')
+    page.locator('#musicButton').click()
+    expect(page.locator('#musicButton')).to_have_text('Music on')
+    page.locator('#musicButton').click()
     expect(page.locator('#rendererStatus')).to_contain_text('WebGL',timeout=5000)
     # On a WebGL-capable Chromium context, demand actual mesh rendering.
     supported=page.evaluate("()=>{const c=document.createElement('canvas');return !!c.getContext('webgl');}")
@@ -454,7 +460,7 @@ def game_paths(game):
     if game == 'orbit-breaker':
         paths.append('assets/wwg-input.js')
     if game == 'nexus-fighters':
-        paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css','assets/nexus-fighters-3d.js','assets/nexus-fighters-mastery.js'])
+        paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css','assets/nexus-fighters-3d.js','assets/nexus-fighters-mastery.js','assets/nexus-fighters-presentation.js'])
         paths.extend('assets/nexus-fighters/'+name+'.svg' for name in ["vela","kestrel","rampart","solenne","nyx","orion","astra","bront","mirage","riven","sage","cinder","equinox","titan","zephyr","umbra"])
     return paths
 

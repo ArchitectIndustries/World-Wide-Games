@@ -4,3 +4,5 @@
 .hero{grid-template-columns:1fr 2fr}.roster{grid-template-columns:repeat(4,minmax(0,1fr));max-height:64vh;overflow:auto;padding:5px;align-self:start}.fighter-card img{aspect-ratio:224/210}.render-status{font-size:11px;color:#a9c4cd;margin:4px 0}#storyLine{font-size:13px;color:#c4d9d6}#masteryLine{font-size:11px} @media(max-width:640px){.hero{grid-template-columns:1fr}.roster{grid-template-columns:repeat(4,minmax(0,1fr));max-height:48vh}.fighter-card .signature{font-size:9px}.fighter-card .stat{display:none}}
 
 .chapter-line{color:#d8c89f;font-size:13px;margin:3px 0}#branchChoice{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px;border:1px solid #8e7950;border-radius:6px;margin:5px 0;color:#e5d5a9;font-size:12px}
+
+@media(prefers-reduced-motion:reduce){.fighter-card,.hero,button{transition:none!important;animation:none!important}}
