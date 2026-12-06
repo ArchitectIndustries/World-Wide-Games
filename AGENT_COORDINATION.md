@@ -8,7 +8,7 @@ Three independent development tracks: Catalog Build & QA, Flagship 3D, and Cyber
 - `security-review`: persistence/input/score/release integrity and rights.
 
 ## Pilot: Flagship 3D
-Ironfall Frontier is the current non-Cyber-Wars flagship candidate (PR #23; combined catalog candidate #29). Inspect its latest qualified source and gameplay evidence before extending it. Maintain one designated flagship, a coherent 10–15 minute playable target, reference scene benchmarks, original/licensed asset provenance, input/accessibility and measurable device tiers. Do not hardcode or inherit historical catalog counts; derive unique registrations from the exact candidate and verify against the public receipt after release.
+Ironfall Frontier and Space Pirate are distinct non-Cyber-Wars flagship tracks. Inspect each latest qualified source and gameplay evidence before extending it. Maintain a bounded slice for each active workstream, a coherent 10–15 minute playable target, reference scene benchmarks, original/licensed asset provenance, input/accessibility and measurable device tiers. Do not hardcode or inherit historical catalog counts; derive unique registrations from the exact candidate and verify against the public receipt after release.
 
 ## Build-only gate
 1. Read DEVELOPMENT_STANDARDS.md, current main HEAD and the exact candidate SHA; report both. Candidate archives need SHA-256 and separate merge ancestry, not guessed Git history.
@@ -20,3 +20,5 @@ Ironfall Frontier is the current non-Cyber-Wars flagship candidate (PR #23; comb
 
 ## Running the pilot
 Use a compatible GitHub Copilot cloud/CLI or Codex client to select a specialist profile from .github/agents; only a session with actual execution permissions can run it. The mere presence of these files and .codex/config.toml does not schedule or execute agents. Run `node tools/agent-readiness.mjs` for static agent configuration; this is not game QA.
+## Owner-led art handoff (2026-12-06)
+The owner and Claude using Blender lead production 3D models, rigs, animations and visual direction. Engineering specialists focus on mechanics, controllers, collision, state machines, model/animation integration contracts, asset loading and budgets, multiplayer and persistence, testing, security and release quality. Do not replace owner-produced art or assume a render is playable geometry. Agree on GLB/glTF asset manifests, scale, sockets, animation names, collision bounds and licensing before runtime integration. Space Pirate and Ironfall Frontier may both advance as distinct bounded slices; use the latest qualified main or explicit candidate for each.
