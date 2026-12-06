@@ -1301,7 +1301,7 @@ window.WWG_GAMES.push({
   "id": "nexus-fighters",
   "title": "Nexus Fighters",
   "tagline": "Read the rival. Build the combo. Own the circuit.",
-  "description": "Original 2.5D fighting game with sixteen distinct fighters, eight arenas, a native WebGL 3D renderer with custom armor meshes, joint-driven poses, cinematic super effects, eight original synthesized stage scores and 2D compatibility mode, gamepad controls and deterministic local replay theater, nine attack families, projectile clashes, lows and overheads, throws and escapes, launchers, aerial attacks, parries, dashes, supers, fifteen-rival championship, local multiplayer, training lab, local mastery and unlockable armor.",
+  "description": "Original 2.5D fighting game with sixteen distinct fighters, eight arenas, a native WebGL 3D renderer with custom armor meshes, joint-driven poses, cinematic super effects, eight original synthesized stage scores and 2D compatibility mode, gamepad controls and deterministic local replay theater, ten attack families, sixteen individual tactical techniques, projectile clashes, lows and overheads, throws and escapes, launchers, aerial attacks, parries, dashes, supers, fifteen-rival championship, local multiplayer, training lab, local mastery and unlockable armor.",
   "objective": "Win two rounds against each of fifteen rivals for the solo championship; duel a friend or practice advanced combat in the training lab.",
   "genres": [
     "Fighting",
@@ -1312,8 +1312,8 @@ window.WWG_GAMES.push({
   ],
   "accent": "#9ce3cd",
   "controls": [
-    "P1: A/D move, W jump, S guard, C crouch, F/G/H light/heavy/signature, V launcher, T throw, R parry, E dash, B super.",
-    "P2: arrows move/jump/guard, Right Shift crouch, J/K/L light/heavy/signature, M launcher, U throw, I parry, O dash, N super. Touch controls for all actions.",
+    "P1: A/D move, W jump, S guard, C crouch, F/G/H light/heavy/signature, V launcher, T throw, R parry, E dash, Q technique, B super.",
+    "P2: arrows move/jump/guard, Right Shift crouch, J/K/L light/heavy/signature, M launcher, U throw, I parry, O dash, Y technique, N super. Touch controls for all actions.",
     "Crouch + heavy sweeps; forward + heavy overheads. Standing and low guard, timed parries, throws/tech, launcher and confirmed cancels. P/Escape pause. Training and local games unranked."
   ],
   "added": "2026-12-06",

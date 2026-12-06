@@ -59,7 +59,7 @@ window.TPC_NEXUS_3D=(function graphics(){
   if(k==='throw'||m?.height==='throw'){hit.hands=[[58,105,-12],[62,110,15]];hit.hip=[10,64,0];}
   if(k==='sweep'||m?.height==='low'){hit.feet[1]=[68,7,10];hit.hip=[11,55,0];hit.torso=[9,88,0];hit.hands[1]=[17,122,14];}
   if(k==='air'){hit.feet[1]=[66,43,10];hit.feet[0]=[-12,29,-12];hit.hands[1]=[19,123,15];}
-  if(k==='special'||k==='super'){if(m?.projectile)hit.hands=[[49,113,-9],[66,113,15]];else if(!m?.launch&&!['throw','low','high'].includes(m?.height))hit.hands[1]=[77,111,16];}
+  if(k==='special'||k==='technique'||k==='super'){if(m?.projectile)hit.hands=[[49,113,-9],[66,113,15]];else if(!m?.launch&&!['throw','low','high'].includes(m?.height))hit.hands[1]=[77,111,16];}
   let from=idle,to=idle,t=0;
   if(a){const start=m.start,active=m.active,recover=m.recover;if(a.t<start*.62){to=wind;t=ease(a.t/(start*.62));}else if(a.t<start){from=wind;to=hit;t=ease((a.t-start*.62)/(start*.38));}else if(a.t<start+active){from=hit;to=hit;}else{from=hit;to=idle;t=ease((a.t-start-active)/recover);}}
   else if(f.guard||f.parry){to={...idle,hands:[[-5,135,-12],[f.parry?46:29,142,15]],torso:[stance,96,0]};t=1;}
@@ -112,8 +112,8 @@ window.TPC_NEXUS_3D=(function graphics(){
   if(gear==='beads')for(let j=0;j<5;j++)part('sphere',[-12+j*7,126,18],[7,7,7],trim,.2);
   if(gear==='cape'||gear==='cloak')for(let j=0;j<3;j++)part('fabric',[-22-j*5,115-j*16,-5],[17,40,25],body,0,-.28-Math.sin(tick*.08)*.07);
   if(f.parry||f.guard)part('ring',[31,106,18],[45,9,40],f.parry?'#fff2b0':col,f.parry?.9:.3,.8);
-  if(a&&(k==='special'||k==='super')&&wind){const size=11+phase*22;part('sphere',hand,[size,size,size],col,.9);}
-  if(active&&(k==='special'||k==='super')&&!m.projectile){const reach=m.reach*(f.reach||1),n=k==='super'?5:3;for(let j=0;j<n;j++){const x=40+(reach-40)*j/n;part('sphere',[x,m.height==='low'?13:m.launch?110+j*12:109,10],[k==='super'?35:20,18+j*2,20],col,.8);}}
+  if(a&&(k==='special'||k==='technique'||k==='super')&&wind){const size=11+phase*22;part('sphere',hand,[size,size,size],col,.9);}
+  if(active&&(k==='special'||k==='technique'||k==='super')&&!m.projectile){const reach=m.reach*(f.reach||1),n=k==='super'?5:3;for(let j=0;j<n;j++){const x=40+(reach-40)*j/n;part('sphere',[x,m.height==='low'?13:m.launch?110+j*12:109,10],[k==='super'?35:20,18+j*2,20],col,.8);}}
   return cmds;
  }
  function scene(s,E){const a=E.arenas[s.arena],cmds=[],box=(mesh,o,d,color,glow=0)=>cmds.push({mesh,o,x:[d[0],0,0],y:[0,d[1],0],z:[0,0,d[2]],color,glow});

@@ -8,3 +8,5 @@
 @media(prefers-reduced-motion:reduce){.fighter-card,.hero,button{transition:none!important;animation:none!important}}
 
 .replay-panel{margin:12px 0}.replay-panel textarea{width:100%;resize:vertical;background:#132837;color:#d9eee8;border:1px solid #557682;border-radius:6px;padding:9px;font:12px ui-monospace,monospace}.replay-panel .bar{margin:8px 0}#replayHud{color:#e8d5a5}
+
+@media(min-width:901px){.pad-row{grid-template-columns:repeat(14,minmax(0,1fr))}}@media(max-height:560px) and (orientation:landscape){.pad-row{grid-template-columns:repeat(14,minmax(0,1fr))}}
