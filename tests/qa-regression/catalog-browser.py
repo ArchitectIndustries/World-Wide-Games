@@ -407,7 +407,7 @@ def nexus(page, mobile):
     expect(page.locator('#setup')).to_be_visible()
     page.locator('#mode').select_option('solo')
     page.locator('#start').click()
-    expect(page.locator('#status')).to_contain_text('Rival 1/3')
+    expect(page.locator('#status')).to_contain_text('Rival 1/5')
     expect(page.locator('#p2pad')).to_be_hidden()
     expect(page.locator('#detail')).to_contain_text('Kestrel')
 
