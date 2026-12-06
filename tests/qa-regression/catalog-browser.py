@@ -406,6 +406,14 @@ def nexus(page, mobile):
         page.keyboard.up('d')
     page.locator('#exit').click()
     expect(page.locator('#setup')).to_be_visible()
+    expect(page.locator('#replayWatch')).to_be_enabled()
+    page.locator('.replay-panel summary').click()
+    page.locator('#replaySave').click()
+    assert 'nexus-4.0-r1' in page.locator('#replayText').input_value()
+    page.locator('#replayWatch').click()
+    expect(page.locator('#replayHud')).to_contain_text('unranked')
+    page.locator('#exit').click()
+    expect(page.locator('#setup')).to_be_visible()
     page.locator('#mode').select_option('solo')
     page.locator('#start').click()
     expect(page.locator('#status')).to_contain_text('Rival 1/15')
@@ -460,7 +468,7 @@ def game_paths(game):
     if game == 'orbit-breaker':
         paths.append('assets/wwg-input.js')
     if game == 'nexus-fighters':
-        paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css','assets/nexus-fighters-3d.js','assets/nexus-fighters-mastery.js','assets/nexus-fighters-presentation.js'])
+        paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css','assets/nexus-fighters-3d.js','assets/nexus-fighters-mastery.js','assets/nexus-fighters-presentation.js','assets/nexus-fighters-competitive.js'])
         paths.extend('assets/nexus-fighters/'+name+'.svg' for name in ["vela","kestrel","rampart","solenne","nyx","orion","astra","bront","mirage","riven","sage","cinder","equinox","titan","zephyr","umbra"])
     return paths
 

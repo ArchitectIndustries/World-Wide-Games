@@ -6,3 +6,5 @@
 .chapter-line{color:#d8c89f;font-size:13px;margin:3px 0}#branchChoice{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px;border:1px solid #8e7950;border-radius:6px;margin:5px 0;color:#e5d5a9;font-size:12px}
 
 @media(prefers-reduced-motion:reduce){.fighter-card,.hero,button{transition:none!important;animation:none!important}}
+
+.replay-panel{margin:12px 0}.replay-panel textarea{width:100%;resize:vertical;background:#132837;color:#d9eee8;border:1px solid #557682;border-radius:6px;padding:9px;font:12px ui-monospace,monospace}.replay-panel .bar{margin:8px 0}#replayHud{color:#e8d5a5}
