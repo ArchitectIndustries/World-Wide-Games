@@ -17,7 +17,8 @@
     "test:royal": "node --test tests/qa-regression/royal-tactics.test.cjs",
     "export:nexus-art": "node tools/export-nexus-art.mjs",
     "test:space-pirate": "node --test tests/qa-regression/space-pirate.test.cjs",
-    "test:platform": "node --test tests/qa-regression/platform-foundation.test.cjs"
+    "test:platform": "node --test tests/qa-regression/platform-foundation.test.cjs",
+    "test:convergence": "node --test tests/qa-regression/nexus-convergence.test.cjs"
   },
   "engines": {
     "node": ">=22"

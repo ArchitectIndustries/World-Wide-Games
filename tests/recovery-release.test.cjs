@@ -51,6 +51,7 @@ test('all published JavaScript and inline classic scripts parse',()=>{
     if(p.endsWith('.js')){parse(read(p),p,p.startsWith('assets/vendor/three-r187/')||p==='assets/wwg-three-scene.js'||p.startsWith('games/solstice-wilds/'));checked++}
     if(p.endsWith('.html'))for(const m of read(p).matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)){
       if(/type=["']application\/ld\+json["']/.test(m[1]))continue;
+      if(/type=["']importmap["']/.test(m[1])){JSON.parse(m[2]);checked++;continue;}
       parse(m[2],p+' inline',/type=["']module["']/.test(m[1]));checked++;
     }
   }
@@ -82,4 +83,11 @@ test('streamed Space Pirate remains in the release receipt but not the worker in
   assert.ok(release.delivery.precacheBytes<=release.delivery.maxPrecacheBytes);
   assert.equal(games.find(g=>g.id==='cipher-court').version,'1.4');
   assert.equal(games.find(g=>g.id==='nexus-fighters').version,'4.0');
+});
+
+test('Convergence GLBs are shipped and excluded from the installation cache',()=>{
+ const files=Object.keys(release.sha256).filter(p=>p.startsWith('assets/nexus-convergence/')&&p.endsWith('.glb'));
+ assert.equal(files.length,4);const entries=JSON.parse(read('sw.js').match(/const ASSETS\s*=\s*(\[[\s\S]*?\]);/)[1]);
+ for(const f of files){assert.ok(!entries.includes('./'+f),f);assert.ok(fs.statSync(path.join(dist,f)).size>0,f)}
+ assert.ok(release.sha256['games/nexus-fighters/arena.html']);
 });

@@ -6,6 +6,10 @@ on:
       - 'games/**'
       - 'assets/classic*'
       - 'assets/nexus-fighters*'
+      - 'assets/nexus-convergence/**'
+      - 'tests/qa-regression/nexus-convergence*'
+      - 'tools/asset-sources.json'
+      - 'tools/fetch-public-assets.mjs'
       - 'js/games.js'
       - 'js/event-rules.js'
       - 'js/app.js'
@@ -46,6 +50,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           npm run test:classics
           npm run test:ghostline
+          if test -f tests/qa-regression/nexus-convergence.test.cjs; then node --test tests/qa-regression/nexus-convergence.test.cjs; fi
           if test -f tests/qa-regression/platform-foundation.test.cjs; then node --test tests/qa-regression/platform-foundation.test.cjs; fi
           if test -f tests/qa-regression/space-pirate.test.cjs; then node --test tests/qa-regression/space-pirate.test.cjs; fi
           # Material and renderer files are generated from hash-pinned sources by build.
@@ -78,3 +83,4 @@ jobs:
           python tests/qa-regression/catalog-browser.py --base http://127.0.0.1:8765 --game nexus-fighters
           python tests/qa-regression/mobile-classics-layout.py http://127.0.0.1:8765
           if test -f tests/qa-regression/platform-cache-browser.py; then python tests/qa-regression/platform-cache-browser.py; fi
+          if test -f tests/qa-regression/nexus-convergence-browser.py; then python tests/qa-regression/nexus-convergence-browser.py; fi

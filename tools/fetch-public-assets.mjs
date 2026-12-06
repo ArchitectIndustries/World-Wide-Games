@@ -19,7 +19,10 @@ const approvedFiles=new Map([
 ]);
 const approvedEntries=new Map([
   ['package/build/three.core.js','assets/vendor/three-r187/three.core.js'],
-  ['package/build/three.module.js','assets/vendor/three-r187/three.module.js']
+  ['package/build/three.module.js','assets/vendor/three-r187/three.module.js'],
+  ['package/examples/jsm/loaders/GLTFLoader.js','assets/vendor/three-r187/examples/jsm/loaders/GLTFLoader.js'],
+  ['package/examples/jsm/utils/BufferGeometryUtils.js','assets/vendor/three-r187/examples/jsm/utils/BufferGeometryUtils.js'],
+  ['package/examples/jsm/utils/SkeletonUtils.js','assets/vendor/three-r187/examples/jsm/utils/SkeletonUtils.js']
 ]);
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 function integrityDescriptor(value){
@@ -36,7 +39,7 @@ export function validateSources(manifest){
       if(approvedFiles.get(source.url)!==source.output)throw new Error('Unapproved public asset source or output: '+source.url);
       if(outputs.has(source.output))throw new Error('Duplicate generated output');outputs.add(source.output);
     }else if(source.format==='tar.gz'){
-      if(source.url!==registryURL||!Array.isArray(source.entries)||source.entries.length!==2)throw new Error('Unapproved public archive source');
+      if(source.url!==registryURL||!Array.isArray(source.entries)||source.entries.length!==approvedEntries.size)throw new Error('Unapproved public archive source');
       const entries=new Set();
       for(const entry of source.entries){
         if(!integrityDescriptor(entry)||approvedEntries.get(entry.entry)!==entry.output||entries.has(entry.entry)||outputs.has(entry.output))throw new Error('Unapproved archive entry or generated output');
@@ -44,7 +47,7 @@ export function validateSources(manifest){
       }
     }else throw new Error('Unapproved public source format');
   }
-  if(urls.size!==7||outputs.size!==8||!urls.has(registryURL)||[...approvedFiles.keys()].some(url=>!urls.has(url)))throw new Error('Missing approved public asset source');
+  if(urls.size!==7||outputs.size!==approvedFiles.size+approvedEntries.size||!urls.has(registryURL)||[...approvedFiles.keys()].some(url=>!urls.has(url)))throw new Error('Missing approved public asset source');
   return manifest.sources;
 }
 
@@ -77,7 +80,7 @@ function tarText(bytes){
   if(/[\u0000-\u001f\\\ufffd]/.test(text))throw new Error('Invalid tar path encoding');return text;
 }
 function extractApprovedEntries(archive,entries){
-  // Nothing is unpacked to disk. Only two exact, regular-file entry names are
+  // Nothing is unpacked to disk. Only the exact, approved regular-file entry names are
   // copied from a bounded, checksummed tar stream; links and extensions fail.
   const tar=gunzipSync(archive,{maxOutputLength:32*1024*1024}),wanted=new Map(entries.map(e=>[e.entry,e])),found=new Map(),seen=new Set();
   let offset=0,ended=false,count=0;
@@ -159,6 +162,6 @@ export async function prepareAssets({root=projectRoot,fetchImpl=globalThis.fetch
     try{const fd=fs.openSync(temporary,'wx');created=true;try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}fs.renameSync(temporary,output);created=false;}
     finally{if(created)fs.unlinkSync(temporary);}
   }
-  return{assets:8,bytes:totalBytes,downloadedSources,reusedOutputs};
+  return{assets:approvedFiles.size+approvedEntries.size,bytes:totalBytes,downloadedSources,reusedOutputs};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))console.log(JSON.stringify(await prepareAssets()));

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nexus Fighters: Convergence Arena · ThePlayingClub</title>
+<meta name="description" content="Nexus Fighters 5.0 Convergence: a free-roaming 3D arena brawler. Arcanon versus Raijin Kade in the Arcane Sanctum, with throwable objects, Nexus Fragments and Ascendant transformations.">
+<link rel="stylesheet" href="../../assets/nexus-convergence/arena.css">
+<script type="importmap">{"imports":{"three":"../../assets/vendor/three-r187/three.module.js"}}</script>
+</head>
+<body>
+<main id="app">
+  <section id="select" class="screen" aria-label="Choose your fighters">
+    <header class="brand">
+      <div><small>THEPLAYINGCLUB · ARCHITECT INDUSTRIES</small><h1>NEXUS <b>FIGHTERS</b></h1><p class="tag">5.0 · THE CONVERGENCE · ARENA PREVIEW</p></div>
+      <a class="ghost" href="index.html">Legacy Classic (16 fighters) →</a>
+    </header>
+    <div class="select-grid">
+      <div class="slot" id="slot0">
+        <span class="pill">P1</span>
+        <img id="portrait0" alt="" width="320" height="400">
+        <h2 id="name0"></h2><p class="cls" id="title0"></p><p class="bio" id="bio0"></p>
+        <div class="roster" data-slot="0" role="radiogroup" aria-label="Player 1 fighter"></div>
+      </div>
+      <div class="center">
+        <div class="stage-card"><img src="../../assets/nexus-convergence/renders/arcane-sanctum.jpg" alt="" width="480" height="270"><b>ARCANE SANCTUM</b><small>Floating ruins · Ley Springs · Rune crates · Arcane urns</small></div>
+        <label>Mode<select id="mode"><option value="cpu">Arena Duel vs CPU</option><option value="local">Local 2-player</option><option value="training">Training Grounds</option><option value="demo">CPU vs CPU showcase</option></select></label>
+        <label>CPU level<select id="level"><option value="rookie">Rookie</option><option value="standard" selected>Standard</option><option value="master">Master</option></select></label>
+        <label>Quality<select id="quality"><option value="high">High (shadows)</option><option value="low">Low (mobile)</option></select></label>
+        <label>Camera motion<select id="motion"><option value="full">Full (shake + cinematic)</option><option value="reduced">Reduced motion</option></select></label>
+        <button id="start" class="primary">FIGHT</button>
+        <p id="loadStatus" role="status"></p>
+      </div>
+      <div class="slot" id="slot1">
+        <span class="pill p2">P2</span>
+        <img id="portrait1" alt="" width="320" height="400">
+        <h2 id="name1"></h2><p class="cls" id="title1"></p><p class="bio" id="bio1"></p>
+        <div class="roster" data-slot="1" role="radiogroup" aria-label="Player 2 fighter"></div>
+      </div>
+    </div>
+    <details class="howto"><summary>Controls and the Convergence rules</summary>
+      <div class="cols">
+        <p><b>Player 1</b> WASD move anywhere · Space jump · J light combo · K heavy · L special · I grab / throw · Left Shift dash (brief invulnerability) · U hold guard · Q ascend / ultimate.</p>
+        <p><b>Player 2</b> Arrow keys move · Numpad 0 jump · 1 light · 2 heavy · 3 special · 4 grab / throw · 5 dash · 6 guard · Enter ascend.</p>
+        <p><b>Gamepad</b> Left stick move · A jump · X light · Y heavy · B grab / throw · RB dash · LB special · LT guard · RT ascend. Touch controls appear on touch screens.</p>
+        <p><b>Nexus Resonance</b> Collect Nexus Fragments (pink crystals), land hits and take hits to fill Resonance. When full, press ascend: the 40-frame transformation can be interrupted. Ascendant forms hit harder, but their energy drains in about 12 seconds; press ascend again to spend 40 energy on an ultimate. Strong hits knock carried energy loose as fragments.</p>
+        <p><b>The arena</b> Jump onto the daises, ride the Ley Springs up to the altar, grab rune crates and arcane urns and throw them. Urns explode. Pillars and walls stop projectiles.</p>
+      </div>
+    </details>
+    <p class="fineprint">Arena preview: Arcanon and Raijin Kade are first-pass benchmark models built procedurally in Blender (rigged, 23 animations each), not final sculpted character art. Legacy Classic keeps the original 16-fighter side-view game and its progression.</p>
+  </section>
+
+  <section id="game" class="screen" hidden aria-label="Arena battle">
+    <canvas id="view" tabindex="0" aria-label="Nexus Fighters Convergence arena"></canvas>
+    <div class="hud" aria-live="off">
+      <div class="side" id="hud0"><b class="nm"></b><div class="bar hp"><i></i></div><div class="bar res"><i></i></div><span class="ready"></span><span class="pips"></span></div>
+      <div class="mid"><span id="timer">99</span><small id="roundLbl">ROUND 1</small></div>
+      <div class="side right" id="hud1"><b class="nm"></b><div class="bar hp"><i></i></div><div class="bar res"><i></i></div><span class="ready"></span><span class="pips"></span></div>
+    </div>
+    <div id="announce" role="status" aria-live="polite"></div>
+    <div class="toolbar"><button id="pauseBtn">Pause</button><button id="muteBtn" aria-pressed="false">Sound on</button><button id="hitboxBtn" aria-pressed="false" hidden>Show hitboxes</button><button id="quitBtn">Fighter select</button><span id="perf" class="perf"></span></div>
+    <div id="pause" class="overlay" hidden><div><h2>Paused</h2><button id="resumeBtn" class="primary">Resume</button><button id="quit2">Fighter select</button></div></div>
+    <div id="results" class="overlay" hidden><div><h2 id="resultTitle"></h2><p id="resultLine"></p><button id="rematch" class="primary">Rematch</button><button id="quit3">Fighter select</button><a class="ghost" href="index.html">Legacy Classic</a></div></div>
+    <div id="touch" class="touch" hidden>
+      <div class="stick" id="stick"><i></i></div>
+      <div class="btns">
+        <button data-b="jump">JUMP</button><button data-b="light">LIGHT</button><button data-b="heavy">HEAVY</button><button data-b="special">SPECIAL</button>
+        <button data-b="interact">GRAB</button><button data-b="dash">DASH</button><button data-b="guard">GUARD</button><button data-b="ascend">ASCEND</button>
+      </div>
+    </div>
+  </section>
+  <noscript>Nexus Fighters Convergence needs JavaScript and WebGL.</noscript>
+</main>
+<script type="module" src="../../assets/nexus-convergence/arena.js"></script>
+</body>
+</html>

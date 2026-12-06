@@ -10,3 +10,11 @@ The build downloads the pinned public npm archive only when verified local gener
 - `three.module.js` — 658,900 bytes; SHA-256 `104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341`.
 
 The precise approved URLs, sizes and hashes are tracked in `tools/asset-sources.json`, and preparation is implemented by `tools/fetch-public-assets.mjs`. Clean builds require access to the public provider; failed status, timeout, size or hash checks stop the build before publishing. The finished site serves these modules locally and makes no runtime CDN or npm request.
+
+## Example modules for the Nexus Fighters Convergence arena (added December 6, 2026)
+
+The same pinned archive also supplies three unmodified example modules, extracted by the same bounded tar reader and verified by size and SHA-256 in `tools/asset-sources.json`. They load Blender-exported GLB characters and clone skinned rigs. Pages that use them map the bare `three` import to the local `three.module.js` with an import map.
+
+- `examples/jsm/loaders/GLTFLoader.js` (from `package/examples/jsm/loaders/GLTFLoader.js`): 119,861 bytes; SHA-256 `532ac726e120039acbcd6cf54328c57acbf7b438176afaa6951257126d11bff1`.
+- `examples/jsm/utils/BufferGeometryUtils.js`: 39,153 bytes; SHA-256 `7bda2a8ba836b2bcf67cb938d4b9e1bb5d1b1bc616817103ed858c0b58296ce7`.
+- `examples/jsm/utils/SkeletonUtils.js`: 11,535 bytes; SHA-256 `b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f`.

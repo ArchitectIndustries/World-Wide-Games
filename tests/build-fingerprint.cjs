@@ -28,8 +28,8 @@ try{
  fs.writeFileSync(path.join(fixture,'no-network.mjs'),"globalThis.fetch=()=>{throw new Error('Unexpected external download in isolated fingerprint fixture');};\n");
  const manifest=JSON.parse(fs.readFileSync(path.join(fixture,'tools/asset-sources.json'),'utf8'));
  const assets=manifest.sources.flatMap(source=>source.entries||[source]);
- check('all eight prepared upstream outputs are independently hash-verified in the isolated fixture',()=>{
-  assert.equal(assets.length,8);
+ check('all eleven prepared upstream outputs (three.js core, module, GLTFLoader and its two utilities, six textures) are independently hash-verified in the isolated fixture',()=>{
+  assert.equal(assets.length,11);
   for(const asset of assets){const bytes=fs.readFileSync(path.join(fixture,asset.output));assert.equal(bytes.length,asset.bytes);assert.equal(sha(bytes),asset.sha256,asset.output);}
  });
  const first=build('initial');

@@ -1,0 +1,76 @@
+# Nexus Fighters 5.0: The Convergence (Milestone B arena preview)
+
+`games/nexus-fighters/arena.html` is a free-roaming 3D arena brawler, built alongside
+the existing game. The 16-fighter side-view game (`index.html`) is unchanged and remains
+the Legacy Classic mode, with its progression keys. It links to the arena.
+
+## Architecture
+
+| File | Role |
+| --- | --- |
+| `assets/nexus-convergence/sim.js` | Authoritative fixed-step (60 Hz) simulation: X/Z movement, Y elevation and gravity, platform tops and sides, pillars, arena bound, launch pads, melee arcs, AoE, projectiles, hit/hurt rules, knockback, knockdown and recovery invulnerability, guard/parry/barrier, input buffer, object pickup/carry/throw/break/respawn, Nexus Fragments, Resonance, Ascendant forms and ultimates, rounds and timer. No DOM or wall clock. |
+| `assets/nexus-convergence/ai.js` | Deterministic CPU opponent (Rookie / Standard / Master): collects fragments (jumping to raised ones), picks up and throws objects, kites as a caster, dodges projectiles and dash attacks, guards, ascends, spends ultimates, avoids an Ascendant opponent, unsticks itself. |
+| `assets/nexus-convergence/sanctum-layout.js` | Arena layout shared by the simulation and the Blender build. |
+| `assets/nexus-convergence/arena.js` | Three.js r187 client: GLTFLoader, SkeletonUtils clones, one AnimationMixer per fighter with crossfades, PBR materials from Blender, ACES tone mapping, shadow maps, fog, sky dome, pooled additive VFX, synthesized audio, HUD, keyboard/gamepad/touch input, dynamic camera. Rendering only reads simulation state. |
+
+Animations never move fighters or decide damage. Clips are chosen from simulation
+state (`animFor`); attack clips are scrubbed by attack progress.
+
+## Gameplay summary
+
+- Movement is camera-relative and fully 360 degrees, with an elevated camera that zooms
+  with fighter separation, reframes transformations and ultimates, fades pillars that
+  block the view, and has a reduced-motion option (no shake, no cinematic reframing).
+- Arcanon: staff light combo (3 hits), Rune Burst AoE, Arcane Bolt, blink dash, barrier
+  guard (blocks projectiles fully). Astral Archmage: Astral Nova, three-bolt homing
+  volley, Dimensional Prison ultimate (a seeking cage that traps).
+- Raijin Kade: katana light combo with lunges, Rising Storm launcher, Lightning Dash,
+  parry (an 8-frame window that staggers the attacker). Thunder Sovereign: Sovereign
+  Storm AoE, Thunder Step, Precision Strike ultimate.
+- Nexus Resonance: fragments give 34, damage dealt gives 0.6x, damage taken 0.3x. A
+  full meter allows a 40-frame transformation that a hit interrupts (minus 30
+  Resonance). The form lasts up to 12 s while energy drains; an ultimate costs 40.
+  Hits of 12 or more knock 20 energy loose as a fragment. Ascendant fighters deal
+  1.25x and take 0.8x damage, and their knockdown/AoE moves break guard. Dashes keep
+  10 i-frames, so every ultimate can be evaded.
+- Arena: two 1.5 m daises (jump or vault up), an altar at 2.8 m reached from the step or
+  the Ley Spring launch pads, four pillars that block movement and projectiles, five
+  rune crates (thrown: 14 damage and a knockdown) and two arcane urns (explode in a
+  2.6 m radius), which respawn after 8 s.
+- Modes: Arena Duel vs CPU, local 2-player (keyboard and two gamepads), Training
+  Grounds (dummy, infinite time, health refills, hitbox and hurtbox view), and a
+  CPU-vs-CPU showcase.
+
+All numbers above are balance parameters to test, not fixed rules. In 80 seeded
+Standard-vs-Standard CPU matches, the cross-character results were 10–10 with Arcanon as
+P1 and 15–5 for Raijin Kade as P1, so Raijin Kade still has an edge.
+
+## Determinism and online readiness
+
+Inputs are quantized to 18 bits per player per frame (`encodeInput`). The match RNG
+lives in state. `snapshot`/`restore` and `hashState` exist, and the tests confirm that
+replaying the input log, or restoring a mid-match snapshot, reproduces the final hash
+for every pairing and difficulty. The simulation uses floating-point and `Math.sin`/
+`Math.atan2`, so bit-exact agreement across different browsers is not yet proven.
+That is the first item for online play (Milestone E).
+
+## Evidence (December 6, 2026)
+
+- `node --test tests/qa-regression/nexus-convergence.test.cjs`: 9 tests covering
+  movement, dais vaulting and wall blocking, launch pads, fragments → Ascendant →
+  reversion, transformation interrupt, crate pickup/throw/break/respawn, dash i-frames,
+  dislodging, and replay/snapshot determinism plus AI match completion for 4 pairings x 3
+  levels.
+- Headless Chromium (SwiftShader software WebGL) loaded all four GLBs with no page
+  errors, ran CPU-vs-CPU matches, and accepted keyboard play. Diagonal WASD movement
+  and a J-J-J combo dealt exactly 20 damage, and Q ascended. See
+  `art/nexus-convergence/validation/`.
+- Performance: software rendering gave about 10 fps at 1280x720 with shadows,
+  90–140 draw calls and about 115k triangles per frame. That is a CPU rasterizer and
+  says nothing about GPU frame rates. No GPU measurement has been taken yet.
+
+## Not done yet
+
+Four-player modes, online play, Championship, the other six Convergence fighters,
+the other seven arenas, climbing poles and temporary weapons, dynamic stage events,
+voice and music, painted textures and sculpted final-quality models.
