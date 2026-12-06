@@ -4,3 +4,6 @@ Runtime custom cross-section surfaces for cuirass, abdomen, helmet, visor, pauld
 
 ## Presentation
 Eight original algorithmic stage compositions with individual tempos, scales, bass lines, leads and beat patterns, plus 16 original fighter motifs. Audio uses Web Audio, bounded to 48 active notes, and stops on pause, exit, mute, end and page hide. Optional music and reduced-motion camera; OS reduced-motion preference also respected. Super camera only changes presentation, preserves both fighters and does not alter combat timing. No recorded or synthesized speech voices. {"checks":3168,"notes":956,"cameraCases":1656,"started":57}. Compatibility smoke: {"smoke":{"checks":10,"renderFrames":177},"visual":{"checks":652,"renderFrames":9945,"gradientCalls":147066,"combats":128}}.
+
+## Editable art workflow
+Added a glTF 2.0 exporter and a self-contained neutral-pose library with sixteen separate fighter scenes and named rigid armor parts. {"checks":48813,"scenes":16,"nodes":854,"meshes":385,"materials":200,"bytes":189360}. Exported material factors are glTF PBR parameters for editing; runtime still uses custom lighting, not texture-based PBR. Export buffer, accessor, transform and reference validation passed; import in Blender and manual retopology/skin weighting remain unverified. Assets outside public roots.

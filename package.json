@@ -12,7 +12,8 @@
     "test:player": "node --test tests/player-view.test.cjs",
     "test:ghostline": "node --test tests/quiet-protocol-routes.test.cjs",
     "test:classics": "node --test tests/classic-arcade.test.cjs tests/classic-expansion.test.cjs tests/classic-action.test.cjs tests/qa-regression/nexus-fighters.test.cjs",
-    "test:nexus": "node --test tests/qa-regression/nexus-fighters.test.cjs"
+    "test:nexus": "node --test tests/qa-regression/nexus-fighters.test.cjs",
+    "export:nexus-art": "node tools/export-nexus-art.mjs"
   },
   "engines": {
     "node": ">=22"
