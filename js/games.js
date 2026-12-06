@@ -967,3 +967,372 @@ window.WWG_GAMES.unshift({
   ],
   "presentation": "world"
 });
+
+// Classic Arcade collection: five independent original games.
+window.WWG_GAMES.push(...[
+  {
+    "id": "mosaic-drop",
+    "title": "Mosaic Drop",
+    "tagline": "Place. Clear. Chain the colors.",
+    "description": "A relaxed 8×8 block-placement puzzle with three-piece trays, simultaneous row and column clears, escalating combo bonuses, legal-placement previews and an honest no-move ending.",
+    "objective": "Place every piece from the tray and clear complete rows or columns. Keep space open; score as many points as possible before no piece fits.",
+    "genres": [
+      "Puzzle",
+      "Arcade",
+      "Block Puzzle",
+      "Score Attack",
+      "Classic Arcade"
+    ],
+    "accent": "#68dfc4",
+    "controls": [
+      "Tap or click a tray piece, then a board square to place it. Hover over the board for a placement preview.",
+      "Keyboard: 1–3 select a piece; arrows or WASD move the preview; Space places it.",
+      "P pauses; Restart starts a new run. Touch direction and place buttons are available."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/mosaic-drop.svg",
+    "path": "games/mosaic-drop/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  },
+  {
+    "id": "lantern-labyrinth",
+    "title": "Lantern Labyrinth",
+    "tagline": "Collect the light. Outsmart the sentries.",
+    "description": "An original three-stage maze chase with connected randomized corridors, two or three differently behaving sentries, light wells that reverse the chase, and three lives.",
+    "objective": "Collect all sparks and light wells in each maze while avoiding sentries. Finish three stages to win.",
+    "genres": [
+      "Maze Chase",
+      "Arcade",
+      "Action",
+      "Score Attack",
+      "Classic Arcade"
+    ],
+    "accent": "#f9ca71",
+    "controls": [
+      "Arrow keys or WASD steer; touch direction buttons work too. Light wells temporarily let you capture sentries.",
+      "P pauses; Restart starts a new campaign. Collect every spark and well; avoid contact when your shield is inactive."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/lantern-labyrinth.svg",
+    "path": "games/lantern-labyrinth/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  },
+  {
+    "id": "ion-outpost",
+    "title": "Ion Outpost",
+    "tagline": "Breach three sectors. Reclaim the station.",
+    "description": "An original retro first-person raycast shooter with wall occlusion, directional movement, hostile security constructs, three sectors, and an energy pulse with a firing cooldown.",
+    "objective": "Disable every security construct in a sector, then reach the cyan exit beacon. Survive all three sectors.",
+    "genres": [
+      "Shooter",
+      "FPS",
+      "3D",
+      "Action",
+      "Arcade",
+      "Classic Arcade"
+    ],
+    "accent": "#ff9d68",
+    "controls": [
+      "Up/Down or W/S walk; Left/Right or Q/E turn; A/D strafe. Hold Space to fire.",
+      "Touch direction, strafe and fire buttons are available. P pauses; Restart resets the campaign."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/ion-outpost.svg",
+    "path": "games/ion-outpost/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  },
+  {
+    "id": "sproutbound",
+    "title": "Sproutbound",
+    "tagline": "Cross the wilds. Bring the seeds home.",
+    "description": "An original side-scrolling platform adventure with three stages, one-way ledges, gaps, roaming creatures, collectible seeds, and a gate that opens only after every seed is collected.",
+    "objective": "Collect all five glowing seeds, cross each landscape and reach its far-right beacon. Complete three stages with your remaining lives.",
+    "genres": [
+      "Platformer",
+      "Adventure",
+      "Arcade",
+      "Action",
+      "Classic Arcade"
+    ],
+    "accent": "#a6e27b",
+    "controls": [
+      "Left/Right or A/D move; Space or Up jumps. Land on creatures from above to defeat them.",
+      "Touch direction and jump buttons work. P pauses; Restart begins a new campaign."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/sproutbound.svg",
+    "path": "games/sproutbound/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  },
+  {
+    "id": "merge-foundry",
+    "title": "Merge Foundry",
+    "tagline": "Fuse the numbers. Reach 2048.",
+    "description": "An independently written four-by-four number-merging puzzle with directional slides, single-merge-per-turn rules, meaningful new-tile spawning, and a 2048 target.",
+    "objective": "Slide equal tiles together until one reaches 2048. Avoid a full board with no legal move.",
+    "genres": [
+      "Puzzle",
+      "Number Puzzle",
+      "Arcade",
+      "Strategy",
+      "Classic Arcade"
+    ],
+    "accent": "#c8a8ff",
+    "controls": [
+      "Arrow keys or WASD slide every tile. Touch direction buttons or swipe the board to move.",
+      "Equal tiles merge once per move; unchanged moves never spawn a tile. P pauses; Restart resets the board."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/merge-foundry.svg",
+    "path": "games/merge-foundry/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  }
+]);
+
+// Classic Arcade expansion: independently authored number and crossing games.
+window.WWG_GAMES.push(...[
+  {
+    "id": "number-sanctuary",
+    "title": "Number Sanctuary",
+    "tagline": "Find the pattern. Restore the harmony.",
+    "description": "A freshly generated, uniquely solvable nine-by-nine number puzzle with three clue-density settings, pencil marks, conflict indicators, undo and three optional hints.",
+    "objective": "Fill every row, column and three-by-three region with digits 1–9 exactly once.",
+    "genres": [
+      "Puzzle",
+      "Logic",
+      "Number Puzzle",
+      "Classic Arcade"
+    ],
+    "accent": "#a8ded5",
+    "controls": [
+      "Choose a clue-density setting and Start. Select any editable cell with tap or arrow keys; enter 1–9 with keys or the number pad.",
+      "Notes toggles pencil marks. Erase and Undo correct mistakes; Hint fills one cell (maximum three, each costs 150 points). P pauses."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/number-sanctuary.svg",
+    "path": "games/number-sanctuary/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  },
+  {
+    "id": "crossway-rush",
+    "title": "Crossway Rush",
+    "tagline": "Read the traffic. Ride the current.",
+    "description": "A grid-based crossing arcade adventure through three increasingly fast districts. Dodge traffic, ride moving ferries and reach the far bank with your remaining lives.",
+    "objective": "Reach the far bank in all three crossings without losing all three lives.",
+    "genres": [
+      "Arcade",
+      "Action",
+      "Timing",
+      "Classic Arcade"
+    ],
+    "accent": "#f4d38a",
+    "controls": [
+      "Press Start. Arrow keys or WASD step one square; the labeled touch controls work too.",
+      "Avoid occupied road tiles, step onto ferries to cross water, and beware drifting off the board. P pauses. Reach the far bank three times."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/crossway-rush.svg",
+    "path": "games/crossway-rush/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  }
+]);
+
+// Classic Arcade action campaign expansion.
+window.WWG_GAMES.push(...[
+  {
+    "id": "blast-borough",
+    "title": "Blast Borough",
+    "tagline": "Plant a pulse. Outwit the drones.",
+    "description": "A three-district tactical arcade campaign with procedural destructible arenas, chain-reaction pulse charges, two drone AI behaviors, upgrade pickups and locked exits.",
+    "objective": "Disable all drones with pulse charges and reach the marked exit in each of three districts. Avoid active pulses and drone contact.",
+    "genres": [
+      "Arcade",
+      "Strategy",
+      "Action",
+      "Classic Arcade"
+    ],
+    "accent": "#81e0c9",
+    "controls": [
+      "Arrow keys or WASD move one tile at a time. Space or J places a timed pulse charge; release before planting another.",
+      "Clear crates to find range and capacity upgrades. Pulses chain and stop at intact walls; step away before the charge ignites.",
+      "P pauses; R restarts. On-screen movement and charge buttons support touch."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/blast-borough.svg",
+    "path": "games/blast-borough/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local campaign score"
+    }
+  },
+  {
+    "id": "steel-rebellion",
+    "title": "Steel Rebellion",
+    "tagline": "Cross the ruins. Break the sentinels.",
+    "description": "An original side-scrolling run-and-gun campaign with three industrial landscapes, one-way ledges, running and turret enemies, telegraphed attacks, health pickups, stage bosses and precision projectile collision.",
+    "objective": "Defeat every hostile construct and boss, then reach the extraction gate. Cross all three sectors with your remaining lives.",
+    "genres": [
+      "Shooter",
+      "Platformer",
+      "Action",
+      "Arcade",
+      "Classic Arcade"
+    ],
+    "accent": "#f3c88e",
+    "controls": [
+      "Left/Right or A/D move; K or Z jumps. Hold Space or J to fire; hold Up or W to aim upward.",
+      "Watch the warning ring before enemy fire; leap gaps and collect repair pickups. All hostiles must be cleared before extraction.",
+      "P pauses; R restarts. On-screen movement, aim, jump and fire buttons support touch."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/steel-rebellion.svg",
+    "path": "games/steel-rebellion/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local campaign score"
+    }
+  }
+]);
+
+// Nexus Fighters original classic fighting campaign.
+window.WWG_GAMES.push({
+  "id": "nexus-fighters",
+  "title": "Nexus Fighters",
+  "tagline": "Read the rival. Build the combo. Own the circuit.",
+  "description": "Original 2D arcade fighter with four distinct armored fighters, articulated combat poses, three arenas, three AI difficulty levels, light/heavy/special attacks, stamina, blocking, guard breaks, confirmed combo cancels, solo three-rival ladder and local two-player duels.",
+  "objective": "Win two rounds against each of three rivals to earn the solo championship; in local mode, win two rounds against the other player.",
+  "genres": [
+    "Fighting",
+    "Action",
+    "Competitive",
+    "Arcade",
+    "Classic Arcade"
+  ],
+  "accent": "#9ce3cd",
+  "controls": [
+    "P1: A/D move, W jump, S guard, F light, G heavy, H special. Solo also supports arrow movement and J/K/L attacks.",
+    "P2 local: arrow keys move/jump/guard; J light, K heavy, L special. On-screen buttons support touch.",
+    "Confirmed light strikes can cancel into heavy, confirmed heavy into special. Guard costs stamina when hit; specials spend 45 meter. P or Escape pauses. Local matches do not award ranked scores."
+  ],
+  "added": "2026-12-06",
+  "updated": "2026-12-06",
+  "version": "1.0",
+  "featured": true,
+  "basePopularity": 0,
+  "remappable": false,
+  "modes": [
+    "Solo",
+    "Local Multiplayer"
+  ],
+  "cover": "covers/nexus-fighters.svg",
+  "path": "games/nexus-fighters/index.html",
+  "scoreMeta": {
+    "unit": "pts",
+    "direction": "high",
+    "label": "Solo championship score"
+  }
+});
+
+window.WWG_GAMES.push({id:'ironfall-frontier',title:'Ironfall Frontier',tagline:'Recover. Survive. Extract.',description:'Begin at Haven Outpost, visit the guide and equipment workshop, then venture into the Foundry. Restore the bulkhead, battle Trackers and outmaneuver the guarded Sentinel, extract reactor cores, discover the Broken Accord and invest banked salvage in lasting local equipment upgrades and faction field kits. Explore weathered industrial structures and the wooded Ashwood Basin, with original positional sound cues.',objective:'Depart Haven for the Foundry. Restore the gate, disable the Sentinel, recover all three cores, and extract to bank salvage. Return to the workshop to upgrade armor, pulse capacitor and field equipment. Complete the Foundry to unlock Ashwood Basin: collect two survey relays, restore the station and extract.',genres:['3D','Action','Exploration','RPG'],added:'2026-12-02',updated:'2026-12-03',version:'0.8',featured:false,basePopularity:0,modes:['Solo'],cover:'covers/ironfall-frontier.svg',path:'games/ironfall-frontier/index.html',accent:'#63e8ce',scoreMeta:{unit:'s',direction:'low',label:'Ashwood survey time'},controls:['WASD or arrow keys move.','Space pulses visible nearby machines. Shift sprints. Q evades. Evade the Sentinel’s marked sweep, then pulse its exposed core. E interacts with the guide, workshop, departure gate, maintenance console, surveyor, research cache, transmission station and salvage.','Drag to orbit the camera. Escape pauses. Sound toggle persists locally.','Touch movement, sprint, evade, pulse and interaction buttons on coarse-pointer devices.'],presentation:'world'});
