@@ -39,11 +39,12 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           npm run test:classics
           npm run test:ghostline
-          npm run test:arcade
-          npm run test:3d
+          # Material and renderer files are generated from hash-pinned sources by build.
           npm run test:assets
-          npm run test:player
           npm run build
+          WWG_PUBLIC_ROOT="$PWD/dist" npm run test:arcade
+          npm run test:3d
+          npm run test:player
           npm run test:release
           node -e 'const r=require("./dist/release.json"); if(r.commit!==process.env.EXPECTED || r.sourceDirty!==false) process.exit(1); console.log("BUILT_RECEIPT",r.commit,r.catalogCount,r.publicFileCount,r.cache)'
       - name: Built catalog and classic game browser acceptance
