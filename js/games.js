@@ -301,11 +301,11 @@ window.WWG_GAMES = [
     id: 'cipher-court',
     title: 'Cipher Court',
     tagline: 'Every clue narrows the room.',
-    description: 'Solve four deduction cases with native keyboard, pointer, touch and gamepad controls. Investigate clues before accusing: four incorrect accusations close the docket unranked, while earned full-case solutions score normally.',
+    description: 'Solve four classic ranked cases or a twelve-case extended mystery campaign with three chapters, shuffled suspects, progressively more complex clues and up to six suspects. Evidence must uniquely identify a suspect before an accusation; extended case points do not affect classic rankings.',
     genres: ['Deduction', 'Mystery', 'Logic', 'Puzzle'],
-    added: '2026-09-30', version: '1.3', featured: false, basePopularity: 136,
+    added: '2026-09-30', version: '1.4', featured: false, basePopularity: 136,
     cover: 'covers/cipher-court.svg', path: 'games/cipher-court/index.html', accent: '#c084fc',
-    controls: ['Click/tap or Tab to a suspect; Enter/Space selects', 'Arrow keys or WASD cycle and select suspects; 1-4 chooses directly', 'C accuses, E reveals a clue (-120), R restarts', 'Fourth incorrect accusation ends the attempt unranked; solve all four cases to earn a score', 'Gamepad D-pad/left stick selects, A accuses, X reveals, Start restarts; release all controls after connecting, reconnecting or returning to the tab'], scoreMeta:{unit:'pts',direction:'high',label:'deduction score'}
+    controls: ['Click/tap or Tab to a suspect; Enter/Space selects', 'Arrow keys or WASD cycle and select suspects; 1-6 chooses directly', 'C accuses, E reveals a clue (-120), R restarts', 'Select a ranked four-case or unranked twelve-case docket; reveal enough evidence before accusing; four strikes end the run', 'Gamepad D-pad/left stick selects, A accuses, X reveals, Start restarts; release all controls after connecting, reconnecting or returning to the tab'], scoreMeta:{unit:'pts',direction:'high',label:'deduction score'}
   },
   {
     id: 'moonwake-angler',
