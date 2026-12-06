@@ -356,6 +356,7 @@ NEXUS_X = """player => {
 
 def nexus(page, mobile):
     expect(page.locator('#start')).to_be_visible()
+    page.locator('#graphicsMode').select_option('2d')
     page.locator('#mode').select_option('local')
     page.locator('#p1').select_option('vela')
     page.locator('#p2').select_option('rampart')
@@ -407,13 +408,13 @@ def nexus(page, mobile):
     expect(page.locator('#setup')).to_be_visible()
     page.locator('#mode').select_option('solo')
     page.locator('#start').click()
-    expect(page.locator('#status')).to_contain_text('Rival 1/5')
+    expect(page.locator('#status')).to_contain_text('Rival 1/15')
     expect(page.locator('#p2pad')).to_be_hidden()
     expect(page.locator('#detail')).to_contain_text('Kestrel')
     page.locator('#exit').click()
     page.locator('#mode').select_option('training')
-    expect(page.locator('#p1 option')).to_have_count(6)
-    expect(page.locator('#stageSelect option')).to_have_count(5)
+    expect(page.locator('#p1 option')).to_have_count(16)
+    expect(page.locator('#stageSelect option')).to_have_count(8)
     page.locator('[data-fighter="nyx"]').click()
     expect(page.locator('#p1')).to_have_value('nyx')
     page.locator('#stageSelect').select_option('4')
@@ -428,6 +429,21 @@ def nexus(page, mobile):
     expect(page.locator('#moveReadout')).to_contain_text('SUPER READY')
     page.locator('#exit').click()
     expect(page.locator('#setup')).to_be_visible()
+    page.locator('#graphicsMode').select_option('3d')
+    page.locator('[data-fighter="umbra"]').click()
+    page.locator('#stageSelect').select_option('7')
+    page.locator('#start').click()
+    expect(page.locator('#detail')).to_contain_text('Umbra 100/100 HP')
+    expect(page.locator('#rendererStatus')).to_contain_text('WebGL',timeout=5000)
+    # On a WebGL-capable Chromium context, demand actual mesh rendering.
+    supported=page.evaluate("()=>{const c=document.createElement('canvas');return !!c.getContext('webgl');}")
+    if supported:
+        expect(page.locator('#rendererStatus')).to_contain_text('3D · WebGL mesh rendering')
+        colors=page.evaluate("()=>{const c=document.querySelector('#screen'),p=c.getContext('2d').getImageData(50,120,860,350).data;const s=new Set();for(let i=0;i<p.length;i+=80)s.add(p[i]+','+p[i+1]+','+p[i+2]);return s.size;}")
+        assert colors>50,'3D render appears blank'
+    else:
+        expect(page.locator('#rendererStatus')).to_contain_text('2D fallback')
+    page.locator('#exit').click()
 
 
 
@@ -438,8 +454,8 @@ def game_paths(game):
     if game == 'orbit-breaker':
         paths.append('assets/wwg-input.js')
     if game == 'nexus-fighters':
-        paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css'])
-        paths.extend('assets/nexus-fighters/'+name+'.svg' for name in ['vela','kestrel','rampart','solenne','nyx','orion'])
+        paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css','assets/nexus-fighters-3d.js','assets/nexus-fighters-mastery.js'])
+        paths.extend('assets/nexus-fighters/'+name+'.svg' for name in ["vela","kestrel","rampart","solenne","nyx","orion","astra","bront","mirage","riven","sage","cinder","equinox","titan","zephyr","umbra"])
     return paths
 
 
