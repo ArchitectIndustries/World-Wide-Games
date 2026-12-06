@@ -1,0 +1,27 @@
+# ThePlayingClub Platform 2.0 — Foundation A
+Candidate based on main 8e3bdeaf96b5fcb64ae820fd9e68a19205182b37. Date: 2026-12-06. Owner: Architect Industries.
+
+## Decisions and compatibility
+Keep the existing public GitHub repository, Vercel project prj_CgW1xTHIZOOe1R4RNzcByfvxantq, ThePlayingClub.com, universal player and catalog IDs. Existing titles and their browser-local progression are untouched. The catalog remains a launcher, not a mandated engine. No provider, paid service, credentials, new project or database has been provisioned. No live account or multiplayer capability is claimed.
+
+## Actual delivery changes
+- GLB, glTF, KTX2, Basis, AVIF, WebM and MP4 are allowed under games/ or assets/. Binary glTF buffers and JSON data are allowed only inside assets/stream/ or games/<id>/stream/. Source .blend, development exports, credentials, hidden files and arbitrary unreviewed extensions remain excluded. Author only public assets in these directories; never place secrets there.
+- Put new heavy textures, WASM, model data, audio and video in stream/ directories. Choose content-addressed filenames and publish immutable revisions together. Existing small games and shell keep their sealed offline install. A catalog game may set delivery:'streamed' to exclude its whole game directory from service worker installation; its cover and catalog metadata still load. The game page labels this Network required.
+- All streamed bytes remain subject to release hashing and public inventory. The existing sealed worker never writes network responses into CacheStorage. Streamed content is fetched on demand over HTTP; normal HTTP caching is not an offline guarantee. First launch and subsequent loads of streamed games can require connectivity. An installation cannot exceed 4 MiB per precached response or 32 MiB total (query aliases count); use explicit streaming rather than silently losing legacy offline behavior.
+- The release receipt gains a delivery object reporting installed URLs/bytes and streamed games/files/bytes. No global catalog rewrite. Existing version/cache fingerprint rules retained.
+- Production assets must be optimized, original or appropriately licensed, provenance documented, and tested. Blender exports are allowed, not yet a full model-authoring/loader pipeline. Use self-hosted rendering libraries with pinned versions, no unreviewed runtime CDN. Future external storage must use content-addressed object URLs, integrity, CORS, size limits and separate access rules; never put authenticated state in public storage.
+
+## Shared service reference
+services/platform/save-service.mjs contains executable server-side reference logic for account-scoped noncompetitive cloud saves: verified principal boundary, game allowlist, revision compare-and-swap, request idempotency and input limits. The in-memory adapter is development/test only and disappears on process restart. The PostgreSQL schema is unapplied; a production transactional adapter, authentication, rate limits, backups, monitoring, retention and endpoint routing are future gates. Never accept a browser-asserted principal. Never use client save payloads as authoritative competitive state. Production IDs must come from verified issuer/subject mappings. Do not deploy services/ into static dist.
+
+## Space Pirate / connected game contracts
+Implement a separate, regional authoritative simulation process before opening a persistent multiplayer mode.
+- Auth: short-lived server-issued game session bound to player, game and region; validate origin, expiry and revocation. Guests can play local tutorial without ownership rights.
+- Transport: encrypted HTTPS for login/read operations; authenticated WSS for tick/input streams; client sends intended action and monotonic sequence, not authoritative coordinates, damage or balance. Server validates speed, collisions, cooldowns, resource limits and transitions.
+- Worlds: deterministic universe/planet IDs and terrain seeds; durable planet owner/faction, structures, resources and revision in a database. Region simulation only loads relevant sectors. Snapshot/delta replication with interpolation; reconnect with fresh snapshot. Separate game namespaces.
+- Economy: server-generated transaction IDs, atomic debit/credit, unique idempotency constraint and append-only event journal. Planet claim, transfer, raid result and fuel burn must be checked and committed by trusted server logic. No local save imports as economic proof.
+- Conquest: starter protection; explicit hostile zones and attack windows; no offline griefing until rules and moderation are tested. Ownership changes must be atomic with raid outcome. Death/recovery and fuel escape paths must prevent hard locks.
+- Development path: starting world -> build ship -> moon-only fuel budget -> moon encounter/refuel -> exploration -> authenticated test sector -> player ownership and PvP. Local bots/solo mode must never be represented as actual players.
+
+## Release gate
+Run npm run build, npm run test:release, npm run test:assets, and node --test tests/qa-regression/platform-foundation.test.cjs; existing PR QA must pass. Verify real browser cold install, legacy offline launch, streamed asset network load, release receipt, and production domain after merge. No production merge before verified review. Current source build version remains 499 because this is a candidate foundation, not a completed release.
