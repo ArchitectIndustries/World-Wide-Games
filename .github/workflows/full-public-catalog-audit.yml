@@ -1,0 +1,48 @@
+name: Full public catalog launch audit
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/qa-regression/full-public-catalog-audit.py'
+      - '.github/workflows/full-public-catalog-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: public-catalog-audit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [desktop, mobile]
+        shard: [0, 1]
+    env:
+      EXPECTED: ${{ github.event.pull_request.base.sha }}
+      DEVICE: ${{ matrix.device }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Audit every registered production launch route
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/catalog-audit"
+          source "$RUNNER_TEMP/catalog-audit/bin/activate"
+          python -m pip install --only-binary=:all: --no-deps playwright==1.57.0 greenlet==3.5.1 pyee==13.0.1 typing-extensions==4.16.0
+          export CHROME_BIN="$(command -v google-chrome)"
+          export TPC_AUDIT_OUTPUT="$RUNNER_TEMP/catalog-audit.json"
+          python tests/qa-regression/full-public-catalog-audit.py
+      - name: Retain per-title audit evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: catalog-audit-${{ matrix.device }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/catalog-audit.json
+          if-no-files-found: warn
+          retention-days: 30
