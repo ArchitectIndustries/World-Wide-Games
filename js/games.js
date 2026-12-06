@@ -1301,7 +1301,7 @@ window.WWG_GAMES.push({
   "id": "nexus-fighters",
   "title": "Nexus Fighters",
   "tagline": "Read the rival. Build the combo. Own the circuit.",
-  "description": "Original 2.5D fighting game with sixteen distinct fighters, eight arenas, a native WebGL 3D renderer with custom armor meshes, joint-driven poses, cinematic super effects, eight original synthesized stage scores and 2D compatibility mode, gamepad controls and deterministic local replay theater, ten attack families, sixteen individual tactical techniques, projectile clashes, lows and overheads, throws and escapes, launchers, aerial attacks, parries, dashes, supers, fifteen-rival championship, local multiplayer, training lab, local mastery and unlockable armor.",
+  "description": "Original 2.5D fighting game with sixteen distinct fighters, eight arenas, a native WebGL 3D renderer with custom armor meshes, joint-driven poses, cinematic super effects, eight original synthesized stage scores and 2D compatibility mode, gamepad controls and deterministic local replay theater and experimental direct-peer rounds, ten attack families, sixteen individual tactical techniques, projectile clashes, lows and overheads, throws and escapes, launchers, aerial attacks, parries, dashes, supers, fifteen-rival championship, local multiplayer, training lab, local mastery and unlockable armor.",
   "objective": "Win two rounds against each of fifteen rivals for the solo championship; duel a friend or practice advanced combat in the training lab.",
   "genres": [
     "Fighting",

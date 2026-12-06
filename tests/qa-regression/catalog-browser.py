@@ -458,6 +458,33 @@ def nexus(page, mobile):
     else:
         expect(page.locator('#rendererStatus')).to_contain_text('2D fallback')
     page.locator('#exit').click()
+    if not mobile:
+        # Real WebRTC loopback between two independent driver instances.
+        # The in-memory test separately exercises delayed full rounds.
+        peer = page.evaluate("""async () => {
+            const E=window.TPC_NEXUS,C=window.TPC_NEXUS_COMPETITIVE,O=window.TPC_NEXUS_ONLINE;
+            if(typeof RTCPeerConnection!=='function') return {supported:false};
+            let a,b,da,db,closed=false,err='';
+            const pending=[[],[]],send=(i,raw)=>{const d=i===0?da:db;if(d)d.receive(raw);else pending[i].push(raw);};
+            const ready=(i,info)=>{const d=O.driver(C,E,info.config,info.session,info.localIndex,info.send);if(i===0)da=d;else db=d;for(const raw of pending[i])d.receive(raw);pending[i]=[];};
+            const opts=i=>({onReady:info=>ready(i,info),onPacket:raw=>send(i,raw),onClose:r=>{closed=true;err=r;}});
+            const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+            try {
+                a=O.pairing(C,E,opts(0));b=O.pairing(C,E,opts(1));
+                const offer=await a.host({p1:'vela',p2:'rampart',arena:0}),answer=await b.join(offer);await a.accept(answer);
+                const deadline=performance.now()+12000;
+                while((!da||!db)&&!closed&&performance.now()<deadline)await sleep(20);
+                if(!da||!db)throw Error(err||'WebRTC loopback connection timed out');
+                const end=performance.now()+12000;
+                while((da.stats().tick<120||db.stats().tick<120||da.stats().confirmed<120||db.stats().confirmed<120)&&performance.now()<end){
+                    for(const [i,d] of [[0,da],[1,db]])for(let j=0;j<4&&d.stats().tick<120;j++){const n=d.stats().tick;if(!d.step({axis:i?-1:1,light:n%25===2,technique:n%47===6}))break;}
+                    if(da.status==='failed'||db.status==='failed')throw Error(da.failure+' / '+db.failure);await sleep(4);
+                }
+                return {supported:true,frames:da.stats().confirmed,other:db.stats().confirmed,match:da.digest===db.digest,rollbacks:da.stats().rollbacks+db.stats().rollbacks};
+            } finally {a?.close();b?.close();}
+        }""")
+        assert peer['supported'] and peer['frames'] == peer['other'] == 120 and peer['match'], f'WebRTC loopback not confirmed: {peer}'
+        print('PASS Nexus real WebRTC direct loopback:', peer, flush=True)
 
 
 
@@ -468,7 +495,7 @@ def game_paths(game):
     if game == 'orbit-breaker':
         paths.append('assets/wwg-input.js')
     if game == 'nexus-fighters':
-        paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css','assets/nexus-fighters-3d.js','assets/nexus-fighters-mastery.js','assets/nexus-fighters-presentation.js','assets/nexus-fighters-competitive.js'])
+        paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css','assets/nexus-fighters-3d.js','assets/nexus-fighters-mastery.js','assets/nexus-fighters-presentation.js','assets/nexus-fighters-competitive.js','assets/nexus-fighters-online.js'])
         paths.extend('assets/nexus-fighters/'+name+'.svg' for name in ["vela","kestrel","rampart","solenne","nyx","orion","astra","bront","mirage","riven","sage","cinder","equinox","titan","zephyr","umbra"])
     return paths
 
