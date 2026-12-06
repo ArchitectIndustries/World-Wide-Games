@@ -31,8 +31,8 @@ def click(page, locator, touch):
 def main(root):
     with sync_playwright() as playwright:
         args = {"headless": True}
-        if os.environ.get("CHROMIUM_BIN"):
-            args.update(executable_path=os.environ["CHROMIUM_BIN"],
+        if os.environ.get("CHROMIUM_BIN") or os.environ.get("CHROME_BIN"):
+            args.update(executable_path=os.environ.get("CHROMIUM_BIN") or os.environ["CHROME_BIN"],
                         args=["--no-sandbox", "--disable-dev-shm-usage"])
         browser = playwright.chromium.launch(**args)
         for width, height, touch in [
@@ -54,6 +54,8 @@ def main(root):
                 frame = page.locator("#gameFrame").element_handle().content_frame()
                 frame.locator("h1").wait_for()
                 before = measure(frame, game, "opening")
+                if game == "nexus-fighters":
+                    frame.locator("#graphicsMode").select_option("2d")
                 click(page, frame.locator("#start"), touch)
                 if game == "nexus-fighters":
                     frame.locator("#screen").wait_for()
