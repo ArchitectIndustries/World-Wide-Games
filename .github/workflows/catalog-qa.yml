@@ -58,107 +58,55 @@ jobs:
           curl -fsS http://127.0.0.1:8765/games/lattice-armada/index.html >/dev/null
           python tests/qa-regression/catalog-browser.py --base http://127.0.0.1:8765
 
-  # Temporary acceptance lane for the four existing isolated repair PRs.
-  # Keep this limited to PR 20; remove the pinned matrix after recording its
-  # evidence. Ordinary PRs continue to run the two general QA jobs above.
-  repair-acceptance:
-    if: github.event.repository.private == false && github.event.pull_request.number == 20
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - game: astral-menagerie
-            ref: 4ae5e76b267b0f2b828276ebad62ec3392f6ec8e
-            test: tests/qa-regression/astral-starter-pointer.test.cjs
-            preview: https://worldwidegames-git-fix-astral-start-10cd35-architect-industries.vercel.app
-          - game: lattice-armada
-            ref: b30d5f9fb59fbcda8a907742a4b4103f2a961421
-            test: tests/qa-regression/lattice-repeat.test.cjs
-            preview: https://worldwidegames-git-fix-lattice-arma-763afd-architect-industries.vercel.app
-          - game: aurora-hockey
-            ref: 08d64ef261ae6ae87822b3ce24e474237dbe9058
-            test: tests/qa-regression/aurora-key-lifecycle.test.cjs
-            preview: https://worldwidegames-git-fix-aurora-key-l-d6c2f6-architect-industries.vercel.app
-          - game: orbit-breaker
-            ref: 49d364b59b5627e910ee007d0e02ec9c7f9f5101
-            test: tests/qa-regression/orbit-input-lifecycle.test.cjs
-            preview: https://worldwidegames-git-fix-orbit-input-555e3b-architect-industries.vercel.app
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: ${{ matrix.ref }}
-          path: candidate
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Exact candidate identity and deterministic regression
-        env:
-          EXPECTED: ${{ matrix.ref }}
-          TEST_PATH: ${{ matrix.test }}
-        run: |
-          set -euo pipefail
-          cd candidate
-          test "$(git rev-parse HEAD)" = "$EXPECTED"
-          node --test "$TEST_PATH" tests/qa-regression/catalog-syntax.test.cjs
-          if [ "${{ matrix.game }}" = aurora-hockey ]; then
-            node --test tests/arcade-expansion/aurora-physics.test.mjs
-          elif [ "${{ matrix.game }}" = orbit-breaker ]; then
-            node --test tests/orbit-breaker-terminal.test.cjs
-          fi
-      - name: Install pinned browser harness dependencies
-        run: |
-          python3 -m venv "$RUNNER_TEMP/tpc-qa"
-          "$RUNNER_TEMP/tpc-qa/bin/python" -m pip install --only-binary=:all: --no-deps playwright==1.57.0 greenlet==3.5.1 pyee==13.0.1 typing-extensions==4.16.0
-      - name: Play exact candidate checkout
-        env:
-          GAME: ${{ matrix.game }}
-        run: |
-          set -euo pipefail
-          export CHROME_BIN="$(command -v google-chrome)"
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory candidate > "$RUNNER_TEMP/tpc-http.log" 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          for attempt in {1..20}; do
-            if curl -fsS "http://127.0.0.1:8765/games/$GAME/index.html" >/dev/null; then break; fi
-            sleep 1
-          done
-          "$RUNNER_TEMP/tpc-qa/bin/python" tests/qa-regression/catalog-browser.py --base http://127.0.0.1:8765 --game "$GAME" --candidate-checks --expected-root candidate
-      - name: Verify exact deployed preview receipt and play
-        env:
-          GAME: ${{ matrix.game }}
-          EXPECTED: ${{ matrix.ref }}
-          PREVIEW: ${{ matrix.preview }}
-        run: |
-          set -euo pipefail
-          export CHROME_BIN="$(command -v google-chrome)"
-          "$RUNNER_TEMP/tpc-qa/bin/python" tests/qa-regression/catalog-browser.py --base "$PREVIEW" --game "$GAME" --candidate-checks --expected-root candidate --expected-commit "$EXPECTED"
 
-  deployed-baseline:
+  # Verify the public production release via the existing Git-to-Vercel flow.
+  # PR-only QA; no Vercel credentials, deployment operation, or access changes.
+  public-production-receipt:
     if: github.event.repository.private == false && github.event.pull_request.number == 20
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    env:
+      EXPECTED: 7c386641326a6cde3d0ffa9248791968f36d62c8
+      PUBLIC_URL: https://theplayingclub.com/release.json
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3
+          ref: 7c386641326a6cde3d0ffa9248791968f36d62c8
           path: production
           persist-credentials: false
-      - name: Verify public production receipt and play
+      - name: Fetch public production release receipt
+        run: |
+          set -euo pipefail
+          test "$(git -C production rev-parse HEAD)" = "$EXPECTED"
+          export RECEIPT="$RUNNER_TEMP/tpc-release.json"
+          export FINAL_URL="$(curl --fail --silent --show-error --location --max-redirs 3 --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 40 --output "$RECEIPT" --write-out '%{url_effective}' "$PUBLIC_URL")"
+          python3 - <<'PY'
+          import json, os
+          from urllib.parse import urlsplit
+          from pathlib import Path
+          final = urlsplit(os.environ['FINAL_URL'])
+          assert final.scheme == 'https' and final.hostname in ('theplayingclub.com', 'www.theplayingclub.com') and final.path == '/release.json' and not final.query and not final.fragment, 'unexpected production receipt redirect'
+          receipt = json.loads(Path(os.environ['RECEIPT']).read_text())
+          ids = [g['id'] for g in receipt['games']]
+          result = {key: receipt.get(key) for key in ('version', 'commit', 'sourceDirty', 'catalogCount', 'publicFileCount', 'cache')}
+          print('PUBLIC_RECEIPT ' + json.dumps(result, sort_keys=True), flush=True)
+          assert receipt['commit'] == os.environ['EXPECTED'], 'live commit does not match expected GitHub revision'
+          assert receipt['sourceDirty'] is False, 'dirty release source'
+          assert len(ids) == len(set(ids)) == receipt['catalogCount'], 'invalid catalog registration count'
+          assert len(ids) >= 92 and 'cyber-wars' in ids, 'established catalog missing'
+          with open(os.environ['GITHUB_ENV'], 'a') as output:
+              output.write('TPC_BASE=https://' + final.hostname + '\n')
+          PY
+      - name: Verify deployed game bytes and play in Chromium
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/tpc-qa"
           source "$RUNNER_TEMP/tpc-qa/bin/activate"
           python -m pip install --only-binary=:all: --no-deps playwright==1.57.0 greenlet==3.5.1 pyee==13.0.1 typing-extensions==4.16.0
           export CHROME_BIN="$(command -v google-chrome)"
-          test "$(git -C production rev-parse HEAD)" = 6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3
-          python tests/qa-regression/catalog-browser.py --base https://worldwidegames.vercel.app --expected-root production --expected-commit 6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3
+          for game in astral-menagerie lattice-armada aurora-hockey orbit-breaker; do
+            python tests/qa-regression/catalog-browser.py --base "$TPC_BASE" --game "$game" --candidate-checks --expected-root production --expected-commit "$EXPECTED"
+          done
