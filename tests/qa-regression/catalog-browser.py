@@ -339,12 +339,87 @@ def candidate_orbit(page, mobile):
     expect(page.locator('#sec')).to_have_text('1 / 3')
 
 
+
+# Read visible fighter armor pixels, rather than adding production test hooks.
+NEXUS_X = """player => {
+    const c = document.querySelector('#screen'), ctx = c.getContext('2d');
+    const rgb = player === 0 ? [100,225,223] : [200,147,228];
+    const x0 = 30, y0 = 270, w = 900, h = 170;
+    const pixels = ctx.getImageData(x0,y0,w,h).data;
+    let sum=0,n=0;
+    for(let i=0;i<pixels.length;i+=4){
+        if(pixels[i]===rgb[0]&&pixels[i+1]===rgb[1]&&pixels[i+2]===rgb[2]&&pixels[i+3]===255){sum+=x0+(i/4)%w;n++;}
+    }
+    return n>20?sum/n:null;
+}"""
+
+
+def nexus(page, mobile):
+    expect(page.locator('#start')).to_be_visible()
+    page.locator('#mode').select_option('local')
+    page.locator('#p1').select_option('vela')
+    page.locator('#p2').select_option('rampart')
+    page.locator('#start').click()
+    expect(page.locator('#setup')).to_be_hidden()
+    expect(page.locator('#p2pad')).to_be_visible()
+    expect(page.locator('#status')).to_contain_text('Local duel')
+    page.wait_for_function(f'() => [0,1].every(p=>({NEXUS_X})(p)!==null)', polling=50)
+    if mobile:
+        button = page.locator('[data-player="0"][data-action="right"]')
+        button.scroll_into_view_if_needed()
+        box = button.bounding_box()
+        assert box is not None
+        page.mouse.move(box['x']+box['width']/2, box['y']+box['height']/2)
+        page.mouse.down()
+    else:
+        page.keyboard.down('d')
+    try:
+        page.wait_for_function(f'() => {{const a=({NEXUS_X})(0), b=({NEXUS_X})(1);return a!==null&&b!==null&&a>b-64;}}',timeout=5000,polling=50)
+    finally:
+        if mobile:
+            page.mouse.up()
+        else:
+            page.keyboard.up('d')
+    if mobile:
+        page.locator('[data-player="0"][data-action="light"]').click()
+    else:
+        page.keyboard.press('f')
+    page.wait_for_function("() => {const t=document.querySelector('#detail').textContent;return /Rampart (\\d+)\\/124 HP/.test(t)&&Number(t.match(/Rampart (\\d+)\\/124 HP/)[1])<124;}",timeout=3000)
+    page.wait_for_timeout(600)
+    page.keyboard.down('d')
+    try:
+        page.keyboard.press('p')
+        expect(page.locator('#pause')).to_have_text('Resume')
+        snapshot = page.locator('#detail').inner_text()
+        page.wait_for_timeout(200)
+        assert snapshot == page.locator('#detail').inner_text(), 'paused clock or health changed'
+        page.keyboard.press('p')
+        expect(page.locator('#pause')).to_have_text('Pause')
+        page.wait_for_function(f'() => ({NEXUS_X})(0)!==null',polling=50)
+        x = page.evaluate(NEXUS_X,0)
+        page.keyboard.down('d')
+        page.wait_for_timeout(180)
+        y = page.evaluate(NEXUS_X,0)
+        assert y is not None and abs(y-x)<3, 'held repeat restored stale movement'
+    finally:
+        page.keyboard.up('d')
+    page.locator('#exit').click()
+    expect(page.locator('#setup')).to_be_visible()
+    page.locator('#mode').select_option('solo')
+    page.locator('#start').click()
+    expect(page.locator('#status')).to_contain_text('Rival 1/3')
+    expect(page.locator('#p2pad')).to_be_hidden()
+    expect(page.locator('#detail')).to_contain_text('Kestrel')
+
+
 def game_paths(game):
     prefix = f'games/{game}/'
     names = ['index.html', 'game.js', 'engine.js', 'style.css'] if game == 'aurora-hockey' else ['index.html']
     paths = [prefix+name for name in names]
     if game == 'orbit-breaker':
         paths.append('assets/wwg-input.js')
+    if game == 'nexus-fighters':
+        paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css'])
     return paths
 
 
@@ -396,7 +471,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--base', required=True)
     parser.add_argument('--chrome', default=os.getenv('CHROME_BIN'))
-    parser.add_argument('--game', choices=['lattice-armada', 'astral-menagerie', 'orbit-breaker', 'aurora-hockey'])
+    parser.add_argument('--game', choices=['lattice-armada', 'astral-menagerie', 'orbit-breaker', 'aurora-hockey', 'nexus-fighters'])
     parser.add_argument('--candidate-checks', action='store_true')
     parser.add_argument('--expected-root', type=Path)
     parser.add_argument('--expected-commit')
@@ -405,7 +480,7 @@ def main():
         parser.error('--expected-commit requires --expected-root')
     if args.candidate_checks and args.game not in ('lattice-armada', 'astral-menagerie', 'aurora-hockey', 'orbit-breaker'):
         parser.error('--candidate-checks requires a supported repair game')
-    games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit), ('aurora-hockey', aurora)]
+    games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit), ('aurora-hockey', aurora), ('nexus-fighters', nexus)]
     if args.game:
         games = [(game, play) for game, play in games if game == args.game]
     failures = []
