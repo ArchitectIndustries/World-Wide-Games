@@ -1,0 +1,51 @@
+name: Cloudforge Pinball input acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'games/cloudforge-pinball/**'
+      - 'tests/qa-regression/cloudforge-*'
+      - '.github/workflows/cloudforge-qa.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cloudforge-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  touch:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Exact candidate source checks
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          node --test tests/qa-regression/cloudforge-flipper-ownership.test.cjs
+      - name: Browser touch acceptance
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/cloudforge"
+          source "$RUNNER_TEMP/cloudforge/bin/activate"
+          python -m pip install --only-binary=:all: --no-deps playwright==1.57.0 greenlet==3.5.1 pyee==13.0.1 typing-extensions==4.16.0
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -x "$CHROME_BIN"
+          "$CHROME_BIN" --version
+          python -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/cloudforge-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:8765/games/cloudforge-pinball/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/games/cloudforge-pinball/index.html >/dev/null
+          python tests/qa-regression/cloudforge-touch-browser.py
