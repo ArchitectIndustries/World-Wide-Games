@@ -53,8 +53,23 @@ def run(browser, mobile):
         finally:
             up(key)
 
-    def use():
-        hold("e", lambda: page.wait_for_timeout(180))
+    def use_until(predicate):
+        # A wall-clock 180 ms press can fall between two software-rendered
+        # animation frames on a busy CI runner. Keep the actual input held
+        # until its visible consequence is observed, with a bounded timeout.
+        hold("e", predicate)
+
+    def wait_menu(title):
+        page.wait_for_function(
+            "(s)=>!document.getElementById('menu').hidden && document.getElementById('heading').textContent===s",
+            arg=title, timeout=18000,
+        )
+
+    def wait_gate_started():
+        page.wait_for_function(
+            "()=>/GATE OPENING|DISABLE SENTINEL/.test(document.getElementById('hud').textContent)",
+            timeout=18000,
+        )
 
     try:
         page.goto(URL, wait_until="load")
@@ -71,7 +86,7 @@ def run(browser, mobile):
         assert page.locator("#sound").get_attribute("aria-pressed") == "false"
         hold("w", lambda: wait_hud("Foundry 10m"))
         hold("a", lambda: wait_hud("E · workshop"))
-        use()
+        use_until(lambda: wait_menu("Haven workshop"))
         assert page.locator("#heading").inner_text() == "Haven workshop"
         assert page.locator("#buy-armor").is_disabled()
         assert page.locator("#buy-capacitor").is_disabled()
@@ -80,13 +95,13 @@ def run(browser, mobile):
         wait_hud("HAVEN OUTPOST")
         hold("d", lambda: page.wait_for_function("()=>{const s=document.getElementById('hud').textContent;return s.includes('Workshop 5m')&&s.includes('Mara 5m');}", timeout=18000))
         hold("w", lambda: wait_hud("E · depart for Foundry"))
-        use()
+        use_until(lambda: wait_hud("RESTORE GATE"))
         wait_hud("RESTORE GATE")
         assert page.locator("#menu").is_hidden()
         hold("q", lambda: wait_hud("EVADE RECHARGING"))
         wait_hud("EVADE READY")
-        hold("w", lambda: wait_hud("restore gate"))
-        use()
+        hold("w", lambda: wait_hud("E / INTERACT · restore gate"))
+        use_until(wait_gate_started)
         wait_hud("DISABLE SENTINEL")
         assert page.locator("#view").evaluate("(c)=>c.getContext('webgl').getError()===0")
         page.locator("#pause").click()
@@ -110,6 +125,17 @@ def run(browser, mobile):
         assert page.locator("#sound").get_attribute("aria-pressed") == "true"
         assert not errors, errors
         print(("mobile touch" if mobile else "desktop keyboard") + " Haven workshop, travel, evade, gate, pause/resume, mute persistence, reload PASS; canvas hashes " + initial[:12] + " -> " + later[:12], flush=True)
+    except Exception:
+        # Keep the failed state and visible HUD for diagnosing intermittent
+        # game failures without changing or retrying the game itself.
+        device = "mobile" if mobile else "desktop"
+        try:
+            print("FAIL", device, "HUD:", hud.inner_text(timeout=2000),
+                  "menu:", page.locator("#heading").inner_text(timeout=2000), flush=True)
+            page.screenshot(path=str(CAPTURE / (device + "-failure.png")), timeout=5000)
+        except Exception as diagnostic_error:
+            print("Failure capture unavailable:", str(diagnostic_error), flush=True)
+        raise
     finally:
         context.close()
 
@@ -131,15 +157,19 @@ def faction_fixture(browser, choice, kit, label, health):
         page.keyboard.down(key)
         try: wait_hud(text)
         finally: page.keyboard.up(key)
-    def use():
-        page.keyboard.press("e",delay=180)
+    def use_until(predicate):
+        page.keyboard.down("e")
+        try:
+            predicate()
+        finally:
+            page.keyboard.up("e")
     try:
         page.goto(URL,wait_until="load")
         page.locator("#start").click()
         wait_hud("HAVEN OUTPOST")
         hold("w","Foundry 10m")
         hold("a","E · workshop")
-        use()
+        use_until(lambda: page.wait_for_function("()=>!document.getElementById('menu').hidden && document.getElementById('heading').textContent==='Haven workshop'", timeout=18000))
         assert page.locator("#buy-kit").is_visible()
         assert label in page.locator("#buy-kit").inner_text()
         page.locator("#buy-kit").click()
@@ -158,7 +188,7 @@ def faction_fixture(browser, choice, kit, label, health):
         page.locator("#start").click()
         wait_hud(label)
         hold("w","E · depart for Foundry")
-        use()
+        use_until(lambda: wait_hud("RESTORE GATE"))
         wait_hud("INTEGRITY "+str(health)+"/"+str(health))
         wait_hud(label.upper())
         assert page.evaluate("JSON.parse(localStorage.getItem('theplayingclub.ironfall.profile.v1')).kit")==kit
