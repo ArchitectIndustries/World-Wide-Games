@@ -9,7 +9,8 @@
     "test:release": "node --test tests/recovery-release.test.cjs",
     "test:3d": "node --test tests/dynamic-3d/*.cjs",
     "test:assets": "node --test tests/asset-assembly.test.cjs",
-    "test:player": "node --test tests/player-view.test.cjs"
+    "test:player": "node --test tests/player-view.test.cjs",
+    "test:ghostline": "node --test tests/quiet-protocol-routes.test.cjs"
   },
   "engines": {
     "node": ">=22"
