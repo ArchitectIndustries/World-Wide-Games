@@ -9,3 +9,5 @@ __pycache__/
 /assets/materials/*.jpg
 /assets/vendor/three-r187/three.core.js
 /assets/vendor/three-r187/three.module.js
+/assets/vendor/three-r187/examples/
+/art/nexus-convergence/blender/source/*.blend1

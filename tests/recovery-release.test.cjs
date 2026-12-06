@@ -51,6 +51,7 @@ test('all published JavaScript and inline classic scripts parse',()=>{
     if(p.endsWith('.js')){parse(read(p),p,p.startsWith('assets/vendor/three-r187/')||p==='assets/wwg-three-scene.js'||p.startsWith('games/solstice-wilds/'));checked++}
     if(p.endsWith('.html'))for(const m of read(p).matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)){
       if(/type=["']application\/ld\+json["']/.test(m[1]))continue;
+      if(/type=["']importmap["']/.test(m[1])){JSON.parse(m[2]);checked++;continue;}
       parse(m[2],p+' inline',/type=["']module["']/.test(m[1]));checked++;
     }
   }

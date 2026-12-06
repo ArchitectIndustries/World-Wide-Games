@@ -16,7 +16,7 @@ const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'));
 const version='v'+pkg.version.split('.')[0];
 const publicRoots=['assets','covers','games','js'];
 const publicFiles=['index.html','game.html','manifest.webmanifest','sw.js','LICENSE','THIRD_PARTY_NOTICES.md'];
-const extensions=new Set(['.html','.css','.js','.svg','.png','.jpg','.jpeg','.webp','.ico','.woff','.woff2','.ogg','.mp3','.wav','.wasm']);
+const extensions=new Set(['.html','.css','.js','.svg','.png','.jpg','.jpeg','.webp','.ico','.woff','.woff2','.ogg','.mp3','.wav','.wasm','.glb']);
 const notices=new Set(['PROVENANCE.md','LICENSE','LICENSE.txt','NOTICE','NOTICE.txt']);
 const inventory=[];
 function walk(relative){

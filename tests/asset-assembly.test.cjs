@@ -40,17 +40,17 @@ function noGenerated(f){for(const output of allOutputs(f.manifest))assert(!fs.ex
 test('clean preparation fetches seven approved fixture responses and reconstructs eight exact outputs',async t=>{
  const f=fixture(t),{prepareAssets}=await modulePromise;noGenerated(f);
  const result=await prepareAssets({root:f.dir,fetchImpl:f.fetchImpl});verifyAll(f);
- assert.deepEqual(result,{assets:8,bytes:allOutputs(f.manifest).reduce((n,o)=>n+o.bytes,0),downloadedSources:7,reusedOutputs:0});assert.equal(f.requests.length,7);
+ assert.deepEqual(result,{assets:11,bytes:allOutputs(f.manifest).reduce((n,o)=>n+o.bytes,0),downloadedSources:7,reusedOutputs:0});assert.equal(f.requests.length,7);
 });
 test('verified existing outputs are reused without any network request',async t=>{
  const f=fixture(t),{prepareAssets}=await modulePromise;await prepareAssets({root:f.dir,fetchImpl:f.fetchImpl});
- const result=await prepareAssets({root:f.dir,fetchImpl:()=>{throw Error('network must not be used');}});assert.equal(result.downloadedSources,0);assert.equal(result.reusedOutputs,8);verifyAll(f);
+ const result=await prepareAssets({root:f.dir,fetchImpl:()=>{throw Error('network must not be used');}});assert.equal(result.downloadedSources,0);assert.equal(result.reusedOutputs,11);verifyAll(f);
 });
 test('corrupt local bytes are never reused; failed retrieval preserves existing files and dist',async t=>{
  const f=fixture(t),{prepareAssets}=await modulePromise;await prepareAssets({root:f.dir,fetchImpl:f.fetchImpl});const first=f.manifest.sources[0],filename=path.join(f.dir,first.output),bad=fs.readFileSync(filename);bad[3]^=1;fs.writeFileSync(filename,bad);
  fs.mkdirSync(path.join(f.dir,'dist'));fs.writeFileSync(path.join(f.dir,'dist/last-success.txt'),'keep');const original=f.responses.get(first.url);f.responses.delete(first.url);
  await assert.rejects(prepareAssets({root:f.dir,fetchImpl:f.fetchImpl}),/status 404/);assert.deepEqual(fs.readFileSync(filename),bad);assert.equal(fs.readFileSync(path.join(f.dir,'dist/last-success.txt'),'utf8'),'keep');
- f.responses.set(first.url,original);f.requests.length=0;const result=await prepareAssets({root:f.dir,fetchImpl:f.fetchImpl});assert.equal(result.downloadedSources,1);assert.equal(result.reusedOutputs,7);verifyAll(f);
+ f.responses.set(first.url,original);f.requests.length=0;const result=await prepareAssets({root:f.dir,fetchImpl:f.fetchImpl});assert.equal(result.downloadedSources,1);assert.equal(result.reusedOutputs,10);verifyAll(f);
 });
 test('bad status, absent response body, size and same-length digest corruption fail before writes',async t=>{
  const {prepareAssets}=await modulePromise;
