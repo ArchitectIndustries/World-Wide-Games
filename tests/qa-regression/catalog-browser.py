@@ -356,6 +356,7 @@ NEXUS_X = """player => {
 
 def nexus(page, mobile):
     expect(page.locator('#start')).to_be_visible()
+    page.locator('#graphicsMode').select_option('2d')
     page.locator('#mode').select_option('local')
     page.locator('#p1').select_option('vela')
     page.locator('#p2').select_option('rampart')
@@ -405,11 +406,86 @@ def nexus(page, mobile):
         page.keyboard.up('d')
     page.locator('#exit').click()
     expect(page.locator('#setup')).to_be_visible()
+    expect(page.locator('#replayWatch')).to_be_enabled()
+    page.locator('.replay-panel summary').click()
+    page.locator('#replaySave').click()
+    assert 'nexus-4.0-r1' in page.locator('#replayText').input_value()
+    page.locator('#replayWatch').click()
+    expect(page.locator('#replayHud')).to_contain_text('unranked')
+    page.locator('#exit').click()
+    expect(page.locator('#setup')).to_be_visible()
     page.locator('#mode').select_option('solo')
     page.locator('#start').click()
-    expect(page.locator('#status')).to_contain_text('Rival 1/3')
+    expect(page.locator('#status')).to_contain_text('Rival 1/15')
     expect(page.locator('#p2pad')).to_be_hidden()
     expect(page.locator('#detail')).to_contain_text('Kestrel')
+    page.locator('#exit').click()
+    page.locator('#mode').select_option('training')
+    expect(page.locator('#p1 option')).to_have_count(16)
+    expect(page.locator('#stageSelect option')).to_have_count(8)
+    page.locator('[data-fighter="nyx"]').click()
+    expect(page.locator('#p1')).to_have_value('nyx')
+    page.locator('#stageSelect').select_option('4')
+    page.locator('#dummySelect').select_option('low')
+    page.locator('#start').click()
+    expect(page.locator('#status')).to_contain_text('Training')
+    expect(page.locator('#resetPractice')).to_be_visible()
+    expect(page.locator('#detail')).to_contain_text('Nyx 88/88 HP')
+    page.keyboard.press('b')
+    expect(page.locator('#moveReadout')).to_contain_text('SUPER',timeout=3000)
+    page.locator('#resetPractice').click()
+    expect(page.locator('#moveReadout')).to_contain_text('SUPER READY')
+    page.locator('#exit').click()
+    expect(page.locator('#setup')).to_be_visible()
+    page.locator('#graphicsMode').select_option('3d')
+    page.locator('#cinemaMode').select_option('reduced')
+    page.locator('#musicMode').select_option('off')
+    page.locator('[data-fighter="umbra"]').click()
+    page.locator('#stageSelect').select_option('7')
+    page.locator('#start').click()
+    expect(page.locator('#detail')).to_contain_text('Umbra 100/100 HP')
+    expect(page.locator('#musicButton')).to_have_text('Music off')
+    page.locator('#musicButton').click()
+    expect(page.locator('#musicButton')).to_have_text('Music on')
+    page.locator('#musicButton').click()
+    expect(page.locator('#rendererStatus')).to_contain_text('WebGL',timeout=5000)
+    # On a WebGL-capable Chromium context, demand actual mesh rendering.
+    supported=page.evaluate("()=>{const c=document.createElement('canvas');return !!c.getContext('webgl');}")
+    if supported:
+        expect(page.locator('#rendererStatus')).to_contain_text('3D · WebGL mesh rendering')
+        colors=page.evaluate("()=>{const c=document.querySelector('#screen'),p=c.getContext('2d').getImageData(50,120,860,350).data;const s=new Set();for(let i=0;i<p.length;i+=80)s.add(p[i]+','+p[i+1]+','+p[i+2]);return s.size;}")
+        assert colors>50,'3D render appears blank'
+    else:
+        expect(page.locator('#rendererStatus')).to_contain_text('2D fallback')
+    page.locator('#exit').click()
+    if not mobile:
+        # Real WebRTC loopback between two independent driver instances.
+        # The in-memory test separately exercises delayed full rounds.
+        peer = page.evaluate("""async () => {
+            const E=window.TPC_NEXUS,C=window.TPC_NEXUS_COMPETITIVE,O=window.TPC_NEXUS_ONLINE;
+            if(typeof RTCPeerConnection!=='function') return {supported:false};
+            let a,b,da,db,closed=false,err='';
+            const pending=[[],[]],send=(i,raw)=>{const d=i===0?da:db;if(d)d.receive(raw);else pending[i].push(raw);};
+            const ready=(i,info)=>{const d=O.driver(C,E,info.config,info.session,info.localIndex,info.send);if(i===0)da=d;else db=d;for(const raw of pending[i])d.receive(raw);pending[i]=[];};
+            const opts=i=>({onReady:info=>ready(i,info),onPacket:raw=>send(i,raw),onClose:r=>{closed=true;err=r;}});
+            const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+            try {
+                a=O.pairing(C,E,opts(0));b=O.pairing(C,E,opts(1));
+                const offer=await a.host({p1:'vela',p2:'rampart',arena:0}),answer=await b.join(offer);await a.accept(answer);
+                const deadline=performance.now()+12000;
+                while((!da||!db)&&!closed&&performance.now()<deadline)await sleep(20);
+                if(!da||!db)throw Error(err||'WebRTC loopback connection timed out');
+                const end=performance.now()+12000;
+                while((da.stats().tick<120||db.stats().tick<120||da.stats().confirmed<120||db.stats().confirmed<120)&&performance.now()<end){
+                    for(const [i,d] of [[0,da],[1,db]])for(let j=0;j<4&&d.stats().tick<120;j++){const n=d.stats().tick;if(!d.step({axis:i?-1:1,light:n%25===2,technique:n%47===6}))break;}
+                    if(da.status==='failed'||db.status==='failed')throw Error(da.failure+' / '+db.failure);await sleep(4);
+                }
+                return {supported:true,frames:da.stats().confirmed,other:db.stats().confirmed,match:da.digest===db.digest,rollbacks:da.stats().rollbacks+db.stats().rollbacks};
+            } finally {a?.close();b?.close();}
+        }""")
+        assert peer['supported'] and peer['frames'] == peer['other'] == 120 and peer['match'], f'WebRTC loopback not confirmed: {peer}'
+        print('PASS Nexus real WebRTC direct loopback:', peer, flush=True)
+
 
 
 def game_paths(game):
@@ -419,7 +495,8 @@ def game_paths(game):
     if game == 'orbit-breaker':
         paths.append('assets/wwg-input.js')
     if game == 'nexus-fighters':
-        paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css'])
+        paths.extend(['assets/nexus-fighters-rules.js','assets/nexus-fighters-play.js','assets/nexus-fighters.css','assets/nexus-fighters-3d.js','assets/nexus-fighters-mastery.js','assets/nexus-fighters-presentation.js','assets/nexus-fighters-competitive.js','assets/nexus-fighters-online.js'])
+        paths.extend('assets/nexus-fighters/'+name+'.svg' for name in ["vela","kestrel","rampart","solenne","nyx","orion","astra","bront","mirage","riven","sage","cinder","equinox","titan","zephyr","umbra"])
     return paths
 
 

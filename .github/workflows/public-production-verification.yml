@@ -1,5 +1,8 @@
 name: Public production catalog verification
 on:
+  push:
+    branches: [main]
+  workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
@@ -7,20 +10,20 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: public-production-verification-${{ github.event.pull_request.number }}
+  group: public-production-verification-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
-    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.repository.private == false && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      EXPECTED: ${{ github.event.pull_request.base.sha }}
+      EXPECTED: ${{ github.event.pull_request.base.sha || github.sha }}
       PUBLIC_URL: https://theplayingclub.com/release.json
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -43,7 +46,7 @@ jobs:
                   data=resp.read(limit+1)
                   assert len(data)<=limit, 'oversized response'
                   return data,'https://'+final.hostname
-          for attempt in range(12):
+          for attempt in range(30):
               try:
                   raw,base=get(os.environ['PUBLIC_URL'],'/release.json',500000)
                   actual=json.loads(raw)
@@ -51,9 +54,9 @@ jobs:
                   print('Public receipt currently reports',actual.get('commit'),flush=True)
               except (OSError,ValueError) as exc:
                   print('Receipt unavailable:',str(exc),flush=True)
-              if attempt==11: raise RuntimeError('Expected release not available')
-              time.sleep(5)
-          for key in ('version','commit','sourceDirty','catalogCount','publicFileCount','cache','games','sha256'):
+              if attempt==29: raise RuntimeError('Expected release not available')
+              time.sleep(6)
+          for key in ('version','commit','sourceDirty','catalogCount','publicFileCount','cache','games','sha256')+ (('delivery',) if 'delivery' in expected else ()):
               assert actual[key]==expected[key], 'receipt mismatch: '+key
           ids=[g['id'] for g in actual['games']]
           assert len(ids)==len(set(ids))==actual['catalogCount']
@@ -61,7 +64,7 @@ jobs:
           # Verify every registered entry and cover, plus shared shell/rules, new runtime assets and worker.
           files={'index.html','game.html','sw.js','js/games.js','js/app.js','js/event-rules.js','js/arcade-expansion.js'}
           files.update(g['path'] for g in actual['games'])
-          files.update(p for p in actual['sha256'] if p.startswith(('covers/','assets/classic','assets/nexus-fighters','games/ironfall-frontier/')) and not p.endswith('.md'))
+          files.update(p for p in actual['sha256'] if p.startswith(('covers/','assets/classic','assets/nexus-fighters','games/ironfall-frontier/','games/space-pirate/','assets/nexus-convergence/')) and not p.endswith('.md'))
           from concurrent.futures import ThreadPoolExecutor
           def verify(p):
               path='/'+urllib.parse.quote(p,safe='/')
@@ -81,3 +84,5 @@ jobs:
           TPC_TEST_BASE="$TPC_BASE" python tests/qa-regression/classic-collection-browser.py
           python tests/qa-regression/catalog-browser.py --base "$TPC_BASE"
           IRONFALL_BASE="$TPC_BASE" IRONFALL_SCREENSHOTS="$RUNNER_TEMP/ironfall-live" python tests/qa-regression/ironfall-browser.py foundry ashwood
+          if test -f tests/qa-regression/platform-cache-browser.py; then TPC_TEST_BASE="$TPC_BASE" python tests/qa-regression/platform-cache-browser.py; fi
+          if test -f tests/qa-regression/nexus-convergence-browser.py; then TPC_TEST_BASE="$TPC_BASE" python tests/qa-regression/nexus-convergence-browser.py; fi

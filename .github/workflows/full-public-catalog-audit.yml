@@ -1,5 +1,6 @@
 name: Full public catalog launch audit
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
@@ -8,11 +9,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: public-catalog-audit-${{ github.event.pull_request.number }}
+  group: public-catalog-audit-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   audit:
-    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.repository.private == false && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -21,13 +22,13 @@ jobs:
         device: [desktop, mobile]
         shard: [0, 1]
     env:
-      EXPECTED: ${{ github.event.pull_request.base.sha }}
+      EXPECTED: ${{ github.event.pull_request.base.sha || github.sha }}
       DEVICE: ${{ matrix.device }}
       SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Audit every registered production launch route
         run: |
