@@ -1,0 +1,88 @@
+name: Public production catalog verification
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/public-production-verification.yml'
+permissions:
+  contents: read
+concurrency:
+  group: public-production-verification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.event.repository.private == false && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      EXPECTED: ${{ github.event.pull_request.base.sha || github.sha }}
+      PUBLIC_URL: https://theplayingclub.com/release.json
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Rebuild exact production source and validate receipt
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          npm run build
+          python3 - <<'PY'
+          import hashlib,json,os,time,urllib.request,urllib.parse
+          from pathlib import Path
+          expected=json.loads(Path('dist/release.json').read_text())
+          assert expected['commit']==os.environ['EXPECTED'] and expected['sourceDirty'] is False
+          allowed={'theplayingclub.com','www.theplayingclub.com'}
+          def get(url,path,limit):
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'Cache-Control':'no-cache','Accept-Encoding':'identity','User-Agent':'ThePlayingClub-release-QA/1.0'}),timeout=15) as resp:
+                  final=urllib.parse.urlsplit(resp.url)
+                  assert final.scheme=='https' and final.hostname in allowed and final.path==path and not final.query and not final.fragment, 'unexpected redirect'
+                  data=resp.read(limit+1)
+                  assert len(data)<=limit, 'oversized response'
+                  return data,'https://'+final.hostname
+          for attempt in range(30):
+              try:
+                  raw,base=get(os.environ['PUBLIC_URL'],'/release.json',500000)
+                  actual=json.loads(raw)
+                  if actual.get('commit')==expected['commit']: break
+                  print('Public receipt currently reports',actual.get('commit'),flush=True)
+              except (OSError,ValueError) as exc:
+                  print('Receipt unavailable:',str(exc),flush=True)
+              if attempt==29: raise RuntimeError('Expected release not available')
+              time.sleep(6)
+          for key in ('version','commit','sourceDirty','catalogCount','publicFileCount','cache','games','sha256')+ (('delivery',) if 'delivery' in expected else ()):
+              assert actual[key]==expected[key], 'receipt mismatch: '+key
+          ids=[g['id'] for g in actual['games']]
+          assert len(ids)==len(set(ids))==actual['catalogCount']
+          print('PUBLIC_RECEIPT',json.dumps({k:actual[k] for k in ('version','commit','sourceDirty','catalogCount','publicFileCount','cache')},sort_keys=True),flush=True)
+          # Verify every registered entry and cover, plus shared shell/rules, new runtime assets and worker.
+          files={'index.html','game.html','sw.js','js/games.js','js/app.js','js/event-rules.js','js/arcade-expansion.js'}
+          files.update(g['path'] for g in actual['games'])
+          files.update(p for p in actual['sha256'] if p.startswith(('covers/','assets/classic','assets/nexus-fighters','games/ironfall-frontier/','games/space-pirate/','assets/nexus-convergence/')) and not p.endswith('.md'))
+          from concurrent.futures import ThreadPoolExecutor
+          def verify(p):
+              path='/'+urllib.parse.quote(p,safe='/')
+              data,_=get(base+path,path,max(2000000,(Path('dist')/p).stat().st_size+1))
+              assert hashlib.sha256(data).hexdigest()==actual['sha256'][p], 'served byte mismatch '+p
+          with ThreadPoolExecutor(max_workers=8) as pool: list(pool.map(verify,sorted(files)))
+          print('PUBLIC_BYTES_VERIFIED',len(files),flush=True)
+          with open(os.environ['GITHUB_ENV'],'a') as out: out.write('TPC_BASE='+base+'\n')
+          PY
+      - name: Real Chromium checks on production
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/tpc-live"
+          source "$RUNNER_TEMP/tpc-live/bin/activate"
+          python -m pip install --only-binary=:all: --no-deps playwright==1.57.0 greenlet==3.5.1 pyee==13.0.1 typing-extensions==4.16.0
+          export CHROME_BIN="$(command -v google-chrome)"
+          TPC_TEST_BASE="$TPC_BASE" python tests/qa-regression/classic-collection-browser.py
+          python tests/qa-regression/catalog-browser.py --base "$TPC_BASE"
+          IRONFALL_BASE="$TPC_BASE" IRONFALL_SCREENSHOTS="$RUNNER_TEMP/ironfall-live" python tests/qa-regression/ironfall-browser.py foundry ashwood
+          if test -f tests/qa-regression/platform-cache-browser.py; then TPC_TEST_BASE="$TPC_BASE" python tests/qa-regression/platform-cache-browser.py; fi
+          if test -f tests/qa-regression/nexus-convergence-browser.py; then TPC_TEST_BASE="$TPC_BASE" python tests/qa-regression/nexus-convergence-browser.py; fi
