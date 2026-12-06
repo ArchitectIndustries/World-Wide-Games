@@ -335,7 +335,6 @@ const ASSETS=[
   "./js/player-view.js?v499",
   "./js/profile-safety.js",
   "./js/profile-safety.js?v499",
-  "./js/vercel-analytics.js",
   "./manifest.webmanifest"
 ];
 // The precache is a sealed public-resource snapshot. Never persist arbitrary
