@@ -1,0 +1,9 @@
+# Ironfall Frontier v0.5 — Sentinel breach
+2026-12-03 · ThePlayingClub / Architect Industries
+Starting candidate e6d956caaede9f62ab21547f0ce87f0195a9e4c1, canonical main 6964c21ae9f8a85e9ac618e16c00f3da4e4bf0d3.
+
+Design: original heavy machine with a directional warning, fixed attack direction, guarded shell and an exposed core after an evaded strike. Tracker remains interruptible. Player gains an intentional short evasive burst (Q/touch Evade); no invulnerability or wall bypass. Hold-to-repeat must not create repeated evades. Stamina and cooldown constrain timing. Clear HUD and visible geometry convey guarded, warning and exposed states independently of color.
+
+Internal source study: games/solstice-wilds/model.js at exact main above (blob 419562a1cabc78d25cd874322e602aea59d8d975) lines around pulse target guard and charge recovery: successful evasion reveals a weak point. Apply the principle to an original stationary directional sweep, not reuse protected external game assets. Elden Ring-style readable punish windows are an artistic/engineering target, not verified equivalence. External comparative gameplay footage and actual render comparison remain outstanding.
+
+Acceptance: guard blocks pulse and remains active through windup; direction cannot track player during warning; strike requires range, angle and line of sight; a miss opens a bounded punish window, hit does not; four successful pulses can defeat Sentinel in a legitimate simulated combat sequence; tracker still takes two pulses. Evade drains stamina, is collision constrained, edge-triggered, resets after pause/restart, and works with existing controls. Existing extraction, Accord, upgrades, and Haven remain intact. Actual browser input/visual and deployed preview gates remain required. No new dependencies or assets from external sources.

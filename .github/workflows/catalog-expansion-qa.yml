@@ -1,0 +1,71 @@
+name: Catalog expansion acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'games/**'
+      - 'assets/classic*'
+      - 'assets/nexus-fighters*'
+      - 'js/games.js'
+      - 'js/event-rules.js'
+      - 'js/app.js'
+      - 'index.html'
+      - 'tests/recovery-release.test.cjs'
+      - 'tests/qa-regression/classic-collection-browser.py'
+      - '.github/workflows/catalog-expansion-qa.yml'
+permissions:
+  contents: read
+concurrency:
+  group: catalog-expansion-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  acceptance:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          # Cyber Wars equivalence/field-guide regressions use immutable ancestor commits.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Full source and built-release regressions
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          npm run test:classics
+          npm run test:ghostline
+          # Material and renderer files are generated from hash-pinned sources by build.
+          npm run test:assets
+          npm run build
+          WWG_PUBLIC_ROOT="$PWD/dist" npm run test:arcade
+          git cat-file -e e08e18a641dde60183f01737ba3fa50b732e10a5:games/cyber-wars/index.html
+          git cat-file -e 53a569bf4b8493e666298d4c702e427e2e14260d:games/cyber-wars/index.html
+          npm run test:3d
+          npm run test:player
+          npm run test:release
+          node -e 'const r=require("./dist/release.json"); if(r.commit!==process.env.EXPECTED || r.sourceDirty!==false) process.exit(1); console.log("BUILT_RECEIPT",r.commit,r.catalogCount,r.publicFileCount,r.cache)'
+      - name: Built catalog and classic game browser acceptance
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/classic-qa"
+          source "$RUNNER_TEMP/classic-qa/bin/activate"
+          python -m pip install --only-binary=:all: --no-deps playwright==1.57.0 greenlet==3.5.1 pyee==13.0.1 typing-extensions==4.16.0
+          export CHROME_BIN="$(command -v google-chrome)"
+          test -x "$CHROME_BIN"
+          python -m http.server 8765 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/classics-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:8765/release.json >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/release.json >/dev/null
+          python tests/qa-regression/classic-collection-browser.py
+          python tests/qa-regression/catalog-browser.py --base http://127.0.0.1:8765 --game nexus-fighters

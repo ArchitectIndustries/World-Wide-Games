@@ -1,0 +1,20 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
+const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const ctx=vm.createContext({window:{}});vm.runInContext(read('assets/classics-rules.js'),ctx);
+const ruleChecks=function ruleChecks(R,check){
+ const rng=()=>.42;
+ let b=R.blocks(rng);b.board[0]=[1,1,1,1,1,1,1,0];b.hand[0]={cells:[[0,0]],color:2};check(R.place(b,0,7,0)&&b.board[0].every(v=>v===0)&&b.lines===1,'row clears');check(!R.place(b,0,7,0),'used slot rejected');
+ b=R.blocks(rng);for(let i=0;i<8;i++){b.board[0][i]=1;b.board[i][0]=1;}b.board[0][0]=0;b.hand[0]={cells:[[0,0]],color:1};R.place(b,0,0,0);check(b.lines===2&&b.board.every(r=>!r[0])&&b.board[0].every(v=>!v),'row/column clear simultaneously');
+ b=R.blocks(rng);b.board=Array.from({length:8},()=>Array(8).fill(1));check(!R.blockHasMove(b)&&!R.place(b,0,0,0),'full board refuses overlap');check(!R.blockFits(R.grid(8),[[0,0],[1,0]],7,7),'out of bounds rejected');
+ let m=R.mergeLine([2,2,4,4]);check(m.out.join()==='4,8,0,0'&&m.score===12,'merge once');check(R.mergeLine([2,2,2,2]).out.join()==='4,4,0,0','four equal tiles do not chain');check(R.mergeLine([4,4,8,0]).out.join()==='8,8,0,0','no double merge');
+ let g=R.merge(rng);g.board=[[2,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];check(!R.slide(g,3)&&g.board.flat().filter(Boolean).length===1,'unchanged move no spawn');check(R.slide(g,1)&&g.board.flat().filter(Boolean).length===2,'changed move spawns');
+ for(let seed=1;seed<=12;seed++){let n=seed;const rnd=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);let s=R.maze(rnd);const cells=[];s.map.forEach((row,y)=>row.forEach((v,x)=>{if(!v)cells.push([x,y]);}));check(cells.every(p=>p.join()==='1,1'||R.pathStep(s.map,[1,1],p).join()!=='1,1'),'maze connected seed '+seed);}
+ let z=R.maze(rng);z.p=[1,1];z.pellets.clear();z.boost.clear();z.enemies=[[1,1]];z.grace=0;z.lives=1;R.mazeTick(z,-1);check(z.over==='lost','fatal contact cannot clear maze');z=R.maze(rng);z.pellets.clear();z.boost.clear();R.mazeTick(z,-1);check(z.over==='next','safe maze clear advances');
+ for(let stage=1;stage<=3;stage++){const f=R.fps(stage);check(R.open(f,f.x,f.y)&&R.open(f,...f.exit)&&f.enemies.every(e=>R.open(f,e.x,e.y)),'shooter spawn sector '+stage);check(R.pathStep(f.map,[1,1],[12,8]).join()!=='1,1','exit reachable '+stage);}
+ let f=R.fps();f.enemies=[{x:2.4,y:1.5,hp:2,hit:0}];R.fpsStep(f,new Set(['action']),.02);check(f.enemies[0].hp===1,'clear shot hits');R.fpsStep(f,new Set(['action']),.02);check(f.enemies[0].hp===1,'fire cooldown');f.map[1][2]=1;f.enemies[0].x=3.5;f.cool=0;R.fpsStep(f,new Set(['action']),.02);check(f.enemies[0].hp===1,'wall blocks shot');check(!R.open(f,2.2,1.5),'solid wall collision');f=R.fps();f.x=f.exit[0];f.y=f.exit[1];R.fpsStep(f,new Set(),.01);check(!f.over,'exit locked with surviving enemies');f.enemies=[];R.fpsStep(f,new Set(),.01);check(f.over==='next','clear exit advances');
+ let p=R.platform();check(R.jump(p)&&!R.jump(p),'no midair jump');for(let i=0;i<100;i++)R.platformStep(p,new Set(),.016);check(p.on&&Math.abs(p.y-384)<.1,'jump lands on ground');p.x=1905;p.y=384;R.platformStep(p,new Set(),.016);check(!p.over,'exit locked until seeds collected');p.coins.forEach(c=>c.got=true);R.platformStep(p,new Set(),.016);check(p.over==='next','all seeds unlock exit');p=R.platform();p.y=525;p.lives=1;R.platformStep(p,new Set(),.01);check(p.over==='lost','fall ends final life');
+};
+test('Classic Arcade deterministic domain rules',()=>ruleChecks(ctx.window.TPC_CLASSIC_RULES,(ok,name)=>assert.ok(ok,name)));
+test('all five game documents, scripts and covers exist',()=>{new vm.Script(read('assets/classics-play.js'));for(const id of ["mosaic-drop","lantern-labyrinth","ion-outpost","sproutbound","merge-foundry"]){const page=read('games/'+id+'/index.html');assert.ok(page.includes('data-game="'+id+'"'));assert.ok(page.includes('../../assets/classics-rules.js'));assert.ok(page.includes('../../assets/classics-play.js'));assert.ok(read('covers/'+id+'.svg').includes('<svg'));}});
