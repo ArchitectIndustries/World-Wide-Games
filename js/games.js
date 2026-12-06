@@ -1295,3 +1295,42 @@ window.WWG_GAMES.push(...[
     }
   }
 ]);
+
+// Nexus Fighters original classic fighting campaign.
+window.WWG_GAMES.push({
+  "id": "nexus-fighters",
+  "title": "Nexus Fighters",
+  "tagline": "Read the rival. Build the combo. Own the circuit.",
+  "description": "Original 2D arcade fighter with four distinct armored fighters, articulated combat poses, three arenas, three AI difficulty levels, light/heavy/special attacks, stamina, blocking, guard breaks, confirmed combo cancels, solo three-rival ladder and local two-player duels.",
+  "objective": "Win two rounds against each of three rivals to earn the solo championship; in local mode, win two rounds against the other player.",
+  "genres": [
+    "Fighting",
+    "Action",
+    "Competitive",
+    "Arcade",
+    "Classic Arcade"
+  ],
+  "accent": "#9ce3cd",
+  "controls": [
+    "P1: A/D move, W jump, S guard, F light, G heavy, H special. Solo also supports arrow movement and J/K/L attacks.",
+    "P2 local: arrow keys move/jump/guard; J light, K heavy, L special. On-screen buttons support touch.",
+    "Confirmed light strikes can cancel into heavy, confirmed heavy into special. Guard costs stamina when hit; specials spend 45 meter. P or Escape pauses. Local matches do not award ranked scores."
+  ],
+  "added": "2026-12-06",
+  "updated": "2026-12-06",
+  "version": "1.0",
+  "featured": true,
+  "basePopularity": 0,
+  "remappable": false,
+  "modes": [
+    "Solo",
+    "Local Multiplayer"
+  ],
+  "cover": "covers/nexus-fighters.svg",
+  "path": "games/nexus-fighters/index.html",
+  "scoreMeta": {
+    "unit": "pts",
+    "direction": "high",
+    "label": "Solo championship score"
+  }
+});

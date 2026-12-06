@@ -20,6 +20,7 @@
   const categories = ['All', ...new Set(games.flatMap(g => g.genres))];
   const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
   const classicArchetypes={
+    "nexus-fighters":"Competitive Fighter",
     "blast-borough":"Tactical Arena","steel-rebellion":"Run & Gun",
     "mosaic-drop":"Block Placement","lantern-labyrinth":"Maze Chase","ion-outpost":"Retro Corridor FPS","sproutbound":"Side-scrolling Platformer","merge-foundry":"Number Merge","number-sanctuary":"Sudoku","crossway-rush":"Crossing Arcade",
     'lattice-armada':'Vertical Shoot ’Em Up','vector-shatter':'Brick Breaker','ironlight-breach':'Retro Corridor FPS','neon-serpent':'Classic Snake','pulse-maze':'Maze Chase','neon-stack':'Falling Blocks',
@@ -27,7 +28,7 @@
     'skyhook-sprint':'Platformer','circuit-rush':'Arcade Racing','bastion-bloom':'Tower Defense','emberfield-survival':'Arena Survival',
     'prism-duel':'Arcade Duel','pulse-archive':'Rhythm Arcade','quiet-protocol':'Stealth Campaign'
   };
-  const classicOrder=["blast-borough","steel-rebellion","mosaic-drop","lantern-labyrinth","ion-outpost","sproutbound","merge-foundry","number-sanctuary","crossway-rush",'lattice-armada','vector-shatter','ironlight-breach','neon-serpent','pulse-maze','neon-stack','orbit-breaker','cloudforge-pinball','verdant-echoes','astral-menagerie','skyhook-sprint','circuit-rush','bastion-bloom','emberfield-survival','prism-duel','pulse-archive','quiet-protocol'];
+  const classicOrder=["nexus-fighters","blast-borough","steel-rebellion","mosaic-drop","lantern-labyrinth","ion-outpost","sproutbound","merge-foundry","number-sanctuary","crossway-rush",'lattice-armada','vector-shatter','ironlight-breach','neon-serpent','pulse-maze','neon-stack','orbit-breaker','cloudforge-pinball','verdant-echoes','astral-menagerie','skyhook-sprint','circuit-rush','bastion-bloom','emberfield-survival','prism-duel','pulse-archive','quiet-protocol'];
   const objectiveFor=g=>{if(g.objective)return String(g.objective);const goal=/\b(complete|defeat|recover|reach|finish|survive|build|collect|route|find|capture|archive|tow|restore|keep|score|win|clear|protect|deliver|align|manage|race|unlock|seal|sweep|explore|master|solve|avoid|return|outscore|beat|last|connect|grow|place|close|discover|catch|hack|guide|balance|land|repair|escape|defend|match|form|earn)\b/i,sentences=String(g.description||'').match(/[^.!?]+[.!?]+/g)||[],desc=sentences.find(s=>goal.test(s));if(desc)return desc.trim();const controls=Array.isArray(g.controls)?g.controls:[],line=controls.find(c=>goal.test(c)&&!/supported|controls on mobile|gamepad|backspace|restart|cycle|selected|tap or click/i.test(c));if(line)return /[.!?]$/.test(line)?line:line+'.';if(sentences.length)return sentences[0].trim();return 'Complete the core challenge and finish the run.'};
   const totalPlays = () => Object.values(state.plays).reduce((a,b)=>a+Number(b||0),0);
   const uniquePlays = () => Object.keys(state.plays).filter(k=>state.plays[k]>0 && games.some(g=>g.id===k)).length;
