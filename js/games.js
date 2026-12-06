@@ -967,3 +967,179 @@ window.WWG_GAMES.unshift({
   ],
   "presentation": "world"
 });
+
+// Classic Arcade collection: five independent original games.
+window.WWG_GAMES.push(...[
+  {
+    "id": "mosaic-drop",
+    "title": "Mosaic Drop",
+    "tagline": "Place. Clear. Chain the colors.",
+    "description": "A relaxed 8×8 block-placement puzzle with three-piece trays, simultaneous row and column clears, escalating combo bonuses, legal-placement previews and an honest no-move ending.",
+    "objective": "Place every piece from the tray and clear complete rows or columns. Keep space open; score as many points as possible before no piece fits.",
+    "genres": [
+      "Puzzle",
+      "Arcade",
+      "Block Puzzle",
+      "Score Attack"
+    ],
+    "accent": "#68dfc4",
+    "controls": [
+      "Tap or click a tray piece, then a board square to place it. Hover over the board for a placement preview.",
+      "Keyboard: 1–3 select a piece; arrows or WASD move the preview; Space places it.",
+      "P pauses; Restart starts a new run. Touch direction and place buttons are available."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/mosaic-drop.svg",
+    "path": "games/mosaic-drop/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  },
+  {
+    "id": "lantern-labyrinth",
+    "title": "Lantern Labyrinth",
+    "tagline": "Collect the light. Outsmart the sentries.",
+    "description": "An original three-stage maze chase with connected randomized corridors, two or three differently behaving sentries, light wells that reverse the chase, and three lives.",
+    "objective": "Collect all sparks and light wells in each maze while avoiding sentries. Finish three stages to win.",
+    "genres": [
+      "Maze Chase",
+      "Arcade",
+      "Action",
+      "Score Attack"
+    ],
+    "accent": "#f9ca71",
+    "controls": [
+      "Arrow keys or WASD steer; touch direction buttons work too. Light wells temporarily let you capture sentries.",
+      "P pauses; Restart starts a new campaign. Collect every spark and well; avoid contact when your shield is inactive."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/lantern-labyrinth.svg",
+    "path": "games/lantern-labyrinth/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  },
+  {
+    "id": "ion-outpost",
+    "title": "Ion Outpost",
+    "tagline": "Breach three sectors. Reclaim the station.",
+    "description": "An original retro first-person raycast shooter with wall occlusion, directional movement, hostile security constructs, three sectors, and an energy pulse with a firing cooldown.",
+    "objective": "Disable every security construct in a sector, then reach the cyan exit beacon. Survive all three sectors.",
+    "genres": [
+      "Shooter",
+      "FPS",
+      "3D",
+      "Action",
+      "Arcade"
+    ],
+    "accent": "#ff9d68",
+    "controls": [
+      "Up/Down or W/S walk; Left/Right or Q/E turn; A/D strafe. Hold Space to fire.",
+      "Touch direction, strafe and fire buttons are available. P pauses; Restart resets the campaign."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/ion-outpost.svg",
+    "path": "games/ion-outpost/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  },
+  {
+    "id": "sproutbound",
+    "title": "Sproutbound",
+    "tagline": "Cross the wilds. Bring the seeds home.",
+    "description": "An original side-scrolling platform adventure with three stages, one-way ledges, gaps, roaming creatures, collectible seeds, and a gate that opens only after every seed is collected.",
+    "objective": "Collect all five glowing seeds, cross each landscape and reach its far-right beacon. Complete three stages with your remaining lives.",
+    "genres": [
+      "Platformer",
+      "Adventure",
+      "Arcade",
+      "Action"
+    ],
+    "accent": "#a6e27b",
+    "controls": [
+      "Left/Right or A/D move; Space or Up jumps. Land on creatures from above to defeat them.",
+      "Touch direction and jump buttons work. P pauses; Restart begins a new campaign."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/sproutbound.svg",
+    "path": "games/sproutbound/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  },
+  {
+    "id": "merge-foundry",
+    "title": "Merge Foundry",
+    "tagline": "Fuse the numbers. Reach 2048.",
+    "description": "An independently written four-by-four number-merging puzzle with directional slides, single-merge-per-turn rules, meaningful new-tile spawning, and a 2048 target.",
+    "objective": "Slide equal tiles together until one reaches 2048. Avoid a full board with no legal move.",
+    "genres": [
+      "Puzzle",
+      "Number Puzzle",
+      "Arcade",
+      "Strategy"
+    ],
+    "accent": "#c8a8ff",
+    "controls": [
+      "Arrow keys or WASD slide every tile. Touch direction buttons or swipe the board to move.",
+      "Equal tiles merge once per move; unchanged moves never spawn a tile. P pauses; Restart resets the board."
+    ],
+    "added": "2026-12-06",
+    "updated": "2026-12-06",
+    "version": "1.0",
+    "featured": true,
+    "basePopularity": 0,
+    "remappable": false,
+    "modes": [
+      "Solo"
+    ],
+    "cover": "covers/merge-foundry.svg",
+    "path": "games/merge-foundry/index.html",
+    "scoreMeta": {
+      "unit": "pts",
+      "direction": "high",
+      "label": "Local run score"
+    }
+  }
+]);
