@@ -7,3 +7,6 @@ Eight original algorithmic stage compositions with individual tempos, scales, ba
 
 ## Editable art workflow
 Added a glTF 2.0 exporter and a self-contained neutral-pose library with sixteen separate fighter scenes and named rigid armor parts. {"checks":48813,"scenes":16,"nodes":854,"meshes":385,"materials":200,"bytes":189360}. Exported material factors are glTF PBR parameters for editing; runtime still uses custom lighting, not texture-based PBR. Export buffer, accessor, transform and reference validation passed; import in Blender and manual retopology/skin weighting remain unverified. Assets outside public roots.
+
+## Rendering dispatch optimization
+Where ANGLE_instanced_arrays is supported and the batch shader compiles, mesh instances share a single draw call per mesh type with per-instance transforms and materials. Uniform-based WebGL path remains, including context recovery, followed by the existing 2D fallback if WebGL itself is unavailable. In eight mocked scene dispatches: {"checks":245,"calls":112,"instances":2026,"uniformCalls":242,"ratio":94}; reduction is draw calls, not measured FPS or hardware throughput. Browser mode status identifies batching. Current rules and v3 scoring are unchanged.
