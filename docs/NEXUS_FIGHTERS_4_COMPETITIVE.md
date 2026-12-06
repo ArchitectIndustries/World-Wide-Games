@@ -1,0 +1,3 @@
+# Nexus Fighters 4.0 competitive foundation
+
+Deterministic per-round local input replay with version and state digest validation; graph snapshots retain shared projectile/attack references; 12-frame bounded rollback with edge-free input prediction, out-of-window rejection, duplicate/conflicting frame handling and confirmation hashes. Session-scoped bounded wire format. Standard gamepad polling with neutral rearm, edge-triggered attacks and dead zone. Local deterministic validation: {"checks":22853,"frames":950,"rollbacks":6930,"replayed":41466}. Not online matchmaking or server-authoritative ranked play. Replay digest is a consistency check, not an anti-cheat signature. UI and transport integration follow.
