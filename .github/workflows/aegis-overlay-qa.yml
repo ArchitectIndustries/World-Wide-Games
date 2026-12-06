@@ -1,0 +1,43 @@
+name: Aegis Verge overlay regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'games/aegis-verge/**'
+      - 'tests/aegis_verge_overlay_reset.py'
+      - '.github/workflows/aegis-overlay-qa.yml'
+permissions:
+  contents: read
+concurrency:
+  group: aegis-overlay-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  overlay:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Test exact candidate in Chromium
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          python3 -m venv "$RUNNER_TEMP/aegis-qa"
+          source "$RUNNER_TEMP/aegis-qa/bin/activate"
+          python -m pip install --only-binary=:all: --no-deps playwright==1.57.0 greenlet==3.5.1 pyee==13.0.1 typing-extensions==4.16.0
+          export CHROME_BIN="$(command -v google-chrome)"
+          python -m py_compile tests/aegis_verge_overlay_reset.py
+          python -m http.server 8765 --bind 127.0.0.1 > "$RUNNER_TEMP/aegis-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:8765/games/aegis-verge/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/games/aegis-verge/index.html >/dev/null
+          python tests/aegis_verge_overlay_reset.py

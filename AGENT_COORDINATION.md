@@ -1,5 +1,5 @@
-# WorldWideGames agent coordination (proposal; PR only)
-Three independent development tracks: Catalog Build & QA, Flagship 3D, and Cyber Wars Unified Production. This repository owns the WorldWideGames catalog, but does not become the canonical authority for Cyber Wars canon. An independent Release & Deploy workflow owns actual main promotion and Vercel deployment. Never deploy from these agent branches.
+# ThePlayingClub agent coordination (proposal; PR only)
+Three independent development tracks: Catalog Build & QA, Flagship 3D, and Cyber Wars Unified Production. This repository owns ThePlayingClub catalog, but does not become the canonical authority for Cyber Wars canon. An authorized independent release reviewer qualifies exact candidates for GitHub main. The existing Vercel Git integration deploys main automatically to ThePlayingClub.com; specialists do not promote or deploy from their branches. Verify the public /release.json receipt and production gameplay separately.
 
 ## Specialist ownership
 - `catalog-qa`: game/platform QA, historical Astral Menagerie and Orbit Breaker defects, accessibility, scores, input and savings.
@@ -8,15 +8,15 @@ Three independent development tracks: Catalog Build & QA, Flagship 3D, and Cyber
 - `security-review`: persistence/input/score/release integrity and rights.
 
 ## Pilot: Flagship 3D
-First validate whether Ironlight Breach or a better existing non-Cyber-Wars title has a suitable code base; then establish a 10–15 minute playable target, a scene benchmark, original/licensed asset manifest, input and accessible settings, and an incremental visual/gameplay implementation plan. Keep a single designated flagship. Treat 83 registered games in the v305 candidate as unverified by canonical main (canonical README says 82): always inspect exact candidate rather than transferring counts.
+Ironfall Frontier is the current non-Cyber-Wars flagship candidate (PR #23; combined catalog candidate #29). Inspect its latest qualified source and gameplay evidence before extending it. Maintain one designated flagship, a coherent 10–15 minute playable target, reference scene benchmarks, original/licensed asset provenance, input/accessibility and measurable device tiers. Do not hardcode or inherit historical catalog counts; derive unique registrations from the exact candidate and verify against the public receipt after release.
 
 ## Build-only gate
-1. Read DEVELOPMENT_STANDARDS.md, current main HEAD and verified /WorldWideGames candidate, report both. Candidate archives need SHA-256 and separate merge ancestry, not guessed Git history.
+1. Read DEVELOPMENT_STANDARDS.md, current main HEAD and the exact candidate SHA; report both. Candidate archives need SHA-256 and separate merge ancestry, not guessed Git history.
 2. Pick one bounded objective; use isolated worktree/branch; record owned paths and source/provenance. Each specialist owns separate files until handoff; coordinator resolves conflicts.
 3. Focused real-browser input, objective, save/reload and score tests plus catalog regressions; supply visual/gameplay + measured performance evidence when relevant.
 4. Independently extract full final artifact; verify hashes and isolated exact-parent patch; prepare state/release documentation.
 5. Submit draft PR or isolated ZIP for human/independent review. No direct canonical main writes, release tags, production deploy or secrets in agent code.
-6. Release authority is independent: existing Release & Deploy task is currently paused. CI checks are useful quality gates but do not, by themselves, configure branch protection.
+6. Release authority is independent: confirm the current authorized reviewer/workflow and task state rather than assuming a historical status. CI checks are useful quality gates but do not, by themselves, configure branch protection.
 
 ## Running the pilot
 Use a compatible GitHub Copilot cloud/CLI or Codex client to select a specialist profile from .github/agents; only a session with actual execution permissions can run it. The mere presence of these files and .codex/config.toml does not schedule or execute agents. Run `node tools/agent-readiness.mjs` for static agent configuration; this is not game QA.

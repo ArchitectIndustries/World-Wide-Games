@@ -1,6 +1,6 @@
 # ThePlayingClub — AI game studio operating system
 
-Status: proposed studio workflow on an isolated review branch. This is not a running multi-agent service or a production release. The public platform remains ThePlayingClub, owned by Architect Industries; use the existing GitHub and Vercel projects.
+Status: proposed studio workflow on an isolated review branch. This is not a running multi-agent service or a production release. The public platform remains ThePlayingClub, owned by Architect Industries; use the existing GitHub and Vercel projects. GitHub main is canonical and automatically deploys through the existing Git integration. The authoritative production domain is https://theplayingclub.com/; verify its public /release.json and affected playable routes.
 
 ## Production lanes and authority
 
@@ -50,7 +50,7 @@ Roles are assignments, not claims of launched agents. A compatible Codex session
 3. Implement actual code and assets in the isolated candidate. Use proven internal modules or vetted libraries; profile before engine rewrites. Require original or verified commercial-use art, materials, models, textures, rigs, animation and audio; keep file-level source/license/attribution.
 4. Build, render, play, critique and refine. Compare a repeatable scene with baseline; test objectives, collision, NPC/physics, input/focus, pause/restart, persistence, win/loss, desktop and supported mobile/touch/controller. Capture real game frames, not concept art.
 5. Independent review: verify candidate source and runnable tests; record exact head SHA, artifacts, device/browser/renderer, scene and test method. A green static test is not browser acceptance. Software-rendered CI is not hardware FPS certification. Target desktop 60 FPS and mobile 30 FPS only on explicitly defined tiers; report actual frame-time percentiles, load time, memory and limitations when measurable.
-6. Integrate only when authorized release gates pass: current main/merge base, independent preview identity and affected gameplay, catalog regressions, license/security checks, rollback path and production receipt. A successful deployment build is not verified gameplay. Preserve candidate and continue unblocked work when a gate fails.
+6. Integrate only when authorized release gates pass: current main/merge base, exact candidate build identity and affected gameplay (preview browser verification when authorized access is available; otherwise use actual built-candidate browser QA, with public production verification still mandatory), catalog regressions, license/security checks, rollback path and production receipt. A successful deployment build is not verified gameplay. Preserve candidate and continue unblocked work when a gate fails.
 
 ## Required durable evidence for every substantial change
 
