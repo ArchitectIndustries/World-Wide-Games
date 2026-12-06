@@ -27,6 +27,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          # Cyber Wars equivalence/field-guide regressions use immutable ancestor commits.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -43,6 +45,8 @@ jobs:
           npm run test:assets
           npm run build
           WWG_PUBLIC_ROOT="$PWD/dist" npm run test:arcade
+          git cat-file -e e08e18a641dde60183f01737ba3fa50b732e10a5:games/cyber-wars/index.html
+          git cat-file -e 53a569bf4b8493e666298d4c702e427e2e14260d:games/cyber-wars/index.html
           npm run test:3d
           npm run test:player
           npm run test:release
