@@ -69,8 +69,67 @@ That is the first item for online play (Milestone E).
   90–140 draw calls and about 115k triangles per frame. That is a CPU rasterizer and
   says nothing about GPU frame rates. No GPU measurement has been taken yet.
 
+## Art pass 2 (concept match)
+
+Arcanon and Raijin Kade were rebuilt in Blender against the owner's roster concept
+sheet. They have new silhouettes, faces, hair and palettes, and Blender-generated
+color and normal textures that ship inside the GLBs (WebP). The idle poses and attack
+follow-through were restyled per character. Rig, bone names and the 23 action names
+are unchanged, so `sim.js` timing and `animFor` mapping are untouched. The arena now
+hides every primitive of a multi-material Ascendant mesh in base form. Before this
+fix, only the last primitive was hidden, so halo and storm parts showed outside
+Ascendant form.
+
+Budgets: Arcanon is 29.3k triangles in the body plus 2.9k for the Ascendant mesh, in
+a 2.7 MB GLB. Raijin Kade is 17.5k plus 1.5k, in a 1.6 MB GLB. Both stay under the
+4 MB precache file limit. Evidence is in
+`art/nexus-convergence/validation/concept-before-after.jpg` and the refreshed contact
+sheets. A new GLB contract test checks the actions, textures and Ascendant mesh.
+
 ## Not done yet
 
 Four-player modes, online play, Championship, the other six Convergence fighters,
 the other seven arenas, climbing poles and temporary weapons, dynamic stage events,
 voice and music, painted textures and sculpted final-quality models.
+
+## Art pass 3: TRELLIS.2 models fitted in Blender (2026-12-07)
+
+The shipped Arcanon and Raijin Kade models now come from the owner's roster concepts through
+TRELLIS.2 image-to-3D (MIT code and weights; BiRefNet background removal, MIT; DINOv3 features under
+Meta's licence, accepted by the owner), run locally on the owner's RTX 4090, then fitted for the game in
+Blender 5.3 by `art/nexus-convergence/blender/scripts/fit_trellis.py`:
+
+1. HD mesh (about 280k triangles, 2048 textures) normalised: faces -Y, soles at z 0.
+2. Voxel remesh (6 mm) and collapse decimation to 26k triangles, fresh UV atlas, then colour, packed
+   roughness/metal and tangent-space normal maps baked from the HD mesh (Cycles, GPU), shipped at 1024.
+3. The shared humanoid rig placed on joints measured from orthographic grid renders and vertex
+   statistics (values in `FIGHTERS`). Bone heat fails on these meshes in Blender 5.3, so weights use the
+   distance solve plus smoothing.
+4. The weapon (staff, katana) is selected geometrically, split from the faces it was fused to, and
+   bound 100% to the `weapon` bone.
+5. Ascendant parts and Arcanon's floating artifacts are carried over from the procedural build and
+   re-seated on the new rig; the same 23 choreographed actions are added.
+
+Limits, stated plainly: weights are automatic (no hand painting yet), so cloth and sleeves deform
+softly rather than cloth-simulated; a few small staff fragments can separate in extreme poses; the
+procedural builds remain the rig/animation/Ascendant source and can still ship with
+`NX_PROCEDURAL_FIGHTERS=1`. Portraits on the select screen still show the procedural models.
+
+## Art pass 4: the full eight-fighter roster (2026-12-07)
+
+Colt Vesper, Aegis-9, Hex Volt, Embermaw, Nexis and Xylar Voss were made the same way from crops of
+the roster sheet (`art/nexus-convergence/concepts/`), with these additions in `fit_trellis.py`:
+
+- `center`: measured pelvis (x, y) is subtracted so every rig stands on the vertical axis.
+- `loose` prop masks: floating parts (Hex's drone, Nexis's shards) are picked by connected component
+  inside a region, then bound to `artifact*` bones that orbit with absolute targets (`at` in the Poser).
+- `drop_loose`: tiny floating image-to-3D debris is deleted.
+- `glow`: TRELLIS bakes light into the colour, so an emission map is rebuilt from texels close in hue to
+  the fighter's light colour (Aegis/Hex cyan, Nexis blue-violet, Xylar green, Embermaw's hottest embers).
+- `make_aura`: these fighters have no procedural build, so the Ascendant is a generated halo and two hip
+  rings in the fighter's colour.
+
+Choreography for the six is `anim_roster.py`. Each has its own move list and CPU profile in `sim.js`
+(`ai` field read by `ai.js`). The arena loads only the two picked fighter GLBs. Select-screen portraits
+for the six are Cycles renders of the shipped GLBs. Same limits as pass 3: automatic weights, no cloth
+simulation, and the meshes inherit whatever TRELLIS guessed for parts the concept image did not show.

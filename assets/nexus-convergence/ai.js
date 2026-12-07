@@ -97,16 +97,16 @@ export function think(b, s) {
       break;
     case 'attack': {
       steer(foe.x, foe.z);
-      const reach = c.id === 'arcanon' ? 2.2 : 2.5;
+      const P = c.ai || {}, reach = P.reach || 2.5;
       if (Math.abs(foe.y - me.y) > 1.2 && d < 4 && me.grounded) press('jump');
-      if (c.id === 'arcanon' && d < 2.8 && r(b) < 0.3) { press('heavy'); break; }
+      if (P.closeHeavy && d < reach + 0.6 && r(b) < P.closeHeavy) { press('heavy'); break; }
       if (d < reach + 0.3) {
         const roll = r(b);
         if (roll < 0.62) press('light');
         else if (roll < 0.85) press('heavy');
         else press('dash');
-      } else if (c.id === 'raijin-kade' && d > 3.5 && d < 7.5 && me.cooldown === 0 && r(b) < 0.08 * L.aggression) press('special');
-      else if (c.id === 'arcanon' && d > 4 && me.cooldown === 0 && r(b) < 0.06) press('special');
+      } else if (P.dashSpecial && d > 3.5 && d < 7.5 && me.cooldown === 0 && r(b) < P.dashSpecial * L.aggression) press('special');
+      else if (P.projSpecial && d > 4 && me.cooldown === 0 && r(b) < P.projSpecial) press('special');
       break;
     }
     case 'evade':
@@ -152,7 +152,7 @@ function choose(b, s, me, foe, d, L, c) {
     const o = nearestObject(s, me, 4);
     if (o) return {kind: 'pickup', id: o.id};
   }
-  if (c.id === 'arcanon' && r(b) < 0.45) return {kind: 'kite'};
+  if (c.ai?.kite && r(b) < c.ai.kite) return {kind: 'kite'};
   return {kind: r(b) < L.aggression ? 'attack' : 'kite'};
 }
 

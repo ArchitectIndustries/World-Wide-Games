@@ -129,8 +129,11 @@ test('dash invulnerability evades an attack; strong hits dislodge carried energy
 
 test('deterministic replay, snapshot/restore and AI matches complete for every pairing', async () => {
   const [sim, ai] = await mods;
+  const ids = Object.keys(sim.FIGHTERS);
   const pairs = [['arcanon', 'raijin-kade'], ['raijin-kade', 'arcanon'], ['arcanon', 'arcanon'], ['raijin-kade', 'raijin-kade']];
-  for (const [p1, p2] of pairs) for (const level of ['rookie', 'standard', 'master']) {
+  // every other fighter meets the next one in the roster, and itself, at one CPU level each
+  ids.slice(2).forEach((id, i) => pairs.push([id, ids[(i + 3) % ids.length]], [id, id]));
+  for (const [k, [p1, p2]] of pairs.entries()) for (const level of k < 4 ? ['rookie', 'standard', 'master'] : ['standard']) {
     const s = sim.createMatch({p1, p2, seed: 11});
     const br = [ai.createBrain(0, level, 4), ai.createBrain(1, level, 9)];
     const log = [];
@@ -158,4 +161,36 @@ test('every fragment spot sits on reachable ground', async () => {
   const [sim, , {SANCTUM}] = await mods;
   for (const [x, y, z] of SANCTUM.fragmentSpots) assert.equal(sim.groundAt(SANCTUM, x, z, y), y, `spot ${x},${z}`);
   for (const p of SANCTUM.launchPads) assert.ok((p.vy * p.vy) / (2 * 28) > Math.max(...SANCTUM.platforms.map((q) => q.h)));
+});
+
+// Runtime art contract: the Blender-exported fighter GLBs the arena loads.
+function readGlb(file) {
+  const buf = require('node:fs').readFileSync(path.join(root, 'assets/nexus-convergence', file));
+  assert.equal(buf.toString('ascii', 0, 4), 'glTF');
+  const len = buf.readUInt32LE(12);
+  return {bytes: buf.length, json: JSON.parse(buf.toString('utf8', 20, 20 + len))};
+}
+const ACTIONS = ['Idle', 'Run', 'Jump', 'Fall', 'Land', 'Dash', 'Light1', 'Light2', 'Light3', 'Heavy', 'Special', 'AirAttack', 'Guard', 'Hit', 'Knockdown', 'GetUp', 'Pickup', 'Carry', 'Throw', 'Transform', 'AscIdle', 'Victory', 'KO'];
+
+test('fighter GLBs carry every action, textured materials and a hideable Ascendant mesh', () => {
+  const arena = require('node:fs').readFileSync(path.join(root, 'assets/nexus-convergence/arena.js'), 'utf8');
+  const NAMES = {'arcanon': 'Arcanon', 'raijin-kade': 'RaijinKade', 'colt-vesper': 'ColtVesper', 'aegis-9': 'Aegis9', 'hex-volt': 'HexVolt', 'embermaw': 'Embermaw', 'nexis': 'Nexis', 'xylar-voss': 'XylarVoss'};
+  for (const [id, name] of Object.entries(NAMES)) {
+    const file = `${id}.glb`;
+    assert.ok(require('node:fs').existsSync(path.join(root, 'assets/nexus-convergence/renders', `${id}-portrait.webp`)), `${id} portrait`);
+    const {bytes, json} = readGlb(file);
+    assert.ok(bytes < 4 * 1024 * 1024, `${file} fits the 4 MB precache file limit (${bytes})`);
+    assert.deepEqual(ACTIONS.filter((a) => !json.animations.some((x) => x.name === a)), [], `${file} actions`);
+    // Two art sources are accepted: the procedural Blender build (many textured materials) and the
+    // TRELLIS.2 image-to-3D model, retopologised in Blender with colour, ORM and normal maps baked
+    // from the HD mesh into one skin material.
+    const baked = json.materials.some((m) => m.pbrMetallicRoughness?.baseColorTexture && m.pbrMetallicRoughness?.metallicRoughnessTexture && m.normalTexture);
+    assert.ok(json.images.length >= (baked ? 3 : 8), `${file} has Blender-generated texture images`);
+    assert.ok(baked || json.materials.filter((m) => m.pbrMetallicRoughness?.baseColorTexture).length >= 6, `${file} textured materials`);
+    assert.ok(json.materials.some((m) => m.normalTexture), `${file} normal maps`);
+    const asc = json.meshes.find((m) => m.name === `${name}_Ascendant`);
+    assert.ok(asc, `${file} Ascendant mesh`);
+    // several materials -> several primitives -> several three.js meshes; all must hide together
+    if (asc.primitives.length > 1) assert.match(arena, /ascParts\.push/);
+  }
 });
