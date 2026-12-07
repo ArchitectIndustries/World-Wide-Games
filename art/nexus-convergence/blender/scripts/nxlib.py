@@ -534,10 +534,7 @@ def make_action(rig, poser, name, keys, loop=True):
     rig.animation_data.action = act
     for frame, pose in keys:
         poser.key(pose, frame)
-    # keep quaternions on the short path between keys
-    for fc_group in act.groups:
-        pass
-    for fc in act.fcurves:
+    for fc in action_fcurves(act):
         for kp in fc.keyframe_points:
             kp.interpolation = 'BEZIER'
     _fix_quat_continuity(act)
@@ -546,9 +543,22 @@ def make_action(rig, poser, name, keys, loop=True):
     return act
 
 
+def action_fcurves(act):
+    """F-curves of an action on Blender 4.x (act.fcurves) and 5.x (slotted layers/channelbags)."""
+    if hasattr(act, 'fcurves'):
+        return list(act.fcurves)
+    out = []
+    for layer in act.layers:
+        for strip in layer.strips:
+            for bag in strip.channelbags:
+                out.extend(bag.fcurves)
+    return out
+
+
 def _fix_quat_continuity(act):
+    # keep quaternions on the short path between keys
     by_bone = {}
-    for fc in act.fcurves:
+    for fc in action_fcurves(act):
         if fc.data_path.endswith('rotation_quaternion'):
             by_bone.setdefault(fc.data_path, [None] * 4)[fc.array_index] = fc
     for path, curves in by_bone.items():

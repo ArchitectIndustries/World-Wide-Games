@@ -175,8 +175,12 @@ test('fighter GLBs carry every action, textured materials and a hideable Ascenda
     const {bytes, json} = readGlb(file);
     assert.ok(bytes < 4 * 1024 * 1024, `${file} fits the 4 MB precache file limit (${bytes})`);
     assert.deepEqual(ACTIONS.filter((a) => !json.animations.some((x) => x.name === a)), [], `${file} actions`);
-    assert.ok(json.images.length >= 8, `${file} has Blender-generated texture images`);
-    assert.ok(json.materials.filter((m) => m.pbrMetallicRoughness?.baseColorTexture).length >= 6, `${file} textured materials`);
+    // Two art sources are accepted: the procedural Blender build (many textured materials) and the
+    // TRELLIS.2 image-to-3D model, retopologised in Blender with colour, ORM and normal maps baked
+    // from the HD mesh into one skin material.
+    const baked = json.materials.some((m) => m.pbrMetallicRoughness?.baseColorTexture && m.pbrMetallicRoughness?.metallicRoughnessTexture && m.normalTexture);
+    assert.ok(json.images.length >= (baked ? 3 : 8), `${file} has Blender-generated texture images`);
+    assert.ok(baked || json.materials.filter((m) => m.pbrMetallicRoughness?.baseColorTexture).length >= 6, `${file} textured materials`);
     assert.ok(json.materials.some((m) => m.normalTexture), `${file} normal maps`);
     const asc = json.meshes.find((m) => m.name === `${name}_Ascendant`);
     assert.ok(asc, `${file} Ascendant mesh`);

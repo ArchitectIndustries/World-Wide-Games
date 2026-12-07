@@ -91,3 +91,26 @@ sheets. A new GLB contract test checks the actions, textures and Ascendant mesh.
 Four-player modes, online play, Championship, the other six Convergence fighters,
 the other seven arenas, climbing poles and temporary weapons, dynamic stage events,
 voice and music, painted textures and sculpted final-quality models.
+
+## Art pass 3: TRELLIS.2 models fitted in Blender (2026-12-07)
+
+The shipped Arcanon and Raijin Kade models now come from the owner's roster concepts through
+TRELLIS.2 image-to-3D (MIT code and weights; BiRefNet background removal, MIT; DINOv3 features under
+Meta's licence, accepted by the owner), run locally on the owner's RTX 4090, then fitted for the game in
+Blender 5.3 by `art/nexus-convergence/blender/scripts/fit_trellis.py`:
+
+1. HD mesh (about 280k triangles, 2048 textures) normalised: faces -Y, soles at z 0.
+2. Voxel remesh (6 mm) and collapse decimation to 26k triangles, fresh UV atlas, then colour, packed
+   roughness/metal and tangent-space normal maps baked from the HD mesh (Cycles, GPU), shipped at 1024.
+3. The shared humanoid rig placed on joints measured from orthographic grid renders and vertex
+   statistics (values in `FIGHTERS`). Bone heat fails on these meshes in Blender 5.3, so weights use the
+   distance solve plus smoothing.
+4. The weapon (staff, katana) is selected geometrically, split from the faces it was fused to, and
+   bound 100% to the `weapon` bone.
+5. Ascendant parts and Arcanon's floating artifacts are carried over from the procedural build and
+   re-seated on the new rig; the same 23 choreographed actions are added.
+
+Limits, stated plainly: weights are automatic (no hand painting yet), so cloth and sleeves deform
+softly rather than cloth-simulated; a few small staff fragments can separate in extreme poses; the
+procedural builds remain the rig/animation/Ascendant source and can still ship with
+`NX_PROCEDURAL_FIGHTERS=1`. Portraits on the select screen still show the procedural models.
