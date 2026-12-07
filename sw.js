@@ -20,6 +20,7 @@ const ASSETS=[
   "./assets/vendor/three-r187/three.module.js",
   "./assets/wwg-campaign.js",
   "./assets/wwg-input.js",
+  "./assets/wwg-gamepad.js",
   "./assets/wwg-three-scene.js",
   "./assets/wwg-webgl.js",
   "./covers/aegis-verge.svg",
