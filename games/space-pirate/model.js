@@ -93,7 +93,7 @@ export function interact(s){
   if(n.kind==='depot'){
     if(!s.relay||!s.moonDefeated)return status(s,'Restore power and disable the security drone first.');
     s.fuel=FUEL_CAP;s.refueled=true;
-    if(s.claimed&&s.raided&&!s.debriefed){s.debriefed=true;return status(s,'EXPEDITION COMPLETE · Rime surveyed and claimed, Vandal cache secured. Your report is saved locally.');}
+    if(s.claimed&&s.raided&&!s.debriefed){s.debriefed=true;return status(s,'EXPEDITION COMPLETE · Rime surveyed and claimed, Vandal cache secured. Expedition report filed.');}
     return status(s,s.debriefed?'Fuel tank full. Completed expedition · free exploration.':'Fuel tank full. The frontier is open.');
   }
   if(n.kind==='survey'){s.surveyed=true;return status(s,'Survey complete. The beacon is unlocked.')}
