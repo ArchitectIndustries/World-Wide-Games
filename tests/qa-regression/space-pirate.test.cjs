@@ -88,3 +88,12 @@ test('Rime thermal shelters create a survivable walking route and recover strand
  assert.equal(recovered,true);assert.deepEqual(s.player,m.AREAS.rime.spawn);assert.equal(s.health,100);assert.equal(s.fuel,13);assert.equal(s.claimed,true);assert.equal(m.restore(m.checkpoint(s)).surveyed,true);
  const home=m.newGame();for(let i=0;i<300;i++)m.step(home,.05,0,0);assert.equal(home.health,100);
 });
+
+
+test('thermal HUD names the nearest active shelter and warns before exposure becomes unrecoverable',async()=>{
+ const m=await model,s=m.newGame();assert.equal(m.thermalStatus(s),'');s.area='rime';s.player={x:0,z:13};
+ assert.match(m.thermalStatus(s),/THERMAL SHELTER.*ship/);
+ s.player={x:-10,z:-8};s.health=24;assert.match(m.thermalStatus(s),/2s suit.*ship shelter.*CRITICAL/);
+ s.surveyed=true;assert.match(m.thermalStatus(s),/THERMAL SHELTER.*survey/);
+ s.player={x:9,z:-13};s.health=100;assert.match(m.thermalStatus(s),/8s suit.*survey shelter/);assert.ok(!m.thermalStatus(s).includes('CRITICAL'));
+});
