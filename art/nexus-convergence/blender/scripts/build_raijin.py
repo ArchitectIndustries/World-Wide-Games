@@ -8,27 +8,80 @@ sys.path.insert(0, os.path.dirname(__file__))
 import bpy
 from mathutils import Vector, Matrix
 from nxlib import *
+import numpy as np
+from nxtex import pbr_set, fabric, filigree, strands, lamellar, clouds, image, tex_material, grid, fbm
 import nxanim as A
 
-OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '/tmp/nx'
+OUT = os.path.abspath(sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '/tmp/nx')
 os.makedirs(OUT, exist_ok=True)
 reset_scene()
 
+T = 512
 M = dict(
-    armor=material('RAI_Armor_Pearl', (.80, .80, .84), .55, .28),
-    dark=material('RAI_Armor_Graphite', (.05, .05, .065), .6, .35),
-    red=material('RAI_Lacquer_Red', (.55, .03, .045), .1, .35),
-    glow=material('RAI_Blade_Glow', (1.0, .12, .14), 0, .2, (1.0, .1, .12), 7),
-    hakama=material('RAI_Hakama', (.04, .04, .055), 0, .8),
-    under=material('RAI_Underlayer', (.10, .085, .10), 0, .7),
+    armor=pbr_set('RAI_Armor_Pearl', T, lamellar, .2, 51, .55, .3, 1.2, rows=3, base=(.90, .90, .93)),
+    dark=pbr_set('RAI_Armor_Graphite', T, lamellar, .09, 52, .6, .38, 1.0, rows=3, base=(.16, .16, .19), seam=(.03, .03, .035), rivet=(.7, .55, .3)),
+    red=pbr_set('RAI_Lacquer_Red', T, filigree, .08, 53, .1, .32, .5, base=(.80, .07, .09), deep=.18),
+    glow=material('RAI_Blade_Glow', (1.0, .12, .14), 0, .2, (1.0, .1, .14), 4),
+    hakama=pbr_set('RAI_Hakama', T, clouds, .42, 54, 0, .8, .6, base=(.05, .05, .065), line=(.52, .52, .58)),
+    under=pbr_set('RAI_Underlayer', T, fabric, .04, 55, 0, .75, .8, threads=28, base=(.13, .11, .14)),
     skin=material('RAI_Skin', (.68, .46, .36), 0, .5),
-    hair=material('RAI_Hair', (.018, .016, .02), .1, .4),
-    gold=material('RAI_Gold', (.85, .6, .2), 1, .3),
+    hair=pbr_set('RAI_Hair', T, strands, (.08, .3), 56, .1, .34, .8, base=(.07, .065, .08), tip=(.1, .1, .12), sheen=.18),
+    gold=pbr_set('RAI_Gold', T, filigree, .06, 57, 1, .3, 1.0, base=(.95, .72, .32)),
     steel=material('RAI_Steel', (.75, .76, .8), 1, .18),
     eye=material('RAI_Eye', (.6, .05, .06), 0, .2, (1, .15, .1), 2),
-    storm=material('RAI_Storm', (.55, .8, 1.0), 0, .1, (.5, .78, 1.0), 8),
+    storm=material('RAI_Storm', (.55, .8, 1.0), 0, .1, (.5, .78, 1.0), 6),
     storm_veil=material('RAI_Storm_Veil', (.5, .75, 1.0), 0, .1, (.45, .7, 1.0), 4, alpha=.45),
 )
+
+
+# oni menpo sheet: pearl mask with red lacquer markings, dark eye slits with ember irises, fanged mouth
+def oni_sheet(n=512):
+    w, h = n * 2, n
+    u, v = grid(w, h)
+    lon, lat = (u - .5) * TAU, (v - .5) * math.pi
+    X, Y, Z = np.sin(lon) * np.cos(lat), -np.cos(lon) * np.cos(lat), np.sin(lat)
+    front = np.clip(-Y, 0, 1)
+    nz = fbm(w, 6, 61, 3, h)
+    pearl = np.array((.92, .92, .94)) * (.9 + .12 * nz)[..., None]
+    col = np.array((.08, .07, .09)) * np.ones((h, w, 3))
+    mask_m = (front > .32) & (Z < .40)
+    col = np.where(mask_m[..., None], pearl, col)
+    red = np.array((.78, .05, .08))
+    em = np.zeros((h, w, 3))
+    for s in (-1, 1):
+        ex, ez = X - .34 * s, Z - .09
+        # slanted angry eye slit
+        r_ = (ex / .13) ** 2 + ((ez + .35 * s * ex) / .042) ** 2
+        slit = (r_ < 1) & (front > .3)
+        col = np.where(slit[..., None], np.array((.02, .01, .02)), col)
+        iris = ((ex / .05) ** 2 + ((ez + .35 * s * ex) / .026) ** 2 < 1) & slit
+        col = np.where(iris[..., None], np.array((1.0, .25, .2)), col)
+        em = np.where(iris[..., None], np.array((1.0, .15, .1)), em)
+        rim = (r_ > 1) & (r_ < 1.55) & (front > .3)
+        col = np.where(rim[..., None], red, col)
+        # flame brow sweeping up and out
+        b = (np.abs(ez - .1 - .55 * s * ex) < .022) & (np.abs(ex) < .16) & (front > .3)
+        col = np.where(b[..., None], red, col)
+        # cheek war-stripes
+        for k in (0, 1):
+            st = (np.abs((Z + .16 + .1 * k) - (-.55) * (X - .5 * s) * s) < .016) & (np.abs(X - .5 * s) < .12) & mask_m
+            col = np.where(st[..., None], red, col)
+    # snarling mouth with fangs
+    my = Z + .5
+    mouth = (np.abs(X / .2) < 1) & (np.abs(my) < .07 * np.clip(1 - (X / .2) ** 2, .2, 1)) & (front > .4)
+    col = np.where(mouth[..., None], np.array((.03, .02, .03)), col)
+    tooth = mouth & (np.abs(np.modf((X + 1) * 30)[0] - .5) < .26) & (np.abs(my) > .025)
+    col = np.where(tooth[..., None], np.array((.95, .93, .88)), col)
+    fang = (np.abs(np.abs(X) - .1) < .02 * np.clip(1 - (my + .07) / .1, 0, 1)) & (my < .03) & (my > -.09) & (front > .4)
+    col = np.where(fang[..., None], np.array((.97, .95, .9)), col)
+    lip = (np.abs(X / .23) < 1) & (np.abs(np.abs(my) - .075 * np.clip(1 - (X / .23) ** 2, .2, 1)) < .012) & (front > .4)
+    col = np.where(lip[..., None], red, col)
+    return col, em
+
+
+oc, oe = oni_sheet()
+M['mask'] = tex_material('RAI_Oni_Mask', image('RAI_Oni_col', oc), tile=(1, 1), metal=.25, rough=.3,
+                         emit_img=image('RAI_Oni_emit', oe), strength=6.0)
 
 extra = {
     'weapon': ((-.58, -.04, .93), (-.58, -.44, .93), 'hand.R', False),
@@ -46,66 +99,87 @@ def part(name, mat, w):
     return p.bm
 
 
+def g(x, s=1.0):
+    return math.exp(-(x / s) ** 2)
+
+
 HC = V(0, -.01, 1.70)
+HR = V(.084, .1, .118)
 
 
 def face(u):
+    """Oni menpo sculpt: heavy frowning brow, cheek ridges, flared nose and a jutting snarl."""
     front = max(0.0, -u.y)
     off = V(0, 0, 0)
     if u.z < 0:
-        off.x -= u.x * .022 * (-u.z)
-        off.y -= .008 * front * max(0, -u.z - .5)
-    nose = math.exp(-((u.x / .12) ** 2 + ((u.z + .05) / .2) ** 2)) * front ** 3
-    off.y -= .026 * nose
-    brow = math.exp(-((u.z - .22) / .07) ** 2) * front ** 2
-    off.y -= .009 * brow
+        k = -u.z
+        off.x -= u.x * .022 * k
+        off.y -= .012 * front * max(0.0, min(1.0, (k - .45) / .3))
     for sx in (-1, 1):
-        sock = math.exp(-(((u.x - .36 * sx) / .13) ** 2 + ((u.z - .10) / .08) ** 2)) * front
-        off.y += .011 * sock
-        cheek = math.exp(-(((u.x - .58 * sx) / .15) ** 2 + ((u.z + .1) / .12) ** 2)) * front
-        off.x += .007 * sx * cheek
+        off.y -= .02 * g(u.x - .3 * sx, .17) * g(u.z - .22 - .12 * abs(u.x - .3 * sx), .06) * front ** 2
+        off.y += .014 * g(u.x - .34 * sx, .12) * g(u.z - .09, .07) * front
+        off.y -= .012 * g(u.x - .5 * sx, .14) * g(u.z + .12, .1) * front
+        off.y -= .01 * g(u.x - .1 * sx, .05) * g(u.z + .3, .06) * front ** 3
+    nz = max(0.0, min(1.0, (.2 - u.z) / .5))
+    off.y -= .04 * g(u.x, .09) * (nz ** 1.3 if u.z > -.3 else g(u.z + .3, .05)) * front ** 4
+    off.y -= .02 * g(u.x, .24) * g(u.z + .5, .14) * front ** 2
+    off.y -= .008 * g(u.x, .2) * g(u.z + .84, .1) * front
     return off
 
 
-ellipsoid(part('head', M['skin'], 'head'), HC, (.084, .1, .118), 36, 24, face)
-for sx in (-1, 1):
-    ellipsoid(part('eye', M['eye'], 'head'), HC + V(.034 * sx, -.085, .012), (.014, .007, .007), 10, 6)
-    box(part('brow', M['hair'], 'head'), HC + V(.036 * sx, -.093, .034), V(.038, .01, .007), rot=Matrix.Rotation(-.3 * sx, 3, 'Y'))
-    ellipsoid(part('ear', M['skin'], 'head'), HC + V(.084 * sx, .0, .0), (.011, .02, .03), 10, 6)
-tube(part('neck', M['skin'], blend_z([('neck', 1.5), ('head', 1.62)])), [V(0, 0, 1.46), V(0, -.005, 1.56), V(0, -.01, 1.64)], [.05, .046, .043], 14)
+def head_uv(co):
+    d = co - HC
+    d = V(d.x / HR.x, d.y / HR.y, d.z / HR.z).normalized()
+    return (.5 + math.atan2(d.x, -d.y) / TAU, .5 + math.asin(max(-1, min(1, d.z))) / math.pi)
 
-# storm mask (lower face guard) with red lightning marks and vents
-mask = []
-for z in (1.575, 1.61, 1.65, 1.685):
-    t = (z - 1.575) / .11
-    r = .095 + .01 * t
-    mask.append([HC + V(math.cos(a) * r, math.sin(a) * (r + .008), z - 1.70) for a in [math.radians(-90 - 85 + 170 * i / 16) for i in range(17)]])
-loft(part('mask', M['armor'], 'head'), mask, closed=False)
-for i in range(3):
-    z = 1.595 + .025 * i
-    tube(part('mask_vent', M['dark'], 'head'), [HC + V(-.03, -.11, z - 1.70), HC + V(.03, -.11, z - 1.70)], .004, 5)
+
+ellipsoid(part('head', M['mask'], 'head'), HC, tuple(HR), 48, 32, face)
+parts[-1].uv_fn = head_uv
 for sx in (-1, 1):
-    tube(part('mask_mark', M['glow'], 'head'), [HC + V(.05 * sx, -.095, -.03), HC + V(.07 * sx, -.08, -.055), HC + V(.06 * sx, -.085, -.075), HC + V(.08 * sx, -.07, -.1)], .004, 4)
-    tube(part('mask_edge', M['red'], 'head'), [m[0 if sx < 0 else -1] for m in mask], .006, 5)
-# hachigane forehead plate with swept crest horns
-band = [HC + V(math.cos(a) * .093, math.sin(a) * .107, .055 + .01 * math.cos(a + math.pi / 2)) for a in [math.radians(-90 - 110 + 220 * i / 18) for i in range(19)]]
-tube(part('headband', M['dark'], 'head'), band, .014, 6, flat=1.6)
-plate(part('brow_plate', M['armor'], 'head'), [HC + V(.05, -.112, .085), HC + V(-.05, -.112, .085), HC + V(-.04, -.104, .045), HC + V(.04, -.104, .045)], .006, 2, .006, V(0, -1, 0))
-crystal(part('brow_emblem', M['glow'], 'head'), HC + V(0, -.12, .05), HC + V(0, -.12, .085), .012, 4)
-for sx in (-1, 1):
-    tube(part('crest', M['red'], 'head'), [HC + V(.045 * sx, -.1, .08), HC + V(.08 * sx, -.07, .14), HC + V(.11 * sx, .0, .19), HC + V(.12 * sx, .06, .22)], [.012, .010, .006, .002], 6, flat=.4)
-# hair: tight top, topknot and long ponytail; loose bangs
-ellipsoid(part('hair_cap', M['hair'], 'head'), HC + V(0, .008, .03), (.09, .106, .1), 24, 14, lambda u: V(0, 0, 0) if u.z > -.1 or u.y > 0 else V(0, .02, .03))
-ellipsoid(part('topknot', M['hair'], 'head'), V(0, .07, 1.86), (.032, .04, .03), 12, 8)
-torus(part('topknot_tie', M['red'], 'head'), V(0, .09, 1.85), .028, .008, 16, 6, axis='Y')
+    ellipsoid(part('ear', M['skin'], 'head'), HC + V(.084 * sx, .005, -.005), (.011, .02, .03), 10, 6)
+    # small swept oni horns from the brow
+    b0 = HC + V(.04 * sx, -.094, .085)
+    tube(part('horn', M['red'], 'head'), [b0, b0 + V(.01 * sx, -.01, .03), b0 + V(.024 * sx, -.004, .062), b0 + V(.042 * sx, .015, .088)], [.012, .009, .005, .001], 8)
+tube(part('neck', M['skin'], blend_z([('neck', 1.5), ('head', 1.62)])), [V(0, 0, 1.46), V(0, -.005, 1.56), V(0, -.01, 1.64)], [.05, .046, .043], 14)
+# gorget (nodowa) around the neck
+loft(part('gorget', M['dark'], blend_z([('chest', 1.46), ('neck', 1.56)])), [ring((0, .005, 1.45), .1, .085, 22), ring((0, .003, 1.52), .072, .066, 22), ring((0, 0, 1.585), .064, .06, 22)], False, False)
+tube(part('gorget_trim', M['red'], 'neck'), ring((0, 0, 1.585), .066, .062, 22) + [ring((0, 0, 1.585), .066, .062, 22)[0]], .006, 5)
+# hachimaki band with pearl brow plate and glowing emblem
+band = [HC + V(math.cos(a) * .094, math.sin(a) * .108, .06 + .01 * math.cos(a + math.pi / 2)) for a in [math.radians(-90 - 110 + 220 * i / 18) for i in range(19)]]
+tube(part('headband', M['dark'], 'head'), band, .013, 6, flat=1.6)
+crystal(part('brow_emblem', M['glow'], 'head'), HC + V(0, -.118, .055), HC + V(0, -.118, .085), .011, 4)
+
+
+# hair: slick black top, tall topknot and a long wild ponytail; loose strands at the temples
+def sph(az, el, r=1.0):
+    a, e = math.radians(az), math.radians(el)
+    return V(math.sin(a) * math.cos(e) * HR.x, -math.cos(a) * math.cos(e) * HR.y, math.sin(e) * HR.z) * r
+
+
+ellipsoid(part('hair_cap', M['hair'], 'head'), HC + V(0, .006, .01), (HR.x * 1.05, HR.y * 1.05, HR.z * 1.04), 28, 18,
+          lambda u: 1.0 if (u.z > .42 - .6 * max(0, u.y) or u.y > .2) else .86)
+for i, az in enumerate((-60, -30, 0, 30, 60)):  # combed toward the crown
+    pts = [HC + sph(az * 1.1, 36, 1.03), HC + sph(az * .8, 60, 1.06), HC + sph(az * .4, 80, 1.07), HC + V(0, .05, .14)]
+    tube(part('hair_comb', M['hair'], 'head'), pts, [.03, .034, .026, .012], 8, flat=.4)
+for s in (-1, 1):
+    for j, az in enumerate((100, 135, 165)):
+        pts = [HC + sph(az * s, 0, 1.04), HC + sph(az * s * .8, 40, 1.07), HC + sph(az * s * .3, 72, 1.07), HC + V(0, .06, .14)]
+        tube(part('hair_comb', M['hair'], 'head'), pts, [.032, .036, .026, .012], 8, flat=.4)
+    for j, (dz, ln) in enumerate(((.03, .14), (-.01, .2))):
+        r0 = HC + sph(62 * s, 34 + 8 * j, 1.04)
+        tube(part('hair_temple', M['hair'], 'head'), [r0, r0 + V(.018 * s, -.012, -.04), r0 + V(.03 * s, -.02, -ln * .6), r0 + V(.028 * s, -.01, -ln)], [.012, .011, .007, .001], 6, flat=.5)
 pw = chain_weights([('head', 1.84), ('hair1', 1.72), ('hair2', 1.5)])
-for i in range(9):
-    a = TAU * i / 9
-    o = V(math.cos(a) * .018, math.sin(a) * .012, 0)
-    tube(part('ponytail', M['hair'], pw), [V(0, .1, 1.85) + o, V(0, .16, 1.80) + o * 1.4, V(0, .2, 1.68) + o * 1.6, V(0, .22, 1.55) + o * 1.2, V(o.x * .5, .23, 1.42)], [.013, .015, .013, .009, .002], 6)
-for sx in (-1, 0, 1):
-    r0 = HC + V(.04 * sx, -.085, .095)
-    tube(part('bang', M['hair'], 'head'), [r0, r0 + V(.02 * sx, -.03, -.03), r0 + V(.03 * sx + .01, -.025, -.08)], [.013, .01, .002], 5, flat=.5)
+knot = V(0, .07, 1.865)
+ellipsoid(part('topknot', M['hair'], 'head'), knot + V(0, 0, .015), (.032, .036, .04), 14, 10)
+torus(part('topknot_tie', M['red'], 'head'), knot + V(0, .01, -.005), .03, .009, 18, 6, axis='Z')
+tube(part('topknot_tie_tail', M['red'], pw), [knot + V(.02, .03, 0), knot + V(.04, .07, -.06), knot + V(.035, .09, -.14)], [.006, .005, .003], 5)
+for i in range(14):
+    a = TAU * i / 14
+    o = V(math.cos(a) * .02, math.sin(a) * .014, 0)
+    spread = 1 + .5 * (i % 3)
+    tube(part('ponytail', M['hair'], pw), [knot + V(0, 0, .03) + o, V(0, .09, 1.95) + o * 1.3, V(0, .16, 1.9) + o * 1.8 * spread,
+                                         V(0, .22, 1.76) + o * 2.2 * spread, V(o.x * 1.6 * spread, .25, 1.6), V(o.x * 2.4 * spread + .02 * math.sin(i), .27, 1.44)],
+         [.012, .016, .017, .014, .009, .001], 6, flat=.6)
 
 # torso: underlayer + segmented chest armor (do)
 tw = blend_z([('hips', 1.0), ('spine', 1.2), ('chest', 1.38), ('neck', 1.56)])
@@ -123,7 +197,7 @@ for i, (z0, z1) in enumerate(((1.12, 1.2), (1.19, 1.27), (1.26, 1.35), (1.34, 1.
     arc = lambda z: [V(p.x, p.y, z) for p in [V(math.cos(a) * (.14 + .05 * math.exp(-((z - 1.38) / .13) ** 2)) * k, math.sin(a) * (.10 + .028 * math.exp(-((z - 1.33) / .12) ** 2)) * k, 0) for a in [math.radians(-90 - 118 + 236 * j / 20) for j in range(21)]]]
     loft(part('do_band', M['armor'], tw), [arc(z0), arc(z1)], closed=False)
     tube(part('do_lace', M['red'], tw), arc(z0 + .004), .005, 4)
-plate(part('do_collar', M['dark'], tw), [(.13, -.115, 1.52), (-.13, -.115, 1.52), (-.15, -.14, 1.44), (.15, -.14, 1.44)], .012, 3, .02, V(0, -1, .2))
+plate(part('do_collar', M['armor'], tw), [(.13, -.115, 1.52), (-.13, -.115, 1.52), (-.15, -.14, 1.44), (.15, -.14, 1.44)], .012, 3, .02, V(0, -1, .2))
 crystal(part('do_emblem', M['glow'], 'chest'), V(.0, -.175, 1.27), V(.0, -.175, 1.37), .022, 4, .6)
 for sx in (-1, 1):
     tube(part('do_bolt', M['glow'], 'chest'), [V(.02 * sx, -.172, 1.36), V(.07 * sx, -.168, 1.31), V(.05 * sx, -.17, 1.28), V(.10 * sx, -.16, 1.22)], .0045, 4)
@@ -131,10 +205,34 @@ for sx in (-1, 1):
 plate(part('back_plate', M['armor'], tw), [(-.15, .135, 1.47), (.15, .135, 1.47), (.13, .125, 1.18), (-.13, .125, 1.18)], .012, 3, .02, V(0, 1, 0))
 
 # obi sash, knot, tassels and saya (scabbard)
-loft(part('obi', M['red'], 'hips'), [ring((0, 0, z), .165, .125, 24) for z in (.95, 1.06)])
-ellipsoid(part('obi_knot', M['red'], 'hips'), V(.11, -.1, 1.0), (.04, .025, .035), 12, 8)
-for i in range(3):
-    tube(part('tassel', M['red'], skirt_weights(1.0, .6, follow=.5)), [V(.12 + .01 * i, -.11, .98), V(.13 + .015 * i, -.13, .85), V(.135 + .02 * i, -.13, .72)], [.006, .005, .009], 5)
+loft(part('obi', M['under'], 'hips'), [ring((0, 0, z), .165, .125, 24) for z in (.95, 1.06)])
+for ph in (0, math.pi):  # twisted red rope belt
+    rope = []
+    for i in range(97):
+        a = TAU * i / 96
+        tw_ = 22 * a + ph
+        rope.append(V(math.cos(a) * (.172 + .009 * math.cos(tw_)), math.sin(a) * (.132 + .009 * math.cos(tw_)), 1.0 + .009 * math.sin(tw_)))
+    tube(part('rope', M['red'], 'hips'), rope, .0105, 6)
+kn = V(.07, -.15, .985)
+ellipsoid(part('rope_knot', M['red'], 'hips'), kn, (.03, .022, .03), 12, 8)
+for sx in (-1, 1):
+    ellipsoid(part('rope_bow', M['red'], 'hips'), kn + V(.045 * sx, -.004, .012), (.045, .016, .028), 12, 8)
+tw2 = skirt_weights(1.0, .5, follow=.55)
+for i, (dx, ln) in enumerate(((-.012, .40), (.016, .34))):
+    p0 = kn + V(dx, -.012, -.02)
+    path = [p0, p0 + V(dx * .5, -.02, -.12), p0 + V(dx, -.03, -ln * .75), p0 + V(dx, -.03, -ln * .85), p0 + V(dx, -.03, -ln)]
+    tube(part('tassel', M['red'], tw2), path, [.008, .008, .009, .022, .026], 8)
+    torus(part('tassel_cap', M['gold'], tw2), path[2] + V(0, 0, .005), .012, .005, 12, 4)
+# hakama aprons (front and back) carrying the grey cloud/dragon pattern
+def apron_w(co):
+    t = max(0.0, min(1.0, (.95 - co.z) / .75))
+    return {'hips': 1 - .6 * t, 'thigh.L': .3 * t, 'thigh.R': .3 * t}
+
+
+plate(part('apron', M['hakama'], apron_w), [(.15, -.145, .97), (-.15, -.145, .97), (-.19, -.2, .2), (.19, -.2, .2)], .01, 6, .02, V(0, -1, -.05))
+plate(part('apron_back', M['hakama'], apron_w), [(-.15, .14, .97), (.15, .14, .97), (.2, .2, .16), (-.2, .2, .16)], .01, 6, .02, V(0, 1, -.05))
+for sy, (pa, pb) in ((-1, ((.19, -.2, .2), (-.19, -.2, .2))), (1, ((.2, .2, .16), (-.2, .2, .16)))):
+    tube(part('apron_hem', M['red'], apron_w), [V(*pa) + V(0, .006 * sy, .01), V(*pb) + V(0, .006 * sy, .01)], .006, 5)
 saya = [V(.17, -.30, 1.06), V(.19, -.05, .98), V(.21, .25, .88), V(.24, .56, .76)]
 tube(part('saya', M['dark'], 'hips'), saya, [.022, .024, .023, .02], 8, flat=.55)
 for t in (.15, .5, .85):
@@ -193,6 +291,8 @@ for s, k in (('L', 1), ('R', -1)):
     tube(part('hakama', M['hakama'], lw), path, [.11, .11, .1, .11, .12], 16, caps=False)
     plate(part('haidate', M['armor'], f'thigh.{s}'), [th.head_local + V(.06 * k, -.12, -.05), th.head_local + V(-.03 * k, -.12, -.05), th.tail_local + V(-.03 * k, -.11, .1), th.tail_local + V(.07 * k, -.11, .1)], .01, 3, .02, V(0, -1, 0))
     plate(part('suneate', M['armor'], f'shin.{s}'), [sh.head_local + V(.05, -.06, -.06), sh.head_local + V(-.05, -.06, -.06), sh.tail_local + V(-.045, -.065, .12), sh.tail_local + V(.045, -.065, .12)], .01, 3, .025, V(0, -1, 0))
+    for xe in (.05, -.05):
+        tube(part('suneate_trim', M['red'], f'shin.{s}'), [sh.head_local + V(xe, -.064, -.06), sh.tail_local + V(xe * .9, -.07, .12)], .0055, 5)
     tube(part('suneate_glow', M['glow'], f'shin.{s}'), [sh.head_local + V(0, -.075, -.08), sh.tail_local + V(0, -.085, .14)], .004, 4)
     tube(part('ankle', M['dark'], f'shin.{s}'), [sh.tail_local + V(0, 0, .1), sh.tail_local + V(0, 0, -.03)], .05, 10)
     fp = [ft.head_local + V(0, .03, -.02), ft.head_local.lerp(ft.tail_local, .45) + V(0, 0, -.02), ft.tail_local + V(0, -.04, -.005)]
@@ -267,9 +367,12 @@ def hair(p, sway=0.0, lift=0.0):
 
 def stance(t=0.0, s=1.0):
     br = math.sin(TAU * t)
-    p = A.torso(hip=(0, .02, -.1 + .006 * br), yaw=18, lean=6 + br, twist=-14, look=-4)
-    A.legs(p, (.16, -.24, .10), (-.15, .18, .10), yaw_l=-5, yaw_r=40)
-    grip(p, (-.03, -.30, 1.06 + .01 * br), (.15, -.65, .75), (1, 0, 0))
+    # waki-gamae low guard from the concept: blade held low at the right side, tip forward and down,
+    # left hand resting on the saya, weight sunk into a wide stance
+    p = A.torso(hip=(0, .02, -.13 + .006 * br), yaw=20, lean=9 + br, twist=-16, look=-8)
+    A.legs(p, (.17, -.27, .10), (-.17, .2, .10), yaw_l=-8, yaw_r=45)
+    grip(p, (-.37, -.14, .93 + .01 * br), (-.32, -.72, -.6), (0, 0, 1), one_hand=True,
+         left=((.17, -.2, .99), (.6, .4, -.3), (0, -1, -.3)))
     hair(p, .2 * br)
     return p
 
@@ -331,7 +434,8 @@ def cut(W, bdir, z=(0, 0, 1), lean=10, twist=0, stride=.3, hip=-.12, yaw=0):
 # Light1: horizontal slash right->left
 l1a = cut((-.35, -.15, 1.2), (-.95, .2, .1), (0, 0, 1), 6, 45, .25)
 l1b = cut((.2, -.4, 1.1), (.9, -.45, 0), (0, 0, 1), 14, -45, .35)
-act('Light1', [(0, stance(0)), (3, l1a), (6, l1b), (12, l1b)])
+l1c = cut((.28, -.28, 1.0), (.72, .45, -.3), (0, 0, 1), 12, -62, .36)
+act('Light1', [(0, stance(0)), (3, l1a), (6, l1b), (9, l1c), (12, l1c)])
 # Light2: rising diagonal
 l2a = cut((.2, -.2, .85), (.6, -.3, -.75), (-1, 0, 0), 14, -30, .3)
 l2b = cut((-.25, -.35, 1.45), (-.6, -.4, .7), (1, 0, 0), 2, 35, .32, -.06)
@@ -339,7 +443,8 @@ act('Light2', [(0, l1b), (4, l2a), (7, l2b), (12, l2b)])
 # Light3: vertical cleave
 l3a = cut((-.05, -.05, 1.62), (0, .45, .9), (0, -1, 0), -10, 0, .22, -.04)
 l3b = cut((-.02, -.45, .95), (0, -.7, -.7), (0, -1, 0), 30, 0, .45, -.24)
-act('Light3', [(0, l2b), (6, l3a), (9, l3b), (18, l3b)])
+l3c = cut((-.04, -.4, .82), (0, -.45, -.9), (0, -1, 0), 34, 0, .47, -.27)
+act('Light3', [(0, l2b), (6, l3a), (9, l3b), (12, l3c), (18, l3c)])
 # Heavy: spinning rising launcher
 hv0 = cut((.25, .1, .8), (.5, .5, -.7), (0, 0, 1), 18, -70, .28, -.22)
 hv1 = cut((-.3, -.3, 1.25), (-.7, -.5, .5), (0, 0, 1), 0, 90, .3, -.1, yaw=180)

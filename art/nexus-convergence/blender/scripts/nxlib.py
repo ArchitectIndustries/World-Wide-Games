@@ -53,6 +53,8 @@ class Part:
     def __init__(self, name, mat, weights):
         self.name, self.mat, self.weights = name, mat, weights
         self.bm = bmesh.new()
+        self.bm.loops.layers.uv.new('UVMap')
+        self.uv_fn = None
 
 
 def ring(center, rx, ry, n=16, rot=0.0, fn=None):
@@ -66,14 +68,31 @@ def ring(center, rx, ry, n=16, rot=0.0, fn=None):
 
 
 def loft(bm, rings, cap_start=True, cap_end=True, closed=True):
-    """Join point rings (equal counts) with quads; rings can be any orientation."""
+    """Join point rings (equal counts) with quads; rings can be any orientation.
+
+    UVs are written in metres (u along each ring, v along the sweep), so tiling
+    textures keep a constant texel density across parts.
+    """
     verts = [[bm.verts.new(p) for p in r] for r in rings]
     n = len(rings[0])
     span = n if closed else n - 1
-    for a, b in zip(verts, verts[1:]):
+    uvl = bm.loops.layers.uv.verify()
+    cent = [sum((Vector(p) for p in r), Vector()) / n for r in rings]
+    vco = [0.0]
+    for a, b in zip(cent, cent[1:]):
+        vco.append(vco[-1] + (b - a).length)
+    uco = []
+    for r in rings:
+        u = [0.0]
+        for i in range(span):
+            u.append(u[-1] + (Vector(r[(i + 1) % n]) - Vector(r[i])).length)
+        uco.append(u)
+    for k, (a, b) in enumerate(zip(verts, verts[1:])):
         for i in range(span):
             j = (i + 1) % n
-            bm.faces.new((a[i], a[j], b[j], b[i]))
+            f = bm.faces.new((a[i], a[j], b[j], b[i]))
+            for l, uv in zip(f.loops, ((uco[k][i], vco[k]), (uco[k][i + 1], vco[k]), (uco[k + 1][i + 1], vco[k + 1]), (uco[k + 1][i], vco[k + 1]))):
+                l[uvl].uv = uv
     if closed and cap_start:
         c = bm.verts.new(sum((v.co for v in verts[0]), Vector()) / n)
         for i in range(n):
@@ -174,10 +193,15 @@ def plate(bm, corners, thickness=0.012, subdiv=3, bulge=0.0, normal=None):
         grid.append(row)
     front = [[bm.verts.new(p + nrm * thickness / 2) for p in row] for row in grid]
     back = [[bm.verts.new(p - nrm * thickness / 2) for p in row] for row in grid]
+    uvl = bm.loops.layers.uv.verify()
+    W, H = (b - a).length, (d - a).length
     for j in range(subdiv):
         for i in range(subdiv):
-            bm.faces.new((front[j][i], front[j][i + 1], front[j + 1][i + 1], front[j + 1][i]))
-            bm.faces.new((back[j][i], back[j + 1][i], back[j + 1][i + 1], back[j][i + 1]))
+            f = bm.faces.new((front[j][i], front[j][i + 1], front[j + 1][i + 1], front[j + 1][i]))
+            g = bm.faces.new((back[j][i], back[j + 1][i], back[j + 1][i + 1], back[j][i + 1]))
+            for face, ids in ((f, ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))), (g, ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)))):
+                for l, (ii, jj) in zip(face.loops, ids):
+                    l[uvl].uv = (W * ii / subdiv, H * jj / subdiv)
     edge = [front[0][i] for i in range(subdiv + 1)] + [front[j][subdiv] for j in range(1, subdiv + 1)] + \
            [front[subdiv][i] for i in range(subdiv - 1, -1, -1)] + [front[j][0] for j in range(subdiv - 1, 0, -1)]
     edgeb = [back[0][i] for i in range(subdiv + 1)] + [back[j][subdiv] for j in range(1, subdiv + 1)] + \
@@ -299,9 +323,22 @@ def finalize_mesh(name, rig, parts, smooth_angle=0.6):
         tmp = bpy.data.meshes.new('tmp')
         bm.to_mesh(tmp)
         offset = len(bm_all.verts)
+        foff = len(bm_all.faces)
         bm_all.from_mesh(tmp)
         bpy.data.meshes.remove(tmp)
         bm_all.verts.ensure_lookup_table()
+        if part.uv_fn:
+            bm_all.faces.ensure_lookup_table()
+            uvl = bm_all.loops.layers.uv.verify()
+            for f in bm_all.faces[foff:]:
+                uvs = [list(part.uv_fn(l.vert.co)) for l in f.loops]
+                us = [u[0] for u in uvs]
+                if max(us) - min(us) > .5:
+                    for u in uvs:
+                        if u[0] < .5:
+                            u[0] += 1
+                for l, u in zip(f.loops, uvs):
+                    l[uvl].uv = u
         new_verts = bm_all.verts[offset:]
         for v in new_verts:
             w = part.weights(v.co) if callable(part.weights) else {part.weights: 1.0}
@@ -329,6 +366,8 @@ def finalize_mesh(name, rig, parts, smooth_angle=0.6):
         f.smooth = True
     bm_all.to_mesh(me)
     bm_all.free()
+    if me.uv_layers:
+        me.uv_layers[0].name = 'UVMap'
     for m in mats:
         me.materials.append(m)
     me.validate()
@@ -566,6 +605,7 @@ def export_glb(path, objects, animations=True):
         export_force_sampling=True, export_frame_step=1, export_optimize_animation_size=True,
         export_skins=True, export_all_influences=False, export_def_bones=False,
         export_yup=True, export_apply=False, export_materials='EXPORT', export_extras=True,
+        export_image_format='WEBP', export_image_quality=86,
         export_lights=False, export_cameras=False)
 
 

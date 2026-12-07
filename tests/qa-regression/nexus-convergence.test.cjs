@@ -159,3 +159,28 @@ test('every fragment spot sits on reachable ground', async () => {
   for (const [x, y, z] of SANCTUM.fragmentSpots) assert.equal(sim.groundAt(SANCTUM, x, z, y), y, `spot ${x},${z}`);
   for (const p of SANCTUM.launchPads) assert.ok((p.vy * p.vy) / (2 * 28) > Math.max(...SANCTUM.platforms.map((q) => q.h)));
 });
+
+// Runtime art contract: the Blender-exported fighter GLBs the arena loads.
+function readGlb(file) {
+  const buf = require('node:fs').readFileSync(path.join(root, 'assets/nexus-convergence', file));
+  assert.equal(buf.toString('ascii', 0, 4), 'glTF');
+  const len = buf.readUInt32LE(12);
+  return {bytes: buf.length, json: JSON.parse(buf.toString('utf8', 20, 20 + len))};
+}
+const ACTIONS = ['Idle', 'Run', 'Jump', 'Fall', 'Land', 'Dash', 'Light1', 'Light2', 'Light3', 'Heavy', 'Special', 'AirAttack', 'Guard', 'Hit', 'Knockdown', 'GetUp', 'Pickup', 'Carry', 'Throw', 'Transform', 'AscIdle', 'Victory', 'KO'];
+
+test('fighter GLBs carry every action, textured materials and a hideable Ascendant mesh', () => {
+  const arena = require('node:fs').readFileSync(path.join(root, 'assets/nexus-convergence/arena.js'), 'utf8');
+  for (const [file, name] of [['arcanon.glb', 'Arcanon'], ['raijin-kade.glb', 'RaijinKade']]) {
+    const {bytes, json} = readGlb(file);
+    assert.ok(bytes < 4 * 1024 * 1024, `${file} fits the 4 MB precache file limit (${bytes})`);
+    assert.deepEqual(ACTIONS.filter((a) => !json.animations.some((x) => x.name === a)), [], `${file} actions`);
+    assert.ok(json.images.length >= 8, `${file} has Blender-generated texture images`);
+    assert.ok(json.materials.filter((m) => m.pbrMetallicRoughness?.baseColorTexture).length >= 6, `${file} textured materials`);
+    assert.ok(json.materials.some((m) => m.normalTexture), `${file} normal maps`);
+    const asc = json.meshes.find((m) => m.name === `${name}_Ascendant`);
+    assert.ok(asc, `${file} Ascendant mesh`);
+    // several materials -> several primitives -> several three.js meshes; all must hide together
+    if (asc.primitives.length > 1) assert.match(arena, /ascParts\.push/);
+  }
+});

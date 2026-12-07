@@ -155,10 +155,13 @@ class FighterView {
   constructor(charId, idx) {
     const gltf = assets[charId];
     this.root = SkeletonUtils.clone(gltf.scene);
+    this.ascParts = [];
     this.root.traverse((o) => {
-      if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (/Ascendant/.test(o.name)) this.asc = o; }
+      // A multi-material Blender mesh exports as one glTF mesh with several primitives, which
+      // three.js loads as a group of meshes: collect every Ascendant primitive, not only the last.
+      if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (/Ascendant/.test(o.name) || /Ascendant/.test(o.parent?.name || '')) this.ascParts.push(o); }
     });
-    if (this.asc) this.asc.visible = false;
+    for (const m of this.ascParts) m.visible = false;
     this.mixer = new THREE.AnimationMixer(this.root);
     this.actions = {};
     for (const clip of gltf.animations) this.actions[clip.name] = this.mixer.clipAction(clip);
@@ -200,7 +203,7 @@ class FighterView {
     const sp = Math.hypot(f.vx, f.vz);
     this.play(an.clip, an.loop, an.t, dt, an.clip === 'Run' || an.clip === 'Carry' ? Math.max(0.6, sp / FIGHTERS[f.char].speed) * (an.still ? 0 : 1) : 1);
     const transforming = f.state === 'transform' && f.st > 24;
-    if (this.asc) this.asc.visible = f.asc > 0 || transforming;
+    for (const m of this.ascParts) m.visible = f.asc > 0 || transforming;
     const on = f.asc > 0 ? 1 : transforming ? 0.6 : 0;
     this.aura.intensity = on * (14 + 6 * Math.sin(time * 9));
     this.ring.material.opacity = 0.25 + on * 0.5 + (f.res >= 100 && f.asc === 0 ? 0.3 * (0.5 + 0.5 * Math.sin(time * 10)) : 0);

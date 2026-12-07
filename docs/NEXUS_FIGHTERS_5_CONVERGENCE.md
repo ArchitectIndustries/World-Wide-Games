@@ -69,6 +69,23 @@ That is the first item for online play (Milestone E).
   90–140 draw calls and about 115k triangles per frame. That is a CPU rasterizer and
   says nothing about GPU frame rates. No GPU measurement has been taken yet.
 
+## Art pass 2 (concept match)
+
+Arcanon and Raijin Kade were rebuilt in Blender against the owner's roster concept
+sheet. They have new silhouettes, faces, hair and palettes, and Blender-generated
+color and normal textures that ship inside the GLBs (WebP). The idle poses and attack
+follow-through were restyled per character. Rig, bone names and the 23 action names
+are unchanged, so `sim.js` timing and `animFor` mapping are untouched. The arena now
+hides every primitive of a multi-material Ascendant mesh in base form. Before this
+fix, only the last primitive was hidden, so halo and storm parts showed outside
+Ascendant form.
+
+Budgets: Arcanon is 29.3k triangles in the body plus 2.9k for the Ascendant mesh, in
+a 2.7 MB GLB. Raijin Kade is 17.5k plus 1.5k, in a 1.6 MB GLB. Both stay under the
+4 MB precache file limit. Evidence is in
+`art/nexus-convergence/validation/concept-before-after.jpg` and the refreshed contact
+sheets. A new GLB contract test checks the actions, textures and Ascendant mesh.
+
 ## Not done yet
 
 Four-player modes, online play, Championship, the other six Convergence fighters,

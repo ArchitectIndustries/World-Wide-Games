@@ -1,34 +1,75 @@
 """Build ARCANON, Arcane Battle Wizard: mesh, rig, weights, staff, artifacts, Ascendant parts, actions.
 
 blender -b --python build_arcanon.py -- <out_dir>
-Original Architect Industries asset; procedural modeling in Blender via bpy.
+Original Architect Industries asset; procedural modeling and texturing in Blender via bpy/numpy.
+Visual target: the owner's Nexus Fighters roster concept (deep violet and gold battle wizard,
+swept silver hair, open coat with split tails, ivory tabard, glowing astral veils, crescent staff).
 """
 import sys, os, math
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy
+import numpy as np
 from mathutils import Vector, Matrix
 from nxlib import *
+from nxtex import (pbr_set, fabric, filigree, strands, runes, face_sheet, image, tex_material,
+                   normal_from_height, grid, smooth, fbm)
 import nxanim as A
 
-OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '/tmp/nx'
+OUT = os.path.abspath(sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '/tmp/nx')
 os.makedirs(OUT, exist_ok=True)
 reset_scene()
 
-# ------------------------------------------------------------------ materials
+# ------------------------------------------------------------------ materials (textures generated here)
+T = 512
+VIOLET = (.33, .13, .66)
 M = dict(
-    robe=material('ARC_Robe_Violet', (.20, .055, .42), 0, .55),
-    robe_in=material('ARC_Robe_Midnight', (.025, .025, .10), 0, .6),
-    gold=material('ARC_Gold', (.92, .62, .22), 1, .28),
-    white=material('ARC_Tabard_Ivory', (.80, .78, .86), 0, .6),
-    skin=material('ARC_Skin', (.72, .50, .40), 0, .5),
-    hair=material('ARC_Hair_Silver', (.80, .80, .88), .1, .38),
-    leather=material('ARC_Leather', (.10, .06, .05), 0, .7),
-    shaft=material('ARC_Staff_Ebony', (.04, .035, .05), .4, .35),
-    rune=material('ARC_Rune_Glow', (.55, .32, 1.0), 0, .3, (.62, .38, 1.0), 6),
-    crystal=material('ARC_Crystal_Blue', (.35, .65, 1.0), 0, .1, (.4, .7, 1.0), 8),
+    robe=pbr_set('ARC_Robe_Violet', T, fabric, .05, 11, 0, .6, .8, threads=22, base=VIOLET),
+    robe_in=pbr_set('ARC_Robe_Midnight', T, fabric, .04, 12, 0, .7, .8, threads=26, base=(.11, .09, .22)),
+    gold=pbr_set('ARC_Gold', T, filigree, .07, 13, 1, .28, 1.2, base=(1.0, .78, .38)),
+    ivory=pbr_set('ARC_Lining_Ivory', T, fabric, .04, 14, 0, .65, .6, threads=30, base=(.93, .90, .86)),
+    leather=pbr_set('ARC_Leather', T, fabric, .03, 15, 0, .72, 1.0, threads=70, base=(.24, .15, .2), var=.35),
+    hair=pbr_set('ARC_Hair_Silver', T, strands, (.09, .35), 16, .05, .36, .8, base=(.90, .90, .96), tip=(1, 1, 1)),
+    skin=material('ARC_Skin', (.82, .58, .47), 0, .5),
+    shaft=pbr_set('ARC_Staff_Ebony', T, filigree, .09, 17, .3, .35, .8, base=(.10, .08, .14), deep=.3),
+    rune=material('ARC_Rune_Glow', (.55, .32, 1.0), 0, .3, (.62, .38, 1.0), 2),
+    rune_soft=material('ARC_Rune_Inlay', (.4, .2, .85), 0, .3, (.5, .28, 1.0), .8),
+    crystal=material('ARC_Crystal_Blue', (.35, .65, 1.0), 0, .1, (.4, .7, 1.0), 4),
     eye=material('ARC_Eye', (.30, .18, .55), 0, .15, (.65, .45, 1.0), 1.5),
     astral=material('ARC_Astral_Veil', (.45, .25, 1.0), 0, .2, (.55, .35, 1.0), 5, alpha=.6),
 )
+# face sheet (lat-long) for the sculpted head
+fc, _ = face_sheet(512, skin=(.95, .79, .68), brow=(.62, .62, .70), iris=(.55, .42, .95), lips=(.80, .52, .50), seed=21)
+M['face'] = tex_material('ARC_Face', image('ARC_Face_col', fc), tile=(1, 1), rough=.5)
+# ivory tabard: gold border, chevron runes and violet diamond emblems (non-tiling, mapped to the panel)
+u, v = grid(256, 1024)
+cloth, ch = fabric(256, 40, (.94, .91, .86), 31, .12, .85)
+cloth = np.tile(cloth, (4, 1, 1))
+gold_c = np.array((.95, .72, .32))
+au = np.abs(u - .5)
+border = ((np.abs(au - .43) < .018) | (np.abs(au - .37) < .009)).astype(float)
+chev = np.abs(np.modf(v * 7 + au * 1.4)[0] - .5)
+chev_m = ((chev > .47) & (au < .30)).astype(float)
+for vc, s in ((.22, 1.0), (.5, .7), (.78, .7)):
+    d = au / (.24 * s) + np.abs(v - vc) / (.075 * s)
+    chev_m *= (d > 1.25)
+    cloth = np.where((d < 1)[..., None], np.array((.36, .16, .70)) * (.8 + .3 * (1 - d))[..., None], cloth)
+    border = np.maximum(border, ((d > 1) & (d < 1.18)).astype(float))
+lines = np.clip(border + chev_m, 0, 1)
+tab = cloth * (1 - lines[..., None]) + gold_c * lines[..., None]
+M['white'] = tex_material('ARC_Tabard', image('ARC_Tabard_col', tab), image('ARC_Tabard_nrm', normal_from_height(lines * .8 + np.tile(ch, (4, 1)) * .2, 2), colorspace='Non-Color'),
+                          tile=(.15, .72), rough=.55)
+# astral veil cape: translucent violet with glowing rune circles
+rc, ra = runes(512, 41, cells=2)
+vc_ = np.array((.42, .22, .95))[None, None, :] * (.75 + .25 * fbm(512, 3, 42, 3)[..., None])
+veil_col = vc_ * (1 - ra[..., None]) + np.array((.85, .7, 1.0)) * ra[..., None]
+veil_a = .38 + .55 * ra
+emit = np.array((.55, .3, 1.0))[None, None, :] * (.12 + ra[..., None])
+M['cape'] = tex_material('ARC_Astral_Cape_Veil', image('ARC_Cape_col', veil_col, veil_a), tile=(.55, .55),
+                         emit_img=image('ARC_Cape_emit', emit), strength=3.0, alpha_img=True, rough=.35)
+cc_, ca_ = runes(256, 43, cells=1)
+card_col = np.array((.08, .05, .18)) * (1 - ca_[..., None]) + np.array((.8, .6, 1.0)) * ca_[..., None]
+M['card'] = tex_material('ARC_Rune_Card', image('ARC_Card_col', card_col), tile=(.12, .12),
+                         emit_img=image('ARC_Card_emit', np.array((.6, .35, 1.0)) * ca_[..., None] + .04), strength=5.0, rough=.3)
 
 # ------------------------------------------------------------------ rig
 extra = {
@@ -51,120 +92,185 @@ def part(name, mat, w):
     return p.bm
 
 
+def circle(c, axis, r, n=24, a0=0.0, a1=TAU, close=True):
+    axis = Vector(axis).normalized()
+    ref = V(0, 0, 1) if abs(axis.z) < .9 else V(1, 0, 0)
+    n1 = axis.cross(ref).normalized()
+    n2 = axis.cross(n1)
+    cnt = n if close else n + 1
+    pts = [Vector(c) + (n1 * math.cos(a0 + (a1 - a0) * i / n) + n2 * math.sin(a0 + (a1 - a0) * i / n)) * r for i in range(cnt)]
+    return pts + [pts[0]] if close else pts
+
+
+def g(x, s=1.0):
+    return math.exp(-(x / s) ** 2)
+
+
 # ------------------------------------------------------------------ head & face
 HC = V(0, -.012, 1.70)
+HR = V(.083, .099, .116)
 
 
 def face(u):
     front = max(0.0, -u.y)
     off = V(0, 0, 0)
-    if u.z < 0:  # jaw narrows, chin forward
-        off.x -= u.x * .016 * (-u.z)
-        off.y -= .010 * front * max(0, -u.z - .4)
-    nose = math.exp(-((u.x / .13) ** 2 + ((u.z + .05) / .2) ** 2)) * front ** 3
-    off.y -= .03 * nose
-    off.z -= .006 * nose
-    brow = math.exp(-((u.z - .22) / .08) ** 2) * front ** 2 * (1 - .4 * abs(u.x))
-    off.y -= .010 * brow
+    if u.z < 0:
+        k = -u.z
+        off.x -= u.x * .03 * k ** 1.3
+        off.y += .014 * max(0.0, u.y) * k
+        off.y -= .014 * front * max(0.0, min(1.0, (k - .5) / .3))
+    off.y -= .016 * g(u.z - .25, .07) * front ** 2 * (1 - .3 * abs(u.x))
+    nz = max(0.0, min(1.0, (.22 - u.z) / .52))
+    prof = nz ** 1.4 if u.z > -.30 else g(u.z + .30, .045)
+    off.y -= .048 * g(u.x, .085) * prof * front ** 4
     for sx in (-1, 1):
-        sock = math.exp(-(((u.x - .36 * sx) / .14) ** 2 + ((u.z - .10) / .09) ** 2)) * front
-        off.y += .012 * sock
-        cheek = math.exp(-(((u.x - .55 * sx) / .16) ** 2 + ((u.z + .08) / .12) ** 2)) * front
-        off.x += .006 * sx * cheek
-        off.y -= .004 * cheek
-    if u.z > .3:  # skull rounder at back
+        off.y += .017 * g(u.x - .36 * sx, .13) * g(u.z - .10, .085) * front
+        cheek = g(u.x - .55 * sx, .16) * g(u.z + .04, .12) * front
+        off.x += .007 * sx * cheek
+        off.y -= .006 * cheek
+        off.y += .005 * g(u.x - .48 * sx, .14) * g(u.z + .36, .12) * front
+    off.y -= .009 * g(u.x, .16) * g(u.z + .56, .06) * front ** 2
+    off.y += .003 * g(u.x, .15) * g(u.z + .565, .012) * front ** 2
+    off.y -= .011 * g(u.x, .22) * g(u.z + .84, .1) * front
+    if u.z > .3:
         off.y += .008 * max(0, u.y)
     return off
 
 
-ellipsoid(part('head', M['skin'], 'head'), HC, (.088, .105, .122), 36, 24, face)
+def head_uv(co):
+    d = co - HC
+    d = V(d.x / HR.x, d.y / HR.y, d.z / HR.z).normalized()
+    return (.5 + math.atan2(d.x, -d.y) / TAU, .5 + math.asin(max(-1, min(1, d.z))) / math.pi)
+
+
+ellipsoid(part('head', M['face'], 'head'), HC, tuple(HR), 48, 32, face)
+parts[-1].uv_fn = head_uv
 for sx in (-1, 1):
-    ellipsoid(part('eye', M['eye'], 'head'), HC + V(.035 * sx, -.088, .012), (.014, .008, .009), 10, 6)
-    box(part('brow', M['hair'], 'head'), HC + V(.038 * sx, -.096, .036), V(.04, .012, .008), rot=Matrix.Rotation(-.18 * sx, 3, 'Y'))
-    ellipsoid(part('ear', M['skin'], 'head'), HC + V(.088 * sx, .0, .0), (.012, .022, .032), 10, 6)
-# beard stubble / goatee for a mature face
-ellipsoid(part('goatee', M['hair'], 'head'), HC + V(0, -.086, -.112), (.016, .01, .014), 12, 8)
-box(part('mouth', M['robe_in'], 'head'), HC + V(0, -.098, -.068), V(.032, .006, .005))
-tube(part('neck', M['skin'], blend_z([('neck', 1.5), ('head', 1.62)])), [V(0, 0, 1.46), V(0, -.005, 1.56), V(0, -.01, 1.64)], [.052, .048, .045], 14)
+    ellipsoid(part('ear', M['skin'], 'head'), HC + V(.084 * sx, .005, -.005), (.012, .022, .032), 10, 6,
+              lambda u, sx=sx: V(0, .006 * max(0, u.y), .01 * max(0, u.z)))
+tube(part('neck', M['skin'], blend_z([('neck', 1.5), ('head', 1.62)])), [V(0, .005, 1.46), V(0, 0, 1.56), V(0, -.008, 1.64)], [.054, .049, .046], 16)
 
-# hair: swept back silver mane
-for i in range(26):
-    a = -112 + 224 * i / 25
-    ar = math.radians(a)
-    sx, cy = math.sin(ar), math.cos(ar)
-    root = HC + V(sx * .085, cy * .09 - .015, .06 + .05 * abs(cy))
-    mid = root + V(sx * .05, .05 + cy * .03, .05 - .05 * abs(sx))
-    low = HC + V(sx * (.12 + .05 * abs(sx)), .10 + .04 * cy, -.12 - .06 * abs(cy))
-    end = HC + V(sx * (.15 + .07 * abs(sx)), .14 + .05 * cy - .06 * abs(sx), -.30 - .06 * abs(cy) + .1 * abs(sx))
-    tube(part('hair', M['hair'], 'head'), [root, mid, low.lerp(mid, .3), low, end], [.030, .032, .026, .018, .004], 7, flat=.45)
-for i in range(9):  # hairline sweeping back over the crown
-    x = -.07 + .14 * i / 8
-    root = HC + V(x, -.085, .085 - abs(x) * .3)
-    tube(part('hair', M['hair'], 'head'), [root, root + V(x * .4, .02, .05), HC + V(x * 1.3, .07, .11), HC + V(x * 1.6, .13, .02)], [.022, .03, .028, .012], 7, flat=.5)
-for sx in (-1, 1):  # two loose front locks
-    r0 = HC + V(.06 * sx, -.07, .09)
-    tube(part('hair', M['hair'], 'head'), [r0, r0 + V(.035 * sx, -.03, -.02), HC + V(.105 * sx, -.07, -.06), HC + V(.11 * sx, -.05, -.16)], [.016, .016, .011, .003], 6, flat=.5)
-
-# ------------------------------------------------------------------ torso
-def torso_ring(z):
-    rx = .145 + .05 * math.exp(-((z - 1.38) / .12) ** 2) + .012 * (z < 1.05)
-    ry = .105 + .025 * math.exp(-((z - 1.33) / .12) ** 2)
-    return ring((0, 0, z), rx, ry, 20)
+# hair: voluminous swept-back silver mane built from tapered, flattened clumps
 
 
+def sph(az, el, r=1.0):
+    a, e = math.radians(az), math.radians(el)
+    return V(math.sin(a) * math.cos(e) * HR.x, -math.cos(a) * math.cos(e) * HR.y, math.sin(e) * HR.z) * r
+
+
+hair_w = blend_z([('neck', 1.55), ('head', 1.66)])
+
+
+def clump(az0, el0, az1, el1, lift=.22, drop=.0, width=.032, wave=.012, seed=0.0, steps=8):
+    pts, rad = [], []
+    for i in range(steps):
+        t = i / (steps - 1)
+        az = az0 + (az1 - az0) * t
+        el = el0 + (el1 - el0) * t
+        r = 1.03 + lift * math.sin(math.pi * min(1.0, t * 1.25)) * (1 - .4 * t)
+        p = HC + sph(az, el, r)
+        p.z -= drop * t * t
+        p.x += wave * math.sin(t * 7 + seed) * t
+        pts.append(p)
+        rad.append(width * (0.75 + .5 * math.sin(math.pi * min(1, t * 1.6 + .1))) * (1 - t) ** .7 + .002)
+    tube(part('hair', M['hair'], hair_w), pts, rad, 8, flat=.42)
+
+
+ellipsoid(part('hair_cap', M['hair'], 'head'), HC + V(0, .004, .006), (HR.x * 1.04, HR.y * 1.05, HR.z * 1.04), 28, 18,
+          lambda u: 1.0 if (u.z > .38 - .55 * max(0, u.y) or u.y > .25) else .86)
+for i, az in enumerate((-70, -48, -26, -8, 8, 26, 48, 70)):  # hairline: lift then sweep back over the crown
+    clump(az * .9, 38 + 8 * (abs(az) < 30), az * 1.25, 198, lift=.46 - .003 * abs(az), drop=.07, width=.04, seed=i)
+for i, az in enumerate((-60, -30, 0, 30, 60)):  # crown layer
+    clump(az, 80, az * 1.6, 212, lift=.24, drop=.1, width=.038, seed=i + 3)
+for s in (-1, 1):  # sides and nape, swept back and down
+    for j, az in enumerate((92, 118, 142, 165)):
+        clump(az * s, 26 + 6 * j, (az + 30) * s, -38 - 6 * j, lift=.16, drop=.04, width=.034, seed=j * s)
+    clump(40 * s, 46, 74 * s, -40, lift=.12, drop=.02, width=.016, wave=.004, seed=1.5 * s)  # face-framing lock
+    clump(18 * s, 50, 44 * s, 8, lift=.2, drop=.0, width=.014, wave=.006, seed=2.5 * s)  # loose forelock
+
+# ------------------------------------------------------------------ torso, collar, chest
 tw = blend_z([('hips', 1.0), ('spine', 1.2), ('chest', 1.38), ('neck', 1.56)])
-loft(part('torso', M['robe_in'], tw), [torso_ring(z) for z in (.92, 1.0, 1.1, 1.2, 1.3, 1.4, 1.47)] + [ring((0, 0, 1.52), .09, .07, 20)])
-# sculpted gold chest guard (two layered plates) + emissive sigil
-plate(part('chestplate', M['gold'], tw), [(.15, -.128, 1.46), (-.15, -.128, 1.46), (-.11, -.14, 1.24), (.11, -.14, 1.24)], .016, 4, .03, V(0, -1, .1))
-plate(part('chestplate2', M['robe'], tw), [(.10, -.15, 1.42), (-.10, -.15, 1.42), (-.06, -.158, 1.28), (.06, -.158, 1.28)], .008, 3, .02, V(0, -1, .1))
-crystal(part('sigil', M['rune'], 'chest'), V(0, -.17, 1.30), V(0, -.17, 1.42), .025, 4, .5)
-# high collar
-coll = []
-for z, r in ((1.46, .12), (1.56, .14), (1.68, .17)):
-    coll.append([V(math.cos(a) * r, math.sin(a) * r * .9 + .02, z) for a in [math.radians(-30 + 240 * i / 15) for i in range(16)]])
-loft(part('collar', M['robe'], blend_z([('chest', 1.45), ('neck', 1.6)])), coll, closed=False)
-tube(part('collar_trim', M['gold'], blend_z([('chest', 1.45), ('neck', 1.6)])), coll[-1], .008, 6, caps=True)
 
-# long open coat
+
+def torso_ring(z, k=1.0, n=24):
+    rx = (.142 + .055 * g(z - 1.38, .12) + .01 * (z < 1.05)) * k
+    ry = (.104 + .026 * g(z - 1.33, .12)) * k
+    return ring((0, 0, z), rx, ry, n)
+
+
+loft(part('torso', M['robe_in'], tw), [torso_ring(z) for z in (.92, 1.0, 1.1, 1.2, 1.3, 1.4, 1.47)] + [ring((0, 0, 1.52), .09, .07, 24)])
+plate(part('chestplate', M['gold'], tw), [(.14, -.13, 1.48), (-.14, -.13, 1.48), (-.10, -.142, 1.25), (.10, -.142, 1.25)], .016, 5, .03, V(0, -1, .1))
+plate(part('chestplate2', M['robe'], tw), [(.095, -.152, 1.42), (-.095, -.152, 1.42), (-.055, -.16, 1.29), (.055, -.16, 1.29)], .008, 4, .02, V(0, -1, .1))
+loft(part('cravat', M['robe'], blend_z([('chest', 1.46), ('neck', 1.56)])), [ring((0, .008, 1.455), .105, .085, 20), ring((0, .006, 1.51), .074, .066, 20), ring((0, .004, 1.565), .062, .058, 20)], False, False)
+tube(part('cravat_trim', M['gold'], 'neck'), ring((0, .004, 1.565), .064, .06, 20) + [ring((0, .004, 1.565), .064, .06, 20)[0]], .006, 5)
+crystal(part('cravat_gem', M['crystal'], 'chest'), V(0, -.09, 1.47), V(0, -.098, 1.51), .014, 4)
+crystal(part('sigil', M['rune'], 'chest'), V(0, -.172, 1.30), V(0, -.172, 1.42), .026, 4, .5)
+# tall flared collar standing up behind the head
+coll = []
+for z, r in ((1.46, .12), (1.55, .145), (1.63, .175), (1.70, .2)):
+    coll.append([V(math.cos(a) * r, math.sin(a) * r * .88 + .03 + .02 * (z - 1.46), z) for a in [math.radians(-22 + 224 * i / 19) for i in range(20)]])
+cw_ = blend_z([('chest', 1.45), ('neck', 1.62)])
+loft(part('collar', M['robe'], cw_), coll, closed=False)
+tube(part('collar_trim', M['gold'], cw_), coll[-1], .009, 6)
+for side in (0, -1):
+    tube(part('collar_edge', M['gold'], cw_), [r[side] for r in coll], .008, 6)
+tube(part('collar_glow', M['rune'], cw_), [p.lerp(q, .5) + V(0, .004, 0) for p, q in zip(coll[-2][2:-2], coll[-1][2:-2])], .004, 4)
+
+
+# open coat: fitted bodice + six split tails that flare and end in points
 def coat_w(co):
     if co.z > 1.0:
         return tw(co)
     return skirt_weights(1.0, .15, follow=.8)(co)
 
 
-rings = []
-for z in (1.47, 1.40, 1.28, 1.15, 1.02, .92, .75, .55, .35, .14):
-    t = max(0.0, (1.0 - z) / .86)
-    gap = math.radians(18 if z > 1.1 else 30)
-    rx = .2 + .03 * (z > 1.2) + .22 * t * t + .05 * t
-    ry = .14 + .03 * (z > 1.2) + .14 * t
-    pts = []
-    for i in range(29):
-        a = -math.pi / 2 + gap + (TAU - 2 * gap) * i / 28
-        zz = z - (.05 * abs(math.sin(a * 3)) if z < .2 else 0)
-        pts.append(V(math.cos(a) * rx, math.sin(a) * ry + .015, zz))
-    rings.append(pts)
-loft(part('coat', M['robe'], coat_w), rings, closed=False)
-tube(part('coat_hem', M['gold'], coat_w), rings[-1], .01, 6)
-for ringpts in (rings[0], rings[4]):
-    pass
-# gold coat edge trim down the opening
+bod = []
+for z in (1.47, 1.40, 1.30, 1.20, 1.10, 1.00, .94):
+    gap = math.radians(16 + 24 * max(0, (1.36 - z) / .42))
+    r0 = torso_ring(z, 1.12)
+    rx = max(p.x for p in r0)
+    ry = max(p.y for p in r0)
+    bod.append([V(math.cos(a) * rx, math.sin(a) * ry + .01, z) for a in [-math.pi / 2 + gap + (TAU - 2 * gap) * i / 30 for i in range(31)]])
+loft(part('coat', M['robe'], coat_w), bod, closed=False)
 for side in (0, -1):
-    tube(part('coat_edge', M['gold'], coat_w), [r[side] for r in rings], .011, 6)
-# runes around the coat skirt (emissive)
-for i in range(10):
-    a = math.radians(-50 + 280 * i / 9)
-    p0 = V(math.cos(a) * .38, math.sin(a) * .26 + .015, .32)
-    crystal(part('coat_rune', M['rune'], coat_w), p0 - V(0, 0, .03), p0 + V(0, 0, .05), .016, 4)
+    tube(part('coat_edge', M['gold'], coat_w), [r[side] for r in bod], .012, 6)
+    tube(part('coat_edge_glow', M['rune'], coat_w), [r[side + (3 if side == 0 else -3)] + V(0, -.004, 0) for r in bod], .0035, 4)
+PANELS = [(-66, -12, .34), (-18, 42, .20), (36, 92, .12), (88, 144, .12), (138, 198, .20), (192, 246, .34)]
+for pi_, (a0, a1, zb) in enumerate(PANELS):
+    K, NI = 9, 9
+    grid_ = []
+    lift = 1.035 if pi_ % 2 else 1.0
+    for k in range(K + 1):
+        t = k / K
+        row = []
+        for i in range(NI + 1):
+            s = -1 + 2 * i / NI
+            a = math.radians(a0 + (a1 - a0) * i / NI)
+            zbot = zb + .11 * abs(s) * (1 if zb < .3 else .6)
+            z = .985 + (zbot - .985) * t
+            tt = max(0.0, (1.0 - z) / .86)
+            rx = (.196 + .19 * tt ** 1.4 + .05 * tt) * lift * (1 + .05 * math.cos(s * math.pi / 2) * tt)
+            ry = (.15 + .12 * tt) * lift * (1 + .05 * math.cos(s * math.pi / 2) * tt)
+            row.append(V(math.cos(a) * rx, math.sin(a) * ry + .015, z))
+        grid_.append(row)
+    loft(part('coat_tail', M['robe'], coat_w), grid_, closed=False)
+    tube(part('coat_tail_hem', M['gold'], coat_w), grid_[-1], .011, 6)
+    for side in (0, -1):
+        tube(part('coat_tail_edge', M['gold'], coat_w), [r[side] for r in grid_], .01, 6)
+    glow = [r[1] * .5 + r[2] * .5 for r in grid_[1:]] + list(grid_[-2][2:-1]) + [r[-2] * .5 + r[-3] * .5 for r in reversed(grid_[1:])]
+    tube(part('coat_tail_runes', M['rune'], coat_w), [V(p.x * 1.01, p.y * 1.01, p.z) for p in glow], .0035, 4)
 
-# belt, buckle, vials, tabard
-loft(part('belt', M['leather'], 'hips'), [ring((0, 0, z), .17, .128, 24) for z in (.95, 1.03)])
-box(part('buckle', M['gold'], 'hips'), V(0, -.135, .99), V(.08, .02, .07), .006)
-crystal(part('buckle_gem', M['crystal'], 'hips'), V(0, -.15, .97), V(0, -.15, 1.01), .018, 4)
-for i, x in enumerate((.10, .13, .155)):
-    tube(part('vial', M['rune'], 'hips'), [V(x, -.11 + i * .03, .91), V(x, -.11 + i * .03, .99)], .013, 8)
-    tube(part('vial_cap', M['gold'], 'hips'), [V(x, -.11 + i * .03, .99), V(x, -.11 + i * .03, 1.01)], .015, 8)
-box(part('pouch', M['leather'], 'hips'), V(-.15, -.05, .93), V(.05, .06, .07), .01)
+# belt, buckle, vials, pouch
+loft(part('belt', M['leather'], 'hips'), [ring((0, 0, z), .172, .13, 28) for z in (.94, 1.03)])
+for z in (.945, 1.025):
+    tube(part('belt_trim', M['gold'], 'hips'), ring((0, 0, z), .175, .133, 28) + [ring((0, 0, z), .175, .133, 28)[0]], .005, 5)
+box(part('buckle', M['gold'], 'hips'), V(0, -.137, .985), V(.085, .02, .075), .008)
+crystal(part('buckle_gem', M['crystal'], 'hips'), V(0, -.152, .965), V(0, -.152, 1.005), .02, 4)
+for i, x in enumerate((.10, .128, .155)):
+    y = -.11 + i * .03
+    tube(part('vial', M['rune'], 'hips'), [V(x, y, .89), V(x, y, .985)], .015, 10)
+    tube(part('vial_cap', M['gold'], 'hips'), [V(x, y, .985), V(x, y, 1.01)], .017, 10)
+box(part('pouch', M['leather'], 'hips'), V(-.15, -.06, .92), V(.055, .06, .075), .012)
 
 
 def tabard_w(co):
@@ -172,96 +278,119 @@ def tabard_w(co):
     return {'hips': 1 - .6 * t, 'thigh.L': .3 * t, 'thigh.R': .3 * t}
 
 
-plate(part('tabard', M['white'], tabard_w), [(.075, -.145, .94), (-.075, -.145, .94), (-.09, -.2, .22), (.09, -.2, .22)], .01, 4, .01, V(0, -1, -.05))
-for x0, x1 in ((.075, .09), (-.075, -.09)):
-    tube(part('tabard_trim', M['gold'], tabard_w), [V(x0, -.152, .94), V(x1, -.207, .22)], .009, 6)
+plate(part('tabard', M['white'], tabard_w), [(.075, -.147, .94), (-.075, -.147, .94), (-.09, -.2, .22), (.09, -.2, .22)], .01, 6, .012, V(0, -1, -.05))
+for x0, x1 in ((.077, .092), (-.077, -.092)):
+    tube(part('tabard_trim', M['gold'], tabard_w), [V(x0, -.154, .94), V(x1, -.207, .22)], .008, 6)
 for z in (.78, .58, .38):
-    y = -.155 - (.94 - z) * .075
-    crystal(part('tabard_rune', M['rune'], tabard_w), V(0, y, z - .05), V(0, y, z + .05), .03, 4, .5)
+    y = -.158 - (.94 - z) * .075
+    crystal(part('tabard_rune', M['rune'], tabard_w), V(0, y, z - .035), V(0, y, z + .035), .02, 4, .5)
 
-# shoulders: layered gold pauldrons over violet mantle
+# shoulders: big layered pauldrons with upturned gold edges and crystal studs
 for s, k in (('L', 1), ('R', -1)):
-    sw = blend_z([(f'upper_arm.{s}', 1.38), (f'shoulder.{s}', 1.5)])
-    for j, (dx, dz, r) in enumerate(((.20, 1.47, 1.0), (.235, 1.415, .92), (.265, 1.36, .82))):
-        ellipsoid(part('pauldron', M['gold'] if j != 1 else M['robe'], sw), V(dx * k, .0, dz), (.1 * r, .12 * r, .06 * r), 20, 10,
-                  lambda u: V(0, 0, -.03 * max(0, -u.z)))
-    crystal(part('pauldron_gem', M['crystal'], f'shoulder.{s}'), V(.2 * k, -.07, 1.49), V(.2 * k, -.1, 1.53), .015, 4)
+    sw = blend_z([(f'upper_arm.{s}', 1.36), (f'shoulder.{s}', 1.5)])
+    for j, (dx, dz, r, mat) in enumerate(((.19, 1.485, .92, 'gold'), (.22, 1.44, .84, 'robe'), (.245, 1.395, .76, 'gold'), (.265, 1.35, .68, 'robe'))):
+        ellipsoid(part('pauldron', M[mat], sw), V(dx * k, .0, dz), (.11 * r, .135 * r, .062 * r), 24, 12,
+                  lambda u, k=k: V(.012 * k * max(0, u.x * k) ** 2, 0, -.035 * max(0, -u.z) + .03 * max(0, u.x * k) ** 3))
+        if mat == 'robe':
+            edge = [V(dx * k, 0, dz) + V(math.cos(a) * .112 * r, math.sin(a) * .136 * r, -.004) for a in [TAU * i / 28 for i in range(29)]]
+            tube(part('pauldron_trim', M['gold'], sw), edge, .007, 5)
+    crystal(part('pauldron_gem', M['crystal'], f'shoulder.{s}'), V(.2 * k, -.085, 1.5), V(.2 * k, -.12, 1.545), .017, 4)
+    crystal(part('pauldron_spike', M['gold'], f'shoulder.{s}'), V(.27 * k, .0, 1.5), V(.36 * k, .02, 1.62), .022, 4)
     ua, fa, hd = bones[f'upper_arm.{s}'], bones[f'forearm.{s}'], bones[f'hand.{s}']
-    tube(part('sleeve_up', M['robe'], f'upper_arm.{s}'), [ua.head_local, ua.head_local.lerp(ua.tail_local, .5), ua.tail_local], [.07, .072, .066], 14)
-    tube(part('elbow', M['robe'], f'forearm.{s}'), [ua.tail_local - (ua.tail_local - ua.head_local).normalized() * .03, fa.head_local + (fa.tail_local - fa.head_local).normalized() * .04], .066, 12)
-    tube(part('sleeve_lo', M['robe'], f'forearm.{s}'), [fa.head_local, fa.head_local.lerp(fa.tail_local, .55), fa.tail_local + (fa.tail_local - fa.head_local).normalized() * .02], [.064, .085, .12], 16, caps=False)
-    tube(part('sleeve_lining', M['robe_in'], f'forearm.{s}'), [fa.head_local.lerp(fa.tail_local, .5), fa.tail_local], [.07, .11], 16, caps=False)
-    tube(part('bracer', M['gold'], f'forearm.{s}'), [fa.head_local.lerp(fa.tail_local, .55), fa.tail_local.lerp(fa.head_local, .05)], [.045, .042], 10)
-    # hand: palm + four fingers + thumb
+    fdir = (fa.tail_local - fa.head_local).normalized()
+    tube(part('sleeve_up', M['robe'], f'upper_arm.{s}'), [ua.head_local, ua.head_local.lerp(ua.tail_local, .5), ua.tail_local], [.072, .074, .068], 16)
+    tube(part('elbow', M['robe'], f'forearm.{s}'), [ua.tail_local - (ua.tail_local - ua.head_local).normalized() * .03, fa.head_local + fdir * .04], .068, 14)
+    bell_end = fa.tail_local + fdir * .03
+    tube(part('sleeve_lo', M['robe'], f'forearm.{s}'), [fa.head_local, fa.head_local.lerp(fa.tail_local, .45), fa.head_local.lerp(fa.tail_local, .8), bell_end], [.066, .076, .095, .112], 20, caps=False)
+    tube(part('sleeve_lining', M['ivory'], f'forearm.{s}'), [fa.head_local.lerp(fa.tail_local, .55), bell_end - fdir * .004], [.07, .105], 20, caps=False)
+    tube(part('sleeve_cuff', M['gold'], f'forearm.{s}'), circle(bell_end, fdir, .112, 28), .008, 6)
+    tube(part('sleeve_cuff_glow', M['rune'], f'forearm.{s}'), circle(bell_end - fdir * .035, fdir, .097, 28), .004, 4)
+    tube(part('bracer', M['gold'], f'forearm.{s}'), [fa.head_local.lerp(fa.tail_local, .6), fa.tail_local.lerp(fa.head_local, .04)], [.044, .041], 12)
     hdir = (hd.tail_local - hd.head_local).normalized()
-    side_ax = hdir.cross(V(0, 0, 1)).normalized() if abs(hdir.z) < .95 else V(0, 1, 0)
-    side_ax = V(0, 1, 0) if True else side_ax
+    side_ax = V(0, 1, 0)
     palm_n = hdir.cross(side_ax).normalized()
     pc = hd.head_local + hdir * .035
     ellipsoid(part('palm', M['skin'], f'hand.{s}'), pc, (.03, .022, .042), 12, 8)
     for f in range(4):
         base = pc + hdir * .035 + side_ax * (-.024 + .016 * f)
-        L = .055 - .008 * abs(f - 1.3)
-        tube(part('finger', M['skin'], f'hand.{s}'), [base, base + hdir * L * .5 + palm_n * .006 * k, base + hdir * L + palm_n * .016 * k], [.0085, .0078, .006], 6)
+        L = .056 - .008 * abs(f - 1.3)
+        tube(part('finger', M['skin'], f'hand.{s}'), [base, base + hdir * L * .5 + palm_n * .006 * k, base + hdir * L + palm_n * .016 * k], [.0085, .0078, .0055], 6)
     tb = pc - side_ax * .028
-    tube(part('thumb', M['skin'], f'hand.{s}'), [tb, tb - side_ax * .02 + hdir * .02, tb - side_ax * .028 + hdir * .045], [.01, .009, .007], 6)
+    tube(part('thumb', M['skin'], f'hand.{s}'), [tb, tb - side_ax * .02 + hdir * .02, tb - side_ax * .028 + hdir * .045], [.01, .009, .0065], 6)
 
-# legs and armored boots
+# legs: dark trousers, tall armoured boots with gold greaves
 for s, k in (('L', 1), ('R', -1)):
     th, sh, ft = bones[f'thigh.{s}'], bones[f'shin.{s}'], bones[f'foot.{s}']
-    tube(part('trouser', M['robe_in'], f'thigh.{s}'), [th.head_local + V(0, 0, .03), th.head_local.lerp(th.tail_local, .5), th.tail_local], [.09, .075, .06], 14)
-    ellipsoid(part('knee', M['gold'], f'shin.{s}'), sh.head_local + V(0, -.045, 0), (.045, .03, .05), 12, 8)
-    tube(part('boot', M['leather'], f'shin.{s}'), [sh.head_local, sh.head_local.lerp(sh.tail_local, .5), sh.tail_local + V(0, 0, -.03)], [.058, .055, .058], 14)
-    plate(part('greave', M['gold'], f'shin.{s}'), [sh.head_local + V(.045, -.05, -.04), sh.head_local + V(-.045, -.05, -.04), sh.tail_local + V(-.045, -.055, .05), sh.tail_local + V(.045, -.055, .05)], .01, 3, .02, V(0, -1, 0))
-    fp = [ft.head_local + V(0, .03, -.02), ft.head_local.lerp(ft.tail_local, .45) + V(0, 0, -.02), ft.tail_local + V(0, -.04, -.005)]
-    tube(part('foot', M['leather'], f'foot.{s}'), fp, [.055, .05, .03], 12, flat=.7)
-    plate(part('foot_plate', M['gold'], f'foot.{s}'), [fp[1] + V(.035, 0, .03), fp[1] + V(-.035, 0, .03), fp[2] + V(-.02, -.01, .015), fp[2] + V(.02, -.01, .015)], .008, 2, .01, V(0, 0, 1))
+    tube(part('trouser', M['robe_in'], f'thigh.{s}'), [th.head_local + V(0, 0, .03), th.head_local.lerp(th.tail_local, .5), th.tail_local], [.092, .078, .062], 16)
+    ellipsoid(part('knee', M['gold'], f'shin.{s}'), sh.head_local + V(0, -.048, .0), (.048, .032, .056), 14, 8, lambda u: V(0, -.01 * max(0, -u.y) * max(0, u.z), 0))
+    tube(part('boot', M['leather'], f'shin.{s}'), [sh.head_local + V(0, 0, -.02), sh.head_local.lerp(sh.tail_local, .5), sh.tail_local + V(0, 0, -.03)], [.064, .058, .06], 16)
+    tube(part('boot_cuff', M['gold'], f'shin.{s}'), circle(sh.head_local + V(0, 0, -.035), V(0, 0, 1), .066, 20), .008, 5)
+    plate(part('greave', M['gold'], f'shin.{s}'), [sh.head_local + V(.048, -.054, -.05), sh.head_local + V(-.048, -.054, -.05), sh.tail_local + V(-.046, -.06, .05), sh.tail_local + V(.046, -.06, .05)], .01, 4, .024, V(0, -1, 0))
+    crystal(part('greave_gem', M['rune'], f'shin.{s}'), sh.head_local.lerp(sh.tail_local, .35) + V(0, -.088, 0), sh.head_local.lerp(sh.tail_local, .35) + V(0, -.088, .05), .012, 4)
+    fp = [ft.head_local + V(0, .035, -.02), ft.head_local.lerp(ft.tail_local, .45) + V(0, 0, -.02), ft.tail_local + V(0, -.045, -.005)]
+    tube(part('foot', M['leather'], f'foot.{s}'), fp, [.058, .052, .03], 14, flat=.7)
+    plate(part('foot_plate', M['gold'], f'foot.{s}'), [fp[1] + V(.037, 0, .032), fp[1] + V(-.037, 0, .032), fp[2] + V(-.02, -.012, .016), fp[2] + V(.02, -.012, .016)], .008, 3, .012, V(0, 0, 1))
 
-# cape
+# astral veil cape (translucent, glowing runes) plus two sweeping veil ribbons
 cw = blend_z([('cape3', .3), ('cape2', .75), ('cape1', 1.2), ('chest', 1.45)])
-grid = []
-NZ, NX = 16, 14
+grid_ = []
+NZ, NX = 18, 16
 for j in range(NZ + 1):
-    v = j / NZ
-    z = 1.45 - 1.36 * v
-    hw = .2 + .38 * v
+    vv = j / NZ
+    z = 1.45 - 1.38 * vv
+    hw = .21 + .4 * vv
     row = []
     for i in range(NX + 1):
-        u = -1 + 2 * i / NX
-        y = .15 + .22 * v - .10 * u * u * (0.4 + v) + .02 * math.sin(u * 7 + v * 5) * v
-        zz = z - (.06 * abs(math.sin(u * 9)) if j == NZ else 0)
-        row.append(V(u * hw, y, zz))
-    grid.append(row)
-cbm = part('cape', M['robe'], cw)
-vg = [[cbm.verts.new(p) for p in row] for row in grid]
-for j in range(NZ):
-    for i in range(NX):
-        cbm.faces.new((vg[j][i], vg[j][i + 1], vg[j + 1][i + 1], vg[j + 1][i]))
-tube(part('cape_hem_runes', M['rune'], cw), [p + V(0, .004, .03) for p in grid[-3]], .007, 5)
+        uu = -1 + 2 * i / NX
+        y = .16 + .24 * vv - .12 * uu * uu * (0.4 + vv) + .035 * math.sin(uu * 7 + vv * 5) * vv
+        zz = z - (.09 * abs(math.sin(uu * 7.5)) if j == NZ else 0)
+        row.append(V(uu * hw, y, zz))
+    grid_.append(row)
+loft(part('cape', M['cape'], cw), [list(r) for r in grid_], closed=False)
+tube(part('cape_hem_runes', M['rune'], cw), [p + V(0, .004, .02) for p in grid_[-2]], .006, 5)
 tube(part('cape_clasp', M['gold'], 'chest'), [V(.17, -.02, 1.47), V(.12, .12, 1.47), V(-.12, .12, 1.47), V(-.17, -.02, 1.47)], .016, 8)
+for k in (1, -1):
+    path = [V(.19 * k, .04, 1.0), V(.42 * k, .16, .86), V(.66 * k, .3, .62), V(.72 * k, .44, .36), V(.55 * k, .62, .2), V(.3 * k, .78, .2)]
+    width = [.05, .12, .18, .2, .16, .06]
+    rings_ = []
+    for p, wdt, (t_, n_, b_) in zip(path, width, frame_along(path)):
+        up = V(0, 0, 1) - t_ * t_.z
+        up = up.normalized() if up.length > 1e-4 else n_
+        rings_.append([p + up * wdt * .5, p - up * wdt * .5])
+    rw = blend_z([('cape3', .3), ('cape2', .7), ('hips', 1.0)])
+    loft(part('veil_ribbon', M['cape'], rw), rings_, closed=False)
+    tube(part('veil_ribbon_edge', M['rune'], rw), [r[0] for r in rings_], .004, 4)
 
-# staff (independent weapon bone)
+# staff: ebony shaft, armillary head with crescent cradle, astral orb and crystal spear tip
 gx, gy = -.58, -.04
-sb = part('staff', M['shaft'], 'weapon')
-tube(sb, [V(gx, gy, .02), V(gx, gy, 1.0), V(gx, gy, 2.02)], [.016, .019, .018], 10)
+O = V(gx, gy, 2.2)
+tube(part('staff', M['shaft'], 'weapon'), [V(gx, gy, .02), V(gx, gy, 1.0), V(gx, gy, 2.06)], [.016, .019, .018], 12)
 for z in (.30, .78, 1.08, 1.6, 1.98):
-    torus(part('staff_ring', M['gold'], 'weapon'), V(gx, gy, z), .024, .008, 16, 6)
-torus(part('staff_crown', M['gold'], 'weapon'), V(gx, gy, 2.17), .13, .014, 36, 8, axis='Y')
-torus(part('staff_crown2', M['gold'], 'weapon'), V(gx, gy, 2.17), .085, .008, 28, 6, axis='Y')
-crystal(part('staff_core', M['crystal'], 'weapon'), V(gx, gy, 2.06), V(gx, gy, 2.30), .045, 6)
+    torus(part('staff_ring', M['gold'], 'weapon'), V(gx, gy, z), .025, .008, 18, 6)
+for z0 in (.4, 1.25, 1.7):
+    tube(part('staff_rune', M['rune_soft'], 'weapon'), [V(gx, gy, z0), V(gx, gy, z0 + .08)], .0198, 10)
+tube(part('staff_collar', M['gold'], 'weapon'), [V(gx, gy, 1.98), V(gx, gy, 2.06), V(gx, gy, 2.1)], [.024, .034, .012], 12)
+tube(part('staff_ring_big', M['gold'], 'weapon'), circle(O, (0, 1, 0), .105, 40), .011, 7)
+tube(part('staff_ring_cross', M['gold'], 'weapon'), circle(O, (1, 0, 0), .095, 36), .006, 6)
+cres = circle(O + V(0, 0, -.01), (0, 1, 0), .175, 30, math.radians(190), math.radians(350), close=False)
+cres = [cres[0] + V(0, 0, .14)] + cres + [cres[-1] + V(0, 0, .14)]
+tube(part('staff_crescent', M['gold'], 'weapon'), cres, [.004, .008] + [.012 + .01 * math.sin(math.pi * i / (len(cres) - 5)) for i in range(len(cres) - 4)] + [.008, .004], 7, flat=.55)
 for sx in (-1, 1):
-    tube(part('staff_prong', M['gold'], 'weapon'), [V(gx, gy, 2.0), V(gx + .09 * sx, gy, 2.08), V(gx + .15 * sx, gy, 2.2), V(gx + .1 * sx, gy, 2.34)], [.014, .012, .009, .003], 6)
-crystal(part('staff_tip', M['crystal'], 'weapon'), V(gx, gy, 2.29), V(gx, gy, 2.52), .02, 4)
-crystal(part('staff_foot', M['crystal'], 'weapon'), V(gx, gy, .06), V(gx, gy, -.12), .016, 4)
-tube(part('staff_grip', M['leather'], 'weapon'), [V(gx, gy, .85), V(gx, gy, 1.02)], .021, 10)
+    crystal(part('staff_horn_gem', M['crystal'], 'weapon'), cres[0 if sx < 0 else -1], cres[0 if sx < 0 else -1] + V(0, 0, .09), .014, 4)
+ellipsoid(part('staff_orb', M['crystal'], 'weapon'), O, (.055, .055, .055), 16, 10)
+crystal(part('staff_tip', M['crystal'], 'weapon'), O + V(0, 0, .1), O + V(0, 0, .46), .032, 4, .25)
+for sx in (-1, 1):
+    crystal(part('staff_fin', M['crystal'], 'weapon'), O + V(.03 * sx, 0, .14), O + V(.09 * sx, 0, .3), .012, 4, .3)
+crystal(part('staff_foot', M['crystal'], 'weapon'), V(gx, gy, .06), V(gx, gy, -.16), .018, 4)
+tube(part('staff_grip', M['leather'], 'weapon'), [V(gx, gy, .85), V(gx, gy, 1.02)], .022, 12)
 
-# floating artifacts
+# floating rune cards (diamond, glowing glyph face) and a crystal shard
 for i, (bn, kind) in enumerate((('artifact1', 'card'), ('artifact2', 'gem'), ('artifact3', 'card'))):
     c = bones[bn].head_local
     if kind == 'card':
-        box(part('artifact_card', M['robe_in'], bn), c, V(.085, .008, .12), .006)
-        plate(part('artifact_rune', M['rune'], bn), [c + V(.03, -.006, .045), c + V(-.03, -.006, .045), c + V(-.03, -.006, -.045), c + V(.03, -.006, -.045)], .002, 1, 0, V(0, -1, 0))
-        tube(part('artifact_trim', M['gold'], bn), [c + V(.045, -.006, .062), c + V(-.045, -.006, .062), c + V(-.045, -.006, -.062), c + V(.045, -.006, -.062), c + V(.045, -.006, .062)], .004, 4)
+        dmd = [c + V(0, -.006, .08), c + V(-.055, -.006, 0), c + V(0, -.006, -.08), c + V(.055, -.006, 0)]
+        plate(part('artifact_card', M['card'], bn), [dmd[0], dmd[1], dmd[2], dmd[3]], .008, 2, 0, V(0, -1, 0))
+        tube(part('artifact_trim', M['gold'], bn), dmd + [dmd[0]], .004, 4)
     else:
         crystal(part('artifact_gem', M['crystal'], bn), c - V(0, 0, .07), c + V(0, 0, .09), .04, 6)
 
@@ -324,7 +453,8 @@ def idle_pose(t, s=1.0):
     p = A.torso(hip=(0, 0, -.025 + .006 * breathe), yaw=-8, lean=3 + 1.2 * breathe, twist=6, look=10, nod=-2)
     A.legs(p, (.16, -.06, .10), (-.13, .07, .10), yaw_l=-12, yaw_r=10)
     staff_upright(p)
-    A.arm(p, 'L', (.36, -.30, 1.28 + .015 * breathe), (.6, .3, -.6), hand_dir=(.4, -.6, .5))
+    # concept pose: staff planted, free hand open and extended, palm up, channelling
+    A.arm(p, 'L', (.5, -.27, 1.31 + .02 * breathe), (.8, .1, -.5), hand_dir=(.55, -.35, .75))
     cape_hang(p, .25 * breathe)
     artifacts(p, t)
     return p
@@ -416,7 +546,8 @@ jab = strike((-.05, -1, .15), (-.18, -.48, 1.15), (.05, -.30, 1.12), 14, -10, .3
 act('Light1', [(0, idle_pose(0)), (4, wind), (7, jab), (12, jab)])
 sweep_a = strike((-1, -.3, .3), (-.42, -.2, 1.1), (-.1, -.2, 1.05), 8, 35, .25)
 sweep_b = strike((1, -.4, .1), (.15, -.45, 1.08), (.32, -.25, 1.0), 12, -40, .3)
-act('Light2', [(0, jab), (4, sweep_a), (8, sweep_b), (12, sweep_b)])
+spin = strike((-.2, -.2, 1), (-.25, -.3, 1.25), (.05, -.3, 1.2), 6, 0, .28, (1, 0, 0))
+act('Light2', [(0, jab), (3, sweep_a), (5, spin), (8, sweep_b), (12, sweep_b)])
 over_a = strike((0, .4, 1), (-.12, -.05, 1.62), (.08, -.05, 1.55), -8, 0, .2)
 over_b = strike((0, -1, -.35), (-.1, -.5, 1.0), (.08, -.4, .95), 26, 0, .42)
 act('Light3', [(0, sweep_b), (6, over_a), (10, over_b), (18, over_b)])
@@ -429,7 +560,8 @@ act('Heavy', [(0, idle_pose(0)), (10, h0), (15, h1), (28, h1)])
 # Special: Arcane Bolt, left palm thrust with staff raised
 s0 = cast_pose((.22, .05, 1.3), 0, 30)
 s1 = cast_pose((.02, -.62, 1.36), 12, -25, stride=.32)
-act('Special', [(0, idle_pose(0)), (8, s0), (12, s1), (26, s1)])
+sg = cast_pose((.1, -.22, 1.22), 4, 10)
+act('Special', [(0, idle_pose(0)), (4, sg), (8, s0), (12, s1), (26, s1)])
 # Air attack: downward staff spike
 a0 = strike((0, -.6, -.8), (-.12, -.35, 1.0), (.1, -.3, .95), 25, 0, .1)
 A.legs(a0, (.12, -.1, .40), (-.12, .1, .30), toe_l=-40, toe_r=-40)
