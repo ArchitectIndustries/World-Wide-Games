@@ -4,3 +4,5 @@ Catalog ID nexus-fighters now resolves to arena.html (5.0). The direct index.htm
 
 ## Native arcade controller rollout
 Added dedicated native adapters for Mosaic Drop, Lantern Labyrinth, Ion Outpost, Sproutbound and Merge Foundry, with control guides. Each uses its existing game actions rather than synthetic keyboard events. Shared adapter tested for nonzero slots, direction edges and neutral rearming. Other compatible but unsupported titles remain follow-up work.
+
+Native controller actions also added to Number Sanctuary, Crossway Rush, Blast Borough, Steel Rebellion and Velocity Wilds. Ten new controller-compatible arcade titles in this candidate, without remapping keyboard events. Browser smoke checks exercise start, pause and resume for all ten via mocked standard controller slots. Physical controller validation remains outstanding.

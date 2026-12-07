@@ -83,5 +83,35 @@ with sync_playwright() as pw:
     expect(catalog.locator("#pause")).to_be_hidden()
     print("PASS Convergence: 390px catalog iframe has tappable jump, pause and resume",flush=True)
     mobile.close()
+    # Each newly supported arcade game must start/pause/resume from actual polled
+    # standard Gamepad API input (synthetic hardware, real browser page).
+    padctx=browser.new_context(viewport={"width":1000,"height":720},service_workers="block")
+    pp=padctx.new_page()
+    pp.add_init_script("""() => {
+      const pad={index:2,mapping:'standard',connected:true,axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
+      Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,null,pad]});
+      window.testPad=pad;
+    }""")
+    failures=[]
+    pp.on("pageerror",lambda e:failures.append(str(e)))
+    def tap_pad(i):
+        pp.evaluate("(i)=>window.testPad.buttons[i]={pressed:true,value:1}",i)
+        pp.wait_for_timeout(150)
+        pp.evaluate("(i)=>window.testPad.buttons[i]={pressed:false,value:0}",i)
+        pp.wait_for_timeout(150)
+    for gid in ['mosaic-drop','lantern-labyrinth','ion-outpost','sproutbound','merge-foundry','number-sanctuary','crossway-rush','blast-borough','steel-rebellion','velocity-wilds']:
+        pp.goto(BASE+'/games/'+gid+'/index.html',wait_until='domcontentloaded')
+        pp.locator('body').click(position={"x":5,"y":5})
+        pp.wait_for_timeout(250)
+        tap_pad(9)
+        expect(pp.locator('#pause')).to_have_text('Pause',timeout=5000)
+        expect(pp.locator('#start')).to_be_hidden(timeout=5000)
+        tap_pad(9)
+        expect(pp.locator('#pause')).to_have_text('Resume',timeout=5000)
+        tap_pad(9)
+        expect(pp.locator('#pause')).to_have_text('Pause',timeout=5000)
+        print('PASS native controller start/pause/resume: '+gid,flush=True)
+    assert not failures,failures
+    padctx.close()
     browser.close()
 
