@@ -1,7 +1,7 @@
 /* Original prototype meshes. All final art remains replaceable by Blender assets. */
 import {THREE,createRenderer} from '../../assets/wwg-three-scene.js';
 import {seeded} from '../../assets/wwg-world-core.js';
-import {AREAS,available,LIMIT} from './model.js';
+import {AREAS,available,LIMIT,THERMAL_RADIUS} from './model.js';
 const PALETTES={
  home:{sky:0x4d6a76,ground:0x876b50,high:0xc2a473,low:0x544f48,rock:0x585255,sun:0xffdfad},
  moon:{sky:0x080e20,ground:0x696b7e,high:0xa5a9bf,low:0x393e53,rock:0x4c5367,sun:0xd7e7ff},
@@ -13,7 +13,7 @@ const height=(x,z)=>.16*Math.sin(x*.24)*Math.cos(z*.19);
 export function createWorld(canvas){
  const renderer=createRenderer(canvas,{maxTriangles:9000}),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(48,1,.1,180);
  renderer.shadowMap.enabled=false;
- let area='',ground,player,ship,enemy,nodes=new Map(),timer=0,renderWidth=0,renderHeight=0;const root=new THREE.Group();scene.add(root);
+ let area='',ground,player,ship,enemy,thermalBeacon=null,nodes=new Map(),timer=0,renderWidth=0,renderHeight=0;const root=new THREE.Group();scene.add(root);
  const light=new THREE.HemisphereLight(0xd5edff,0x444257,2.3),sun=new THREE.DirectionalLight(0xffffff,3.1);sun.position.set(-20,30,14);scene.add(light,sun);
  const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.78,metalness:.12,flatShading:true,...extra});
  function mesh(parent,geometry,material,x=0,y=0,z=0){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m}
@@ -53,7 +53,7 @@ export function createWorld(canvas){
   const beacon=mesh(g,new THREE.OctahedronGeometry(.18),m,0,2.9,0);nodes.set(n.id,{g,beacon,n});
  }
  function rebuild(s){
-  disposeWorld();area=s.area;const p=PALETTES[area];scene.background=new THREE.Color(p.sky);scene.fog=new THREE.Fog(p.sky,35,84);sun.color.setHex(p.sun);
+  disposeWorld();thermalBeacon=null;area=s.area;const p=PALETTES[area];scene.background=new THREE.Color(p.sky);scene.fog=new THREE.Fog(p.sky,35,84);sun.color.setHex(p.sun);
   const terrain=new THREE.PlaneGeometry(100,100,24,24);terrain.rotateX(-Math.PI/2);const pos=terrain.attributes.position,colors=[],base=new THREE.Color(p.ground),hi=new THREE.Color(p.high),lo=new THREE.Color(p.low);
   for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,height(x,z));const t=.5+.5*Math.sin(x*.22+Math.sin(z*.13)*2)*Math.cos(z*.26),c=base.clone().lerp(t>.5?hi:lo,Math.abs(t-.5)*.55);colors.push(c.r,c.g,c.b)}
   terrain.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();ground=mesh(root,terrain,mat(0xffffff,{vertexColors:true}));
@@ -63,6 +63,16 @@ export function createWorld(canvas){
   mesh(g,new THREE.CylinderGeometry(2.5,2.6,.18,12),deck,0,.09,0);const ring=mesh(g,new THREE.TorusGeometry(2.13,.055,5,24),trim,0,.22,0);ring.rotation.x=-Math.PI/2;box(g,.12,.05,3.5,trim,0,.22,0);
   ship=makeShip(g);ship.position.y=.18;
   for(const n of AREAS[area].nodes)makeNode(n);
+  if(area==='rime'){
+   const shelterMaterial=mat(0x87e9f5,{emissive:0x328ba4,emissiveIntensity:.9}),poleMaterial=mat(0x334c5c,{metalness:.4});
+   function shelter(point){
+    const zone=group(root,point.x,.25,point.z);
+    const hoop=mesh(zone,new THREE.TorusGeometry(THERMAL_RADIUS,.045,5,48),shelterMaterial);hoop.rotation.x=-Math.PI/2;
+    for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4,x=Math.cos(a)*THERMAL_RADIUS,z=Math.sin(a)*THERMAL_RADIUS;box(zone,.13,.85,.13,poleMaterial,x,.25,z);mesh(zone,new THREE.OctahedronGeometry(.14),shelterMaterial,x,.75,z)}
+    return zone;
+   }
+   shelter(pad);thermalBeacon=shelter(AREAS.rime.nodes.find(n=>n.kind==='survey'));
+  }
   player=makePlayer();enemy=makeDrone();enemy.visible=false;
   if(area==='moon'||area==='vandal'){
    const base=group(root,-3,.2,-19),metal=mat(0x52626f),glass=mat(area==='moon'?0x91d6e3:0xe38876,{emissive:0x234353});
@@ -73,6 +83,7 @@ export function createWorld(canvas){
  function render(s,dt){
   if(area!==s.area)rebuild(s);timer+=Math.min(dt,.1);
   for(const {g,beacon,n} of nodes.values()){g.visible=available(s,n);beacon.position.y=2.9+.13*Math.sin(timer*2+n.x);beacon.rotation.y=timer}
+  if(thermalBeacon)thermalBeacon.visible=s.surveyed;
   ship.visible=s.ship;player.position.set(s.player.x,height(s.player.x,s.player.z),s.player.z);
   if(s.enemy){enemy.visible=true;enemy.position.set(s.enemy.x,1.2+.12*Math.sin(timer*4),s.enemy.z);enemy.rotation.y=Math.atan2(s.enemy.x-s.player.x,s.enemy.z-s.player.z)}else enemy.visible=false;
   camera.position.set(s.player.x+10,18,s.player.z+19);camera.lookAt(s.player.x,.1,s.player.z-2);
