@@ -48,3 +48,43 @@ test('reusable fixed-step clock, seed and storage boundaries',async()=>{
  assert.deepEqual(Array.from({length:4},c.seeded(12)),Array.from({length:4},c.seeded(12)));
  assert.deepEqual(c.movement(Infinity,NaN),{x:0,z:0});assert.equal(c.safeSave(null,'x',{}),false);assert.equal(c.safeLoad({getItem(){throw Error('blocked')}},'x'),null);
 });
+
+test('frontier debrief requires both objectives and a physical return to the depot, either route order; persists and accepts legacy saves',async()=>{
+ const m=await model;
+ for(const order of [['rime','vandal'],['vandal','rime']]){
+  const s=launch(m);unlock(m,s);
+  assert.equal(s.debriefed,false);
+  for(const id of order){
+   enter(m,s,'depot');near(s,m.AREAS.moon.pad);m.travel(s,id);
+   if(id==='rime'){enter(m,s,'survey');enter(m,s,'claim')}
+   else{near(s,s.enemy);for(let i=0;i<3;i++){m.fire(s);for(let j=0;j<4;j++)m.step(s,.1,0,0)}enter(m,s,'vault')}
+   assert.equal(s.debriefed,false);near(s,m.AREAS[id].pad);m.interact(s);
+   assert.equal(s.debriefed,false);
+  }
+  assert.match(m.objective(s),/file your expedition report/);
+  assert.equal(m.restore({...m.checkpoint(s),claimed:false,debriefed:true}),null);
+  const old=m.checkpoint(s);delete old.debriefed;assert.equal(m.restore(old).debriefed,false);
+  enter(m,s,'depot');assert.equal(s.debriefed,true);assert.match(m.objective(s),/Expedition complete/);
+  assert.match(m.missionSummary(s),/RIME IX: CLAIMED.*VANDAL: CACHE RECOVERED.*DEBRIEF: COMPLETE/);
+  assert.equal(m.restore(m.checkpoint(s)).debriefed,true);
+  const done=m.checkpoint(s);enter(m,s,'depot');assert.deepEqual(m.checkpoint(s),done);
+  near(s,m.AREAS.moon.pad);m.travel(s,'rime');assert.equal(s.debriefed,true);assert.equal(m.restore(m.checkpoint(s)).debriefed,true);
+ }
+});
+
+test('Rime thermal shelters create a survivable walking route and recover stranded explorers without losing claims or fuel',async()=>{
+ const m=await model,s=launch(m);unlock(m,s);near(s,m.AREAS.moon.pad);m.travel(s,'rime');
+ const {pad,nodes}=m.AREAS.rime, survey=nodes.find(n=>n.kind==='survey'),claim=nodes.find(n=>n.kind==='claim');
+ const walk=(target)=>{for(let i=0;i<200&&Math.hypot(target.x-s.player.x,target.z-s.player.z)>.25;i++){const dx=target.x-s.player.x,dz=target.z-s.player.z,d=Math.hypot(dx,dz);assert.notEqual(m.step(s,Math.min(.05,d/7.2),dx/d,dz/d),'recovered')}assert.ok(Math.hypot(target.x-s.player.x,target.z-s.player.z)<=.25)};
+ assert.equal(m.thermalSheltered(s),true);assert.equal(m.thermalShelters(s).length,1);
+ walk(survey);assert.ok(s.health<100&&s.health>0);assert.equal(m.thermalSheltered(s),false);m.interact(s);
+ assert.equal(s.surveyed,true);assert.equal(m.thermalSheltered(s),true);assert.equal(m.thermalShelters(s).length,2);
+ for(let i=0;i<100;i++)m.step(s,.05,0,0);assert.equal(s.health,100);
+ walk(claim);m.interact(s);assert.equal(s.claimed,true);walk(survey);
+ for(let i=0;i<100;i++)m.step(s,.05,0,0);assert.equal(s.health,100);
+ walk(pad);assert.ok(s.health>0);m.interact(s);assert.equal(s.area,'moon');assert.equal(s.fuel,6);
+ enter(m,s,'depot');near(s,m.AREAS.moon.pad);m.travel(s,'rime');walk(claim);
+ let recovered=false;for(let i=0;i<300;i++)if(m.step(s,.05,0,0)==='recovered'){recovered=true;break}
+ assert.equal(recovered,true);assert.deepEqual(s.player,m.AREAS.rime.spawn);assert.equal(s.health,100);assert.equal(s.fuel,13);assert.equal(s.claimed,true);assert.equal(m.restore(m.checkpoint(s)).surveyed,true);
+ const home=m.newGame();for(let i=0;i<300;i++)m.step(home,.05,0,0);assert.equal(home.health,100);
+});
