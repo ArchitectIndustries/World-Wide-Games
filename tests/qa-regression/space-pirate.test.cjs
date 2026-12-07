@@ -48,3 +48,26 @@ test('reusable fixed-step clock, seed and storage boundaries',async()=>{
  assert.deepEqual(Array.from({length:4},c.seeded(12)),Array.from({length:4},c.seeded(12)));
  assert.deepEqual(c.movement(Infinity,NaN),{x:0,z:0});assert.equal(c.safeSave(null,'x',{}),false);assert.equal(c.safeLoad({getItem(){throw Error('blocked')}},'x'),null);
 });
+
+test('frontier debrief requires both objectives and a physical return to the depot, either route order; persists and accepts legacy saves',async()=>{
+ const m=await model;
+ for(const order of [['rime','vandal'],['vandal','rime']]){
+  const s=launch(m);unlock(m,s);
+  assert.equal(s.debriefed,false);
+  for(const id of order){
+   enter(m,s,'depot');near(s,m.AREAS.moon.pad);m.travel(s,id);
+   if(id==='rime'){enter(m,s,'survey');enter(m,s,'claim')}
+   else{near(s,s.enemy);for(let i=0;i<3;i++){m.fire(s);for(let j=0;j<4;j++)m.step(s,.1,0,0)}enter(m,s,'vault')}
+   assert.equal(s.debriefed,false);near(s,m.AREAS[id].pad);m.interact(s);
+   assert.equal(s.debriefed,false);
+  }
+  assert.match(m.objective(s),/file your expedition report/);
+  assert.equal(m.restore({...m.checkpoint(s),claimed:false,debriefed:true}),null);
+  const old=m.checkpoint(s);delete old.debriefed;assert.equal(m.restore(old).debriefed,false);
+  enter(m,s,'depot');assert.equal(s.debriefed,true);assert.match(m.objective(s),/Expedition complete/);
+  assert.match(m.missionSummary(s),/RIME IX: CLAIMED.*VANDAL: CACHE RECOVERED.*DEBRIEF: COMPLETE/);
+  assert.equal(m.restore(m.checkpoint(s)).debriefed,true);
+  const done=m.checkpoint(s);enter(m,s,'depot');assert.deepEqual(m.checkpoint(s),done);
+  near(s,m.AREAS.moon.pad);m.travel(s,'rime');assert.equal(s.debriefed,true);assert.equal(m.restore(m.checkpoint(s)).debriefed,true);
+ }
+});
