@@ -194,3 +194,27 @@ test('fighter GLBs carry every action, textured materials and a hideable Ascenda
     if (asc.primitives.length > 1) assert.match(arena, /ascParts\.push/);
   }
 });
+
+test('Archive preserves target and warning through snapshot/restore', async () => {
+  const [sim] = await mods;
+  const arc = await load('assets/nexus-convergence/archive-stage.js');
+  const s = fight(sim,{layout:arc.ARCHIVE,training:true});
+  const [a,b]=s.fighters;
+  Object.assign(a,{x:0,z:0,facing:Math.PI/2}); Object.assign(b,{x:1.5,z:0,facing:-Math.PI/2});
+  run(sim,s,120,(_,i)=>({light:i===0}));
+  assert.ok(s.sentinel.hitSerial>0,'a real light hit was credited');
+  assert.equal(s.sentinel.target,0);
+  const snap=sim.snapshot(s), copy=sim.restore(snap);
+  assert.equal(copy.layout.id,'the-archive');
+  assert.equal(sim.hashState(copy),sim.hashState(s));
+  const changed=sim.restore(snap); changed.sentinel.target=1;
+  assert.notEqual(sim.hashState(changed),sim.hashState(s));
+  assert.ok(s.sentinel.warning>0 && s.sentinel.warning<=arc.config.WARN);
+  const trace=[];
+  while(s.sentinel.warning>0){sim.step(s,[{mx:-1},idle]);sim.step(copy,[{mx:-1},idle]);trace.push(...s.events);}
+  assert.equal(sim.hashState(copy),sim.hashState(s));
+  const strike=trace.find(e=>e.type==='archive-strike');
+  assert.equal(strike.dodged,true);
+  assert.equal(strike.target,0);
+  assert.equal(a.hp,sim.FIGHTERS[a.char].hp);
+});
