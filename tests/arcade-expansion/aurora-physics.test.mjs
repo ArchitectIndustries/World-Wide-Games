@@ -159,4 +159,32 @@ function run(s, seconds, controls = [null, null]) { for (let i = 0; i < Math.cei
     'solo CPU recovery is disabled for two-player mode');
 }
 
+// A neutral release must not score without real inward paddle contact.
+{
+  let noContact = 0;
+  for (const x of [50,100,180,222,250,300,350,378,420,500,550])
+    for (const lastHit of [-1,0,1]) for (const vx of [-3,0,3]) for (const vy of [-3,0,3]) {
+      const s = playing(); Object.assign(s.puck,{x,y:430,vx,vy,lastHit});
+      run(s,10);
+      if (s.strikes === 0) {
+        noContact++;
+        check(s.points.every(p=>p===0), 'neutral release cannot score without contact');
+      }
+    }
+  check(noContact > 100, 'substantial no-contact coverage');
+  for (const player of [0,1]) {
+    const s = playing();
+    Object.assign(s.puck,{x:250,y:430,vx:0,vy:0,lastHit:1-player});
+    run(s,1);
+    check(s.puck.neutralRelease===true,'release disarms goals');
+    const pad=s.paddles[player];
+    Object.assign(pad,{x:250,y:player===0?650:210});
+    Object.assign(s.puck,{x:250,y:player===0?600:260,vx:0,vy:player===0?400:-400});
+    run(s,.04);
+    check(s.strikes===1 && !s.puck.neutralRelease,'real inward paddle contact rearms scoring');
+    run(s,3);
+    check(s.points[player]===1,'rearmed puck can score a legitimate goal');
+  }
+}
+
 console.log(`Aurora Hockey physics: ${assertions} assertions passed.`);
