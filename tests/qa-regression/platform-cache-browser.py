@@ -118,9 +118,129 @@ def check_ui(browser):
             assert not errors,errors
     print("PASS Space Pirate launch, movement, pause, checkpoint resume and fuel/reserve gates",flush=True)
 
+
+# Seed only the existing moon checkpoint; all frontier interactions below are
+# genuine keyboard / Chromium touch inputs and real game/render/save code.
+# A bounded synthetic RAF clock removes dependence on software GPU throughput.
+def check_frontier(browser, mobile=False):
+    import hashlib
+    viewport={"width":390,"height":844} if mobile else {"width":1000,"height":740}
+    with browser.new_context(service_workers="block",viewport=viewport,
+                             is_mobile=mobile,has_touch=mobile,device_scale_factor=1,
+                             reduced_motion="reduce") as ctx:
+        p=ctx.new_page()
+        errors=[]
+        p.on("pageerror",lambda e:errors.append(str(e)))
+        p.on("response",lambda r:errors.append("HTTP "+str(r.status)+" "+r.url) if r.status>=400 else None)
+        p.add_init_script("""(() => {
+          let t=performance.now(), id=0; const callbacks=new Map();
+          requestAnimationFrame=fn=>{callbacks.set(++id,fn);return id};
+          cancelAnimationFrame=id=>callbacks.delete(id);
+          window.frontierFrames=n=>{for(let i=0;i<n;i++){
+            t+=100; const frame=[...callbacks.values()];callbacks.clear();
+            frame.forEach(fn=>fn(t));
+          }};
+        })()""")
+        p.goto(GAME,wait_until="load")
+        p.wait_for_function("()=>document.querySelector('#renderer').textContent!=='INITIALIZING'",timeout=30000)
+        load_fixture(p,"moon")
+        cdp=ctx.new_cdp_session(p) if mobile else None
+        def tick(n=1):
+            p.evaluate("n=>window.frontierFrames(n)",n)
+        def click(selector):
+            if mobile: p.locator(selector).tap()
+            else: p.locator(selector).click()
+            tick()
+        def move(direction,n):
+            if not n:return
+            key={"up":"ArrowUp","down":"ArrowDown","left":"ArrowLeft","right":"ArrowRight"}[direction]
+            if mobile:
+                b=p.locator('[data-dir="'+direction+'"]').bounding_box()
+                assert b
+                cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":b["x"]+b["width"]/2,"y":b["y"]+b["height"]/2}]})
+            else:p.keyboard.down(key)
+            try:tick(n)
+            finally:
+                if mobile:cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+                else:p.keyboard.up(key)
+        def action(selector,key):
+            if mobile:click(selector)
+            else:p.keyboard.press(key);tick()
+        def saved():
+            return p.evaluate("key=>JSON.parse(localStorage.getItem(key))",KEY)
+        pos=[0,13]
+        def walk(x,z):
+            for i,target in enumerate((x,z)):
+                delta=target-pos[i];n=round(abs(delta)/.72)
+                move(("right" if delta>0 else "left") if i==0 else ("down" if delta>0 else "up"),n)
+                pos[i]+=n*.72*(1 if delta>0 else -1)
+        def use():
+            action("#act","e")
+        def fire():
+            action("#fire","Space")
+            tick(5)
+        def refuel():
+            walk(8,-15);use()
+            expect(p.locator("#fuel")).to_have_text("20 / 20")
+        def flight(id):
+            walk(0,13)
+            expect(p.locator("#flight")).to_be_visible()
+            click("#"+id);pos[:]=[0,13]
+        def return_moon():
+            walk(0,13);use();pos[:]=[0,13]
+            expect(p.locator("#location")).to_contain_text("SELENE")
+        tick(2)
+        assert p.locator("#menu").is_hidden()
+        click("#rime")
+        expect(p.locator("#location")).to_contain_text("RIME IX")
+        expect(p.locator("#inventory")).to_contain_text("THERMAL SHELTER")
+        walk(-10,-8)
+        expect(p.locator("#inventory")).to_contain_text("COLD EXPOSURE")
+        assert int(p.locator("#health").inner_text().rstrip("%"))<100
+        use()
+        assert saved()["surveyed"]
+        tick(55)
+        expect(p.locator("#health")).to_have_text("100%")
+        expect(p.locator("#inventory")).to_contain_text("survey")
+        walk(9,-13);use()
+        assert saved()["claimed"]
+        image=p.locator("#view").screenshot()
+        print("Rime claim frame SHA256",hashlib.sha256(image).hexdigest(),flush=True)
+        if mobile:
+            # Intentional environmental defeat tests real recovery, not a state injection.
+            tick(100);pos[:]=[0,13]
+            expect(p.locator("#health")).to_have_text("100%")
+            assert saved()["claimed"] and saved()["fuel"]==13
+        else:
+            walk(-10,-8);tick(55)
+            expect(p.locator("#health")).to_have_text("100%")
+        return_moon()
+        expect(p.locator("#fuel")).to_have_text("6 / 20")
+        refuel();flight("vandal")
+        expect(p.locator("#location")).to_contain_text("VANDAL REACH")
+        walk(0,0)
+        for _ in range(3):fire()
+        assert saved()["vandalDefeated"],saved()
+        walk(9,-12);use()
+        assert saved()["raided"]
+        return_moon()
+        expect(p.locator("#fuel")).to_have_text("2 / 20")
+        refuel()
+        assert saved()["debriefed"]
+        expect(p.locator("#objective")).to_contain_text("Expedition complete")
+        click("#pause")
+        p.reload(wait_until="load")
+        click("#resume")
+        expect(p.locator("#objective")).to_contain_text("Expedition complete")
+        assert saved()["claimed"] and saved()["raided"] and saved()["debriefed"]
+        assert not errors,errors
+        print("PASS Space Pirate moon-fixture frontier route, Rime claim/shelter, Vandal combat/cache, debrief/reload; "+("touch" if mobile else "keyboard"),flush=True)
+
 if __name__=="__main__":
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True,executable_path=os.getenv("CHROME_BIN"),args=["--enable-unsafe-swiftshader","--use-angle=swiftshader"])
         check_cache(browser)
         check_ui(browser)
+        check_frontier(browser)
+        check_frontier(browser, mobile=True)
         browser.close()
