@@ -21,7 +21,16 @@ export function thermalShelters(s){
  return s.surveyed?[AREAS.rime.pad,AREAS.rime.nodes.find(n=>n.kind==='survey')]:[AREAS.rime.pad];
 }
 export function thermalSheltered(s){return thermalShelters(s).some(p=>distance(s.player,p)<=THERMAL_RADIUS)}
-export function thermalStatus(s){return s.area!=='rime'?'':thermalSheltered(s)?'THERMAL SHELTER · suit recovering':'COLD EXPOSURE · seek a blue shelter'}
+// A straight-line retreat estimate is a survival decision aid, not an auto-route.
+export function thermalStatus(s){
+ if(s.area!=='rime')return '';
+ const nearest=thermalShelters(s).map(p=>({p,d:distance(s.player,p)})).sort((a,b)=>a.d-b.d)[0];
+ const label=nearest.p.kind==='pad'?'ship':'survey';
+ if(nearest.d<=THERMAL_RADIUS)return 'THERMAL SHELTER · '+label+' · suit recovering';
+ const remaining=Math.max(0,Math.floor(s.health/COLD_RATE));
+ const retreat=Math.ceil((nearest.d-THERMAL_RADIUS)/7.2);
+ return 'COLD EXPOSURE · '+remaining+'s suit · '+label+' shelter '+Math.ceil(nearest.d-THERMAL_RADIUS)+'m'+(retreat>=remaining?' · CRITICAL: retreat now':'');
+}
 const ALL_RESOURCES=AREAS.home.nodes.map(n=>n.id);
 const AREA_IDS=Object.keys(AREAS);
 const status=(s,text)=>{s.notice=text;return true};
