@@ -14,7 +14,7 @@ import math
 import bpy
 import bmesh
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 import rig_generated as RG
 
@@ -142,11 +142,19 @@ def lowpoly(hd_name, name, tris, tex, voxel=.006, bake_size=2048):
     return obj
 
 
-def weapon_mask(obj, axis_xy=None, bands=(), axis='z', polyline=None, r=.05):
+def weapon_mask(obj, axis_xy=None, bands=(), axis='z', polyline=None, r=.05, box=None, spheres=None):
     """Vertices of a prop. Straight props (staff): within a per-band radius of a line along z,
-    bands = [(z_lo, z_hi, radius[, x_max])]. Curved props (katana): within r of a polyline."""
+    bands = [(z_lo, z_hi, radius[, x_max])]. Curved props (katana): within r of a polyline.
+    Compact props (guns, drones, shards): inside box = (min_xyz, max_xyz) or any of spheres = [(c, r)]."""
     co = _np_co(obj.data)
     m = np.zeros(len(co), bool)
+    if box is not None:
+        lo, hi = np.array(box[0]), np.array(box[1])
+        return np.all((co >= lo) & (co <= hi), axis=1)
+    if spheres is not None:
+        for c, rad in spheres:
+            m |= np.linalg.norm(co - np.array(c), axis=1) < rad
+        return m
     if polyline is not None:
         P = np.array(polyline, dtype=np.float32)
         for a, b in zip(P[:-1], P[1:]):
@@ -244,6 +252,51 @@ def carry_skinned(src_blend, src_obj, src_rig, rig, name):
     return obj
 
 
+def make_aura(rig, name, color, strength=4.0):
+    """Ascendant-form aura for fighters without a procedural build: a crown halo on the head bone and
+    two counter-tilted energy rings on the hips, in the fighter's colour. Hidden until Ascendant."""
+    bm = bmesh.new()
+    dl = bm.verts.layers.deform.verify()
+    groups = {}
+
+    def ring(bone, centre, radius, minor, tilt, seg=48):
+        gi = groups.setdefault(bone, len(groups))
+        res = bmesh.ops.create_circle(bm, cap_ends=False, segments=seg, radius=radius)
+        vs = res['verts']
+        geom = bmesh.ops.extrude_edge_only(bm, edges=list({e for v in vs for e in v.link_edges}))
+        new = [g for g in geom['geom'] if isinstance(g, bmesh.types.BMVert)]
+        for v in new:
+            v.co = v.co * ((radius + minor) / radius)
+        R = Matrix.Rotation(math.radians(tilt), 4, 'X')
+        for v in vs + new:
+            v.co = R @ v.co + Vector(centre)
+            v[dl][gi] = 1.0
+
+    head = rig.data.bones['head']
+    hips = rig.data.bones['hips']
+    ring('head', head.tail_local + Vector((0, .06, .02)), .2, .03, 70)
+    ring('hips', hips.head_local, .5, .025, 8)
+    ring('hips', hips.head_local + Vector((0, 0, -.06)), .6, .018, -10)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(obj)
+    for bone in sorted(groups, key=groups.get):
+        obj.vertex_groups.new(name=bone)
+    mat = bpy.data.materials.new(name + '_Glow')
+    mat.use_nodes = True
+    bs = mat.node_tree.nodes['Principled BSDF']
+    bs.inputs['Base Color'].default_value = (*color, 1)
+    bs.inputs['Emission Color'].default_value = (*color, 1)
+    bs.inputs['Emission Strength'].default_value = strength
+    me.materials.append(mat)
+    obj.parent = rig
+    m = obj.modifiers.new('Armature', 'ARMATURE')
+    m.object = rig
+    return obj
+
+
 def purge_actions():
     for a in list(bpy.data.actions):
         bpy.data.actions.remove(a)
@@ -333,16 +386,22 @@ def build(key, src_dir, out_path):
                 coll.remove(d)
     body = lowpoly(C['hd'], C['name'] + '_LP', C['tris'], C['tex'])
     rig = RG.build_rig(C['name'], C['J'], C['extra'])
-    # props are placed by mask, never by proximity: keep the weapon out of the distance solve
-    how, unweighted = RG.skin(body, rig, tuple(C['non_deform']) + ('weapon',))
+    held = C.get('held', [('weapon', C['weapon'])] if 'weapon' in C else [])
+    # props are placed by mask, never by proximity: keep them out of the distance solve
+    how, unweighted = RG.skin(body, rig, tuple(C['non_deform']) + tuple(b for b, _ in held))
     smooth_weights(body)
-    rig.data.bones['weapon'].use_deform = True
-    wmask, ncut = split_at_mask(body, weapon_mask(body, **C['weapon']))
-    nw = force_bone(body, wmask, 'weapon')
-    src = src_dir + '\\' + C['src']
-    asc = carry_skinned(src, C['name'] + '_Ascendant', C['name'] + '_Rig', rig, C['name'] + '_Ascendant')
-    asc['nexus_role'] = 'ascendant'
-    props = RG.carry_props(src, C['name'], rig, bones=C['props'], name=C['name'] + '_Artifacts') if C.get('props') else None
+    nw = 0
+    for bone, spec in held:
+        rig.data.bones[bone].use_deform = True
+        wmask, ncut = split_at_mask(body, weapon_mask(body, **spec))
+        nw += force_bone(body, wmask, bone)
+    src = src_dir + '\\' + C['src'] if C.get('src') else None
+    asc = carry_skinned(src, C['name'] + '_Ascendant', C['name'] + '_Rig', rig, C['name'] + '_Ascendant') if src else None
+    if not asc and C.get('aura'):
+        asc = make_aura(rig, C['name'] + '_Ascendant', C['aura'])
+    if asc:
+        asc['nexus_role'] = 'ascendant'
+    props = RG.carry_props(src, C['name'], rig, bones=C['props'], name=C['name'] + '_Artifacts') if src and C.get('props') else None
     for coll in (bpy.data.meshes, bpy.data.armatures):
         for d in list(coll):
             if d.users == 0:
@@ -354,7 +413,7 @@ def build(key, src_dir, out_path):
     purge_actions()
     anim = importlib.import_module(C['anim'])
     importlib.reload(anim)
-    ACT = anim.add_actions(rig)
+    ACT = anim.add_actions(rig, key) if C.get('anim_keyed') else anim.add_actions(rig)
     rig.animation_data_create()
     rig.animation_data.action = None
     for act in ACT:
@@ -365,7 +424,7 @@ def build(key, src_dir, out_path):
     rig['nexus_fighter'] = key
     rig['nexus_source'] = 'trellis2'
     rig['nexus_actions'] = ','.join(a.name for a in ACT)
-    objs = [rig, body, asc] + ([props] if props else [])
+    objs = [rig, body] + [o for o in (asc, props) if o]
     export(out_path, objs)
     body.data.calc_loop_triangles()
     return dict(skin=how, unweighted=unweighted, weapon_verts=nw, actions=len(ACT),
