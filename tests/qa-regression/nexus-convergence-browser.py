@@ -24,6 +24,34 @@ with sync_playwright() as pw:
     try:
         p.wait_for_function("start=>{const f=window.__nexusArena.s.fighters[0];return Math.hypot(f.x-start[0],f.z-start[1])>.15}",arg=start,timeout=10000)
     finally:p.keyboard.up("d")
+    # Exercise real combat state, not merely locomotion. A fixture places both
+    # fighters on flat ground in range; all attacks enter via browser key/pad input.
+    def ready_fighter():
+        p.wait_for_function("()=>['idle','run','guard'].includes(window.__nexusArena.s.fighters[0].state)",timeout=15000)
+    p.evaluate("""() => {
+       const [a,b]=window.__nexusArena.s.fighters;
+       Object.assign(a,{x:0,z:0,y:0,vx:0,vz:0,vy:0,grounded:true,facing:Math.PI/2});
+       Object.assign(b,{x:1.5,z:0,y:0,vx:0,vz:0,vy:0,grounded:true,facing:-Math.PI/2});
+    }""")
+    ready_fighter()
+    hp=p.evaluate("()=>window.__nexusArena.s.fighters[1].hp")
+    p.keyboard.press("f")
+    p.wait_for_function("hp=>window.__nexusArena.s.fighters[1].hp<hp",arg=hp,timeout=10000)
+    ready_fighter()
+    p.keyboard.press("g")
+    p.wait_for_function("()=>window.__nexusArena.s.fighters[0].move==='H' && window.__nexusArena.s.fighters[0].state==='attack'",timeout=10000)
+    ready_fighter()
+    p.keyboard.press("h")
+    p.wait_for_function("()=>window.__nexusArena.s.fighters[0].move==='S' && window.__nexusArena.s.fighters[0].state==='attack'",timeout=10000)
+    ready_fighter()
+    p.keyboard.down("u")
+    p.wait_for_function("()=>window.__nexusArena.s.fighters[0].state==='guard'",timeout=10000)
+    p.keyboard.up("u")
+    ready_fighter()
+    p.keyboard.press("Space")
+    p.wait_for_function("()=>window.__nexusArena.s.fighters[0].y>.1",timeout=10000)
+    ready_fighter()
+    print("PASS Convergence keyboard: short tap damage, heavy, special, guard and jump",flush=True)
     # Standard controller in a non-zero browser slot. User activation is provided by the page click.
     p.evaluate("""() => {
       const pad={index:3,mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
@@ -32,6 +60,21 @@ with sync_playwright() as pw:
     }""")
     expect(p.locator("#padHud")).to_contain_text("1 controller detected",timeout=10000)
     p.wait_for_timeout(300)
+    # Test an attack from the controller on the same real simulation.
+    ready_fighter()
+    p.evaluate("()=>window.testPad.buttons[2]={pressed:true,value:1}")
+    p.wait_for_function("()=>window.__nexusArena.s.fighters[0].state==='attack' && window.__nexusArena.s.fighters[0].move==='L1'",timeout=10000)
+    p.evaluate("()=>window.testPad.buttons[2]={pressed:false,value:0}")
+    ready_fighter()
+    p.evaluate("()=>window.testPad.buttons[3]={pressed:true,value:1}")
+    p.wait_for_function("()=>window.__nexusArena.s.fighters[0].state==='attack' && window.__nexusArena.s.fighters[0].move==='H'",timeout=10000)
+    p.evaluate("()=>window.testPad.buttons[3]={pressed:false,value:0}")
+    ready_fighter()
+    p.evaluate("()=>window.testPad.buttons[6]={pressed:true,value:1}")
+    p.wait_for_function("()=>window.__nexusArena.s.fighters[0].state==='guard'",timeout=10000)
+    p.evaluate("()=>window.testPad.buttons[6]={pressed:false,value:0}")
+    ready_fighter()
+    print("PASS Convergence controller: light, heavy and guard",flush=True)
     xy=p.evaluate("()=>{const f=window.__nexusArena.s.fighters[0];return [f.x,f.z]}")
     p.evaluate("()=>window.testPad.axes[1]=-.9")
     p.wait_for_function("xy=>{const f=window.__nexusArena.s.fighters[0];return Math.hypot(f.x-xy[0],f.z-xy[1])>.15}",arg=xy,timeout=10000)
@@ -55,8 +98,9 @@ with sync_playwright() as pw:
     p.locator("#quitBtn").click()
     expect(p.locator("#select")).to_be_visible()
     assert p.evaluate("()=>window.__nexusArena===null")
-    expect(p.locator("#padStatus")).to_contain_text("controller detected")
-    p.wait_for_timeout(250)
+    expect(p.locator("#padStatus")).to_contain_text("ready",timeout=10000)
+    assert p.evaluate("()=>document.hasFocus()")
+    assert p.evaluate("()=>document.activeElement.id")== "start"
     p.evaluate("()=>window.testPad.buttons[9]={pressed:true,value:1}")
     expect(p.locator("#game")).to_be_visible(timeout=30000)
     p.evaluate("()=>window.testPad.buttons[9]={pressed:false,value:0}")

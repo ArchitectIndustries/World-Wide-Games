@@ -1314,7 +1314,7 @@ window.WWG_GAMES.push({
   ],
   "accent": "#9ce3cd",
   "controls": [
-    "P1: WASD move freely; Space jump; J light, K heavy, L special, I grab/throw, Shift dash, U guard, Q ascend/ultimate. Solo also supports arrow movement.",
+    "P1: WASD move freely; Space jump; J/F light, K/G heavy, L/H special, I/T grab/throw, Shift/E dash, U/R guard, Q/B ascend/ultimate. Solo also supports arrow movement.",
     "P2: arrows move, Numpad 0 jump, 1 light, 2 heavy, 3 special, 4 grab/throw, 5 dash, 6 guard, Enter ascend. Touch joystick and action buttons supported.",
     "Standard gamepad: left stick/D-pad moves, A/Cross jumps, X/Square light, Y/Triangle heavy, B/Circle grab/throw, LB special, RB dash, LT guard, RT ascend. Start/Options pause/resume; menus use stick/D-pad, A confirm, LB/RB option changes, Start fight.",
     "Connect via USB or Bluetooth, press a button while the game is focused, release controls to activate. Local 2-player supports two standard controllers. Legacy Classic remains available from the game."

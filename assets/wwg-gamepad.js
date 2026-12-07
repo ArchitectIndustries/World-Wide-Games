@@ -2,7 +2,8 @@
 window.TPC_GAMEPAD=(function controller(){
  const finite=v=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
  const btn=(p,i)=>!!(p.buttons?.[i]?.pressed||p.buttons?.[i]?.value>.55);
- function connected(nav){try{return Array.from(nav?.getGamepads?.()||[]).filter(p=>p&&p.connected!==false&&p.mapping==='standard'&&Number.isInteger(p.index)).sort((a,b)=>a.index-b.index);}catch{return [];}}
+ function available(nav){try{return Array.from(nav?.getGamepads?.()||[]).filter(p=>p&&p.connected!==false&&Number.isInteger(p.index)).sort((a,b)=>a.index-b.index);}catch{return [];}}
+ function connected(nav,compatible=false){return available(nav).filter(p=>p.mapping==='standard'||(compatible&&p.mapping===''&&p.axes?.length>=2&&p.buttons?.length>=16));}
  function sample(p){let x=finite(p.axes?.[0]),y=finite(p.axes?.[1]),mag=Math.hypot(x,y);if(mag<.22)x=y=0;else{const scale=Math.min(1,(mag-.22)/.78)/mag;x*=scale;y*=scale;}const dx=Number(btn(p,15))-Number(btn(p,14)),dy=Number(btn(p,13))-Number(btn(p,12));if(dx||dy){x=dx;y=dy;}const m=Math.hypot(x,y);if(m>1){x/=m;y/=m;}const buttons=Array.from({length:17},(_,i)=>btn(p,i));return {mx:x,mz:-y,buttons,neutral:!x&&!y&&!buttons.some(Boolean)};}
  const empty=()=>({mx:0,mz:0,buttons:Array(17).fill(false),pressed:Array(17).fill(false),ready:false,connected:false});
  function slots(count=2){const ids=Array(count).fill(null),blocked=new Set(),prev=new Map();function clear(){for(const id of ids)if(id!==null)blocked.add(id);prev.clear();}
@@ -15,5 +16,5 @@ window.TPC_GAMEPAD=(function controller(){
  function advertised(g){return g?.gamepad===true||(g?.controls||[]).some(s=>/\bgamepads?\b|\b(?:standard|connected|physical|wireless|xbox|playstation) controllers?\b|\bcontroller support\b/i.test(s));}
  // One-player native adapter: discrete direction changes and continuous axes.
  function reader(nav,focus=()=>true){const bank=slots(1);let last='';return {clear(){bank.clear();last='';},poll(){const p=bank.read(connected(nav),focus())[0];const dir=!p.ready?'':Math.abs(p.mx)>Math.abs(p.mz)&&Math.abs(p.mx)>.4?(p.mx<0?'left':'right'):Math.abs(p.mz)>.4?(p.mz>0?'up':'down'):'';const directionPressed=dir&&dir!==last?dir:'';last=dir;return {...p,dir,directionPressed};}};}
- return {connected,sample,slots,actions,combine,advertised,reader};
+ return {available,connected,sample,slots,actions,combine,advertised,reader};
 })();
