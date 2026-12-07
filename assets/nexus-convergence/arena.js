@@ -15,7 +15,7 @@ const ROSTER = Object.keys(FIGHTERS);
 const pick = (v, d) => (FIGHTERS[v] ? v : d);
 const picks = [pick(params.get('p1'), 'arcanon'), pick(params.get('p2'), 'raijin-kade')];
 const reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches;
-if (reducedPref) $('motion').value = 'reduced';
+if (reducedPref || params.get('motion')==='reduce') $('motion').value = 'reduced';
 if (params.get('mode')) $('mode').value = params.get('mode');
 if (params.get('quality')) $('quality').value = params.get('quality');
 
@@ -344,6 +344,35 @@ const SFX = {
 
 // ------------------------------------------------------------------ input (keyboard, gamepads, touch)
 const keys = new Set();
+const GP=window.TPC_GAMEPAD, padSlots=GP.slots(2);
+let padState=padSlots.read([]),menuIndex=0,menuDir=0,focusLost=false;
+function resetInputs(){keys.clear();padSlots.clear();for(const k of Object.keys(touchState))touchState[k]=k==='mx'||k==='mz'?0:false;for(const b of document.querySelectorAll('.btns button.on'))b.classList.remove('on');const knob=$('stick')?.querySelector('i');if(knob)knob.style.transform='';}
+function suspend(){focusLost=true;resetInputs();if(game&&!game.paused&&game.s.phase!=='matchEnd')togglePause();}
+function pollControllers(){
+ const active=!document.hidden&&!focusLost&&document.hasFocus();
+ padState=padSlots.read(GP.connected(navigator),active);
+ const count=padState.filter(p=>p.connected).length,ready=padState.filter(p=>p.ready).length;
+ const msg=count?count+' controller'+(count===1?'':'s')+' detected · '+(ready===count?'ready':'release sticks and buttons to activate'):'Connect an Xbox / PlayStation or standard USB/Bluetooth controller, then press a button.';
+ for(const id of ['padStatus','padHud'])if($(id).textContent!==msg)$(id).textContent=msg;
+ if(!active)return;
+ const p=padState[0];if(!p?.ready){menuDir=0;return;}
+ const press=i=>p.pressed[i];
+ if(game){
+   if(game.s.phase==='matchEnd'){if(press(0)||press(9))$('rematch').click();else if(press(1))stop();return;}
+   if(press(9)){togglePause();return;}
+   if(game.paused){if(press(0))togglePause();else if(press(1))stop();}return;
+ }
+ const items=[...document.querySelectorAll('#select .roster button, #select select, #select #start, #select a.ghost')].filter(el=>!el.disabled);
+ if(!items.length)return;
+ const focused=items.indexOf(document.activeElement);if(focused>=0)menuIndex=focused;
+ const dir=p.mz>.5||p.mx<-.5?-1:p.mz<-.5||p.mx>.5?1:0;
+ if(dir&&dir!==menuDir){menuIndex=(menuIndex+dir+items.length)%items.length;items[menuIndex].focus({preventScroll:false});}menuDir=dir;
+ if(press(0)){const item=items[menuIndex];if(item?.tagName==='SELECT'){item.selectedIndex=(item.selectedIndex+1)%item.options.length;item.dispatchEvent(new Event('change',{bubbles:true}));}else item?.click();}
+ if(press(4)||press(5)){const item=document.activeElement;if(item?.tagName==='SELECT'){item.selectedIndex=(item.selectedIndex+(press(5)?1:-1)+item.options.length)%item.options.length;item.dispatchEvent(new Event('change',{bubbles:true}));}}
+ if(press(9)&&!$('start').disabled)$('start').click();
+ if(press(1))$('start').focus();
+}
+function controllerLoop(){pollControllers();requestAnimationFrame(controllerLoop);}
 addEventListener('keydown', (e) => {
   if (!game) return;
   if (['Escape', 'KeyP'].includes(e.code)) { if(!e.repeat)togglePause(); e.preventDefault(); return; }
@@ -352,7 +381,7 @@ addEventListener('keydown', (e) => {
   if (/Arrow|Space|Numpad|Shift/.test(e.code)) e.preventDefault();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
+addEventListener('blur', suspend);addEventListener('focus',()=>{focusLost=false;resetInputs();});document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();else{focusLost=false;resetInputs();}});
 const KEYMAP = [
   {up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['Space'], light: ['KeyJ'], heavy: ['KeyK'], special: ['KeyL'], interact: ['KeyI'], dash: ['ShiftLeft'], guard: ['KeyU'], ascend: ['KeyQ']},
   {up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['Numpad0', 'ControlRight'], light: ['Numpad1'], heavy: ['Numpad2'], special: ['Numpad3'], interact: ['Numpad4'], dash: ['Numpad5', 'ShiftRight'], guard: ['Numpad6'], ascend: ['NumpadEnter', 'Enter']},
@@ -364,15 +393,7 @@ function readHuman(slot, solo) {
   const any = (name) => k(map[name]) || (alt && k(alt[name]));
   const out = {mx: (any('right') ? 1 : 0) - (any('left') ? 1 : 0), mz: (any('up') ? 1 : 0) - (any('down') ? 1 : 0)};
   for (const b of ['jump', 'light', 'heavy', 'special', 'interact', 'dash', 'guard', 'ascend']) out[b] = any(b);
-  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
-  const pad = pads[slot];
-  if (pad) {
-    const dz = 0.22, ax = pad.axes[0] || 0, ay = pad.axes[1] || 0;
-    if (Math.hypot(ax, ay) > dz) { out.mx = ax; out.mz = -ay; }
-    const bt = (i) => pad.buttons[i] && pad.buttons[i].pressed;
-    if (bt(14)) out.mx = -1; if (bt(15)) out.mx = 1; if (bt(12)) out.mz = 1; if (bt(13)) out.mz = -1;
-    out.jump ||= bt(0); out.interact ||= bt(1); out.light ||= bt(2); out.heavy ||= bt(3); out.special ||= bt(4); out.dash ||= bt(5); out.guard ||= bt(6); out.ascend ||= bt(7);
-  }
+  window.TPC_GAMEPAD.combine(out, padState[slot]);
   if (slot === 0) {
     if (touchState.mx || touchState.mz) { out.mx = touchState.mx; out.mz = touchState.mz; }
     for (const b of ['jump', 'light', 'heavy', 'special', 'interact', 'dash', 'guard', 'ascend']) out[b] ||= !!touchState[b];
@@ -394,7 +415,7 @@ function setupTouch() {
   stick.addEventListener('pointerdown', (e) => { id = e.pointerId; stick.setPointerCapture(id); move(e); });
   stick.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
   const end = () => { id = null; touchState.mx = touchState.mz = 0; knob.style.transform = ''; };
-  stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
+  stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end); stick.addEventListener('lostpointercapture', end);
   for (const b of document.querySelectorAll('.btns button')) {
     const on = (v) => (e) => { touchState[b.dataset.b] = v; b.classList.toggle('on', v); e.preventDefault(); };
     b.addEventListener('pointerdown', on(true)); b.addEventListener('pointerup', on(false)); b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
@@ -405,7 +426,7 @@ function setupTouch() {
 let game = null, frameRequest = 0;
 function start() {
   if(game) return;
-  keys.clear();
+  resetInputs();
   const mode = $('mode').value, level = $('level').value;
   const quality = $('quality').value;
   renderer.shadowMap.enabled = quality === 'high';
@@ -432,7 +453,7 @@ function start() {
 }
 function stop() {
   if (!game) return;
-  cancelAnimationFrame(frameRequest); frameRequest=0; keys.clear();
+  cancelAnimationFrame(frameRequest); frameRequest=0; resetInputs();
   for (const v of game.views) v.dispose();
   for (const m of [...game.props.values(), ...game.frags.values(), ...game.shots.values()]) scene.remove(m);
   game = null; window.__nexusArena = null;
@@ -440,7 +461,7 @@ function stop() {
 }
 function togglePause() {
   if (!game || game.s.phase === 'matchEnd') return;
-  game.paused = !game.paused; keys.clear(); game.acc=0;
+  game.paused = !game.paused; resetInputs(); game.acc=0;
   $('pause').hidden = !game.paused;
   if (!game.paused) { game.last = performance.now(); canvas.focus(); }
 }
@@ -694,5 +715,6 @@ $('rematch').onclick = () => { audio(true); stop(); start(); };
 $('muteBtn').onclick = () => { muted = !muted; $('muteBtn').textContent = muted ? 'Sound off' : 'Sound on'; $('muteBtn').setAttribute('aria-pressed', String(muted)); };
 $('hitboxBtn').onclick = () => { if (game) { game.hitbox = !game.hitbox; $('hitboxBtn').setAttribute('aria-pressed', String(game.hitbox)); } };
 setupTouch();
+requestAnimationFrame(controllerLoop);
 loadAll().catch((e) => { console.error(e); $('loadStatus').textContent = 'Could not load the arena assets.'; });
 if (params.get('autostart')) loadAll().then(start).catch(()=>{});

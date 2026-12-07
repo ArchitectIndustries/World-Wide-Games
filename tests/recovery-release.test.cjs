@@ -82,7 +82,7 @@ test('streamed Space Pirate remains in the release receipt but not the worker in
   assert.ok(release.sha256['games/space-pirate/index.html']);
   assert.ok(release.delivery.precacheBytes<=release.delivery.maxPrecacheBytes);
   assert.equal(games.find(g=>g.id==='cipher-court').version,'1.4');
-  assert.equal(games.find(g=>g.id==='nexus-fighters').version,'4.0');
+  assert.equal(games.find(g=>g.id==='nexus-fighters').version,'5.0');assert.equal(games.find(g=>g.id==='nexus-fighters').path,'games/nexus-fighters/arena.html');assert.ok(games.find(g=>g.id==='nexus-fighters').gamepad);assert.ok(fs.existsSync(path.join(dist,'games/nexus-fighters/index.html')));
 });
 
 test('Convergence GLBs are shipped and excluded from the installation cache',()=>{
