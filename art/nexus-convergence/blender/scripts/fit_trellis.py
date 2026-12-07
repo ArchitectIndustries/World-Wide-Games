@@ -142,7 +142,101 @@ def lowpoly(hd_name, name, tris, tex, voxel=.006, bake_size=2048):
     return obj
 
 
-def weapon_mask(obj, axis_xy=None, bands=(), axis='z', polyline=None, r=.05, box=None, spheres=None):
+def components(me):
+    """Connected-component label per vertex (label propagation over edges)."""
+    e = np.empty(len(me.edges) * 2, np.int64)
+    me.edges.foreach_get('vertices', e)
+    e = e.reshape(-1, 2)
+    lab = np.arange(len(me.vertices))
+    while True:
+        m = np.minimum(lab[e[:, 0]], lab[e[:, 1]])
+        new = lab.copy()
+        np.minimum.at(new, e[:, 0], m)
+        np.minimum.at(new, e[:, 1], m)
+        new = new[new]
+        if np.array_equal(new, lab):
+            return lab
+        lab = new
+
+
+def loose_mask(obj, region, max_verts=400):
+    """Vertices of small floating parts (drones, shards, rings) whose centre lies inside region box."""
+    co = _np_co(obj.data)
+    lab = components(obj.data)
+    u, inv, cnt = np.unique(lab, return_inverse=True, return_counts=True)
+    lo, hi = np.array(region[0]), np.array(region[1])
+    keep = np.zeros(len(u), bool)
+    for i in np.nonzero(cnt <= max_verts)[0]:
+        c = co[inv == i].mean(0)
+        keep[i] = bool(np.all((c >= lo) & (c <= hi)))
+    return keep[inv]
+
+
+def drop_loose(obj, max_verts, keep_regions=()):
+    """Delete small floating fragments that belong to no prop (image-to-3D debris)."""
+    co = _np_co(obj.data)
+    lab = components(obj.data)
+    u, inv, cnt = np.unique(lab, return_inverse=True, return_counts=True)
+    kill = cnt <= max_verts
+    for i in np.nonzero(kill)[0]:
+        c = co[inv == i].mean(0)
+        for lo, hi in keep_regions:
+            if np.all((c >= np.array(lo)) & (c <= np.array(hi))):
+                kill[i] = False
+    bad = kill[inv]
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.verts[i] for i in np.nonzero(bad)[0]], context='VERTS')
+    bm.to_mesh(obj.data)
+    bm.free()
+    return int(bad.sum())
+
+
+def add_glow(obj, colors, strength=3.0, tol=.18, min_v=.45):
+    """TRELLIS bakes light-emitting parts flat into the colour. Build an emission map from the baked
+    colour: texels close in hue to one of the glow colours and bright enough keep their colour, the
+    rest go black. Wired into the material's emission so the glTF carries an emissive texture."""
+    import colorsys
+    mat = obj.data.materials[0]
+    nt = mat.node_tree
+    col = next(n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image.name.endswith('_col')).image
+    w, h = col.size
+    px = np.empty(w * h * 4, np.float32)
+    col.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    rgb = px[:, :3]
+    mx, mn = rgb.max(1), rgb.min(1)
+    v, sat = mx, np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+    r, g, b = rgb[:, 0], rgb[:, 1], rgb[:, 2]
+    d = np.maximum(mx - mn, 1e-6)
+    hue = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) / 6
+    m = np.zeros(len(px), bool)
+    for c in colors:
+        hc = colorsys.rgb_to_hsv(*c)[0]
+        dh = np.abs(hue - hc)
+        dh = np.minimum(dh, 1 - dh)
+        m |= (dh < tol) & (sat > .35) & (v > min_v)
+    out = np.zeros_like(px)
+    out[:, 3] = 1
+    out[m, :3] = rgb[m]
+    im = bpy.data.images.new(obj.name + '_emit', w, h, alpha=False)
+    im.colorspace_settings.name = 'sRGB'
+    im.pixels.foreach_set(out.ravel())
+    im.pack()
+    tn = nt.nodes.new('ShaderNodeTexImage')
+    tn.image = im
+    uv = next(n for n in nt.nodes if n.type == 'TEX_IMAGE' and n.image == col)
+    bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    nt.links.new(tn.outputs[0], bs.inputs['Emission Color'])
+    bs.inputs['Emission Strength'].default_value = strength
+    return float(m.mean())
+
+
+def weapon_mask(obj, axis_xy=None, bands=(), axis='z', polyline=None, r=.05, box=None, spheres=None,
+                loose=None, max_verts=400):
+    if loose is not None:
+        return loose_mask(obj, loose, max_verts)
     """Vertices of a prop. Straight props (staff): within a per-band radius of a line along z,
     bands = [(z_lo, z_hi, radius[, x_max])]. Curved props (katana): within r of a polyline.
     Compact props (guns, drones, shards): inside box = (min_xyz, max_xyz) or any of spheres = [(c, r)]."""
@@ -370,7 +464,164 @@ FIGHTERS = {
                               (-1.20, .072, .233), (-1.50, -.03, .081), (-1.60, -.06, .04)], r=.05),
         props=(),
     ),
+    # ---- the six roster fighters below have no procedural build: no Ascendant to carry, an aura is made
+    # instead. Coordinates are measured in the normalised TRELLIS frame; 'center' (pelvis x, y) is
+    # subtracted before rigging so every rig stands on the vertical axis like the animation specs expect.
+    'aegis-9': dict(
+        hd='aegis-9_HD', name='Aegis9', anim='anim_roster', anim_keyed=True, tris=26000, tex=1024,
+        center=(.12, -.05),
+        J={
+            'pelvis': (.12, -.05, 1.02), 'spine': (.12, -.06, 1.22), 'chest': (.13, -.08, 1.45),
+            'neck': (.13, -.12, 1.70), 'head': (.13, -.15, 1.80), 'crown': (.13, -.15, 2.05),
+            'shoulder.L': (.48, -.10, 1.62), 'elbow.L': (.72, -.25, 1.38), 'wrist.L': (.70, -.45, 1.18), 'hand.L': (.68, -.52, 1.12),
+            'shoulder.R': (-.22, -.02, 1.62), 'elbow.R': (-.40, .10, 1.38), 'wrist.R': (-.43, .18, 1.12), 'hand.R': (-.43, .18, 1.02),
+            'hip.L': (.32, -.12, 1.00), 'knee.L': (.48, -.28, .60), 'ankle.L': (.60, -.12, .14), 'toe.L': (.62, -.45, .04),
+            'hip.R': (-.08, .02, 1.00), 'knee.R': (-.18, .10, .58), 'ankle.R': (-.26, .25, .14), 'toe.R': (-.27, .00, .04),
+        },
+        extra={}, non_deform=(), held=[], aura=(.2, .9, 1.0), glow=[(.1, .85, 1.0)],
+    ),
+    'colt-vesper': dict(
+        hd='colt-vesper_HD', name='ColtVesper', anim='anim_roster', anim_keyed=True, tris=26000, tex=1024,
+        center=(.25, .08),
+        J={
+            'pelvis': (.25, .08, 1.04), 'spine': (.26, .07, 1.20), 'chest': (.27, .06, 1.36),
+            'neck': (.28, .07, 1.52), 'head': (.29, .07, 1.60), 'crown': (.29, .07, 1.80),
+            'shoulder.R': (.08, .06, 1.48), 'elbow.R': (-.02, -.10, 1.43), 'wrist.R': (-.10, -.24, 1.44), 'hand.R': (-.15, -.30, 1.44),
+            'shoulder.L': (.46, .08, 1.48), 'elbow.L': (.66, .25, 1.30), 'wrist.L': (.76, .22, 1.45), 'hand.L': (.78, .20, 1.53),
+            'hip.R': (.15, .07, .97), 'knee.R': (-.02, -.06, .55), 'ankle.R': (-.06, -.12, .12), 'toe.R': (-.10, -.35, .03),
+            'hip.L': (.35, .09, .97), 'knee.L': (.50, .15, .55), 'ankle.L': (.55, .20, .12), 'toe.L': (.62, .00, .03),
+        },
+        extra={
+            # two revolvers: right hand levelled forward, left hand raised muzzle-up
+            'weapon': ((-.15, -.30, 1.44), (-.40, -.45, 1.50), 'hand.R', False),
+            'weapon2': ((.78, .20, 1.53), (.80, .18, 1.88), 'hand.L', False),
+            'cape1': ((.25, .20, 1.05), (.25, .38, .78), 'hips', False),
+            'cape2': ((.25, .38, .78), (.25, .56, .52), 'cape1', True),
+            'cape3': ((.25, .56, .52), (.25, .72, .30), 'cape2', True),
+        },
+        non_deform=(),
+        held=[('weapon', dict(box=((-.46, -.52, 1.34), (-.18, -.18, 1.60)))),
+              ('weapon2', dict(box=((.70, .04, 1.60), (.92, .34, 1.95))))],
+        aura=(1.0, .65, .2),
+    ),
+    'hex-volt': dict(
+        hd='hex-volt_HD', name='HexVolt', anim='anim_roster', anim_keyed=True, tris=26000, tex=1024,
+        center=(.28, .28),
+        J={
+            'pelvis': (.28, .28, 1.04), 'spine': (.28, .28, 1.20), 'chest': (.29, .27, 1.36),
+            'neck': (.29, .25, 1.50), 'head': (.29, .24, 1.60), 'crown': (.29, .24, 1.80),
+            'shoulder.R': (.10, .25, 1.45), 'elbow.R': (.02, -.08, 1.28), 'wrist.R': (-.04, -.40, 1.17), 'hand.R': (-.05, -.50, 1.16),
+            'shoulder.L': (.48, .30, 1.45), 'elbow.L': (.56, .45, 1.20), 'wrist.L': (.60, .52, .98), 'hand.L': (.60, .52, .90),
+            'hip.R': (.18, .25, .98), 'knee.R': (.00, -.04, .55), 'ankle.R': (-.06, -.12, .12), 'toe.R': (-.08, -.33, .03),
+            'hip.L': (.38, .32, .98), 'knee.L': (.40, .45, .55), 'ankle.L': (.42, .58, .12), 'toe.L': (.42, .40, .03),
+        },
+        extra={
+            'cape1': ((.28, .42, 1.02), (.28, .58, .75), 'hips', False),
+            'cape2': ((.28, .58, .75), (.28, .75, .50), 'cape1', True),
+            'cape3': ((.28, .75, .50), (.28, .90, .33), 'cape2', True),
+            # the drone floating by his head; artifact2/3 are spare drone slots for the orbit choreography
+            'artifact1': ((-.17, -.06, 1.68), (-.17, -.06, 1.76), 'hips', False),
+            'artifact2': ((.75, .28, 1.70), (.75, .28, 1.78), 'hips', False),
+            'artifact3': ((.28, .70, 1.85), (.28, .70, 1.93), 'hips', False),
+        },
+        non_deform=('artifact2', 'artifact3'),
+        held=[('artifact1', dict(box=((-.38, -.27, 1.54), (.04, .20, 1.92))))],
+        aura=(.2, .8, 1.0), glow=[(.15, .8, 1.0)],
+    ),
+    'embermaw': dict(
+        hd='embermaw_HD', name='Embermaw', anim='anim_roster', anim_keyed=True, tris=28000, tex=1024,
+        center=(-.10, .05),
+        J={
+            'pelvis': (-.10, .05, 1.08), 'spine': (-.10, .05, 1.30), 'chest': (-.12, .05, 1.50),
+            'neck': (-.15, .00, 1.78), 'head': (-.20, -.12, 1.90), 'crown': (-.22, -.20, 2.10),
+            'shoulder.R': (-.40, .00, 1.62), 'elbow.R': (-.70, -.10, 1.38), 'wrist.R': (-.82, -.45, 1.20), 'hand.R': (-.90, -.60, 1.15),
+            'shoulder.L': (.20, .05, 1.62), 'elbow.L': (.42, .15, 1.38), 'wrist.L': (.55, .15, 1.15), 'hand.L': (.60, .10, 1.05),
+            'hip.R': (-.30, .05, 1.00), 'knee.R': (-.58, -.12, .60), 'ankle.R': (-.80, -.20, .15), 'toe.R': (-.82, -.45, .03),
+            'hip.L': (.12, .05, 1.00), 'knee.L': (.24, -.05, .58), 'ankle.L': (.25, .00, .15), 'toe.L': (.30, -.25, .03),
+        },
+        extra={
+            'wing1.L': ((.15, .20, 1.70), (.50, .35, 2.05), 'chest', False),
+            'wing2.L': ((.50, .35, 2.05), (1.15, .80, .90), 'wing1.L', True),
+            'wing1.R': ((-.30, .20, 1.70), (-.62, .35, 1.95), 'chest', False),
+            'wing2.R': ((-.62, .35, 1.95), (-1.25, .70, 1.00), 'wing1.R', True),
+            'tail1': ((-.05, .25, .95), (.10, .70, .60), 'hips', False),
+            'tail2': ((.10, .70, .60), (.40, 1.40, .30), 'tail1', True),
+            'tail3': ((.40, 1.40, .30), (.80, 2.10, .12), 'tail2', True),
+        },
+        non_deform=(), held=[], aura=(1.0, .4, .1), glow=[(1.0, .35, .05)], drop_loose=60,
+    ),
+    'nexis': dict(
+        hd='nexis_HD', name='Nexis', anim='anim_roster', anim_keyed=True, tris=26000, tex=1024,
+        center=(-.02, -.05),
+        J={
+            'pelvis': (-.02, -.05, 1.00), 'spine': (-.02, -.05, 1.20), 'chest': (-.02, -.05, 1.40),
+            'neck': (-.05, -.08, 1.53), 'head': (-.06, -.10, 1.62), 'crown': (-.06, -.10, 1.80),
+            'shoulder.R': (-.14, -.05, 1.48), 'elbow.R': (-.32, -.05, 1.43), 'wrist.R': (-.48, -.08, 1.37), 'hand.R': (-.55, -.10, 1.34),
+            'shoulder.L': (.10, -.05, 1.48), 'elbow.L': (.30, -.05, 1.45), 'wrist.L': (.46, -.08, 1.42), 'hand.L': (.53, -.10, 1.40),
+            'hip.R': (-.08, -.06, .95), 'knee.R': (-.10, -.06, .55), 'ankle.R': (-.08, -.06, .15), 'toe.R': (-.08, -.25, .05),
+            'hip.L': (.04, -.06, .95), 'knee.L': (.06, -.06, .55), 'ankle.L': (.04, -.06, .15), 'toe.L': (.04, -.25, .05),
+        },
+        extra={
+            'artifact1': ((-.65, -.05, 1.16), (-.65, -.05, 1.24), 'hips', False),
+            'artifact2': ((.62, -.05, .96), (.62, -.05, 1.04), 'hips', False),
+            'artifact3': ((.25, -.26, 1.78), (.25, -.26, 1.86), 'hips', False),
+        },
+        non_deform=(),
+        # floating crystal shards, grouped left, right and overhead
+        held=[('artifact1', dict(loose=((-1.0, -.8, .3), (-.28, .8, 1.7)))),
+              ('artifact2', dict(loose=((.28, -.8, .3), (1.0, .8, 1.7)))),
+              ('artifact3', dict(loose=((-1.0, -.8, 1.7), (1.0, .8, 2.2))))],
+        aura=(.45, .4, 1.0), glow=[(.35, .35, 1.0), (.6, .3, 1.0)],
+    ),
+    'xylar-voss': dict(
+        hd='xylar-voss_HD', name='XylarVoss', anim='anim_roster', anim_keyed=True, tris=26000, tex=1024,
+        center=(-.06, .03),
+        J={
+            'pelvis': (-.06, .03, 1.00), 'spine': (-.07, .03, 1.15), 'chest': (-.08, .03, 1.30),
+            'neck': (-.10, .05, 1.42), 'head': (-.10, .03, 1.52), 'crown': (-.12, .05, 1.75),
+            'shoulder.R': (-.25, .05, 1.40), 'elbow.R': (-.43, .10, 1.10), 'wrist.R': (-.48, .00, .85), 'hand.R': (-.50, -.02, .72),
+            'shoulder.L': (.05, .03, 1.40), 'elbow.L': (.20, -.14, 1.22), 'wrist.L': (.22, -.32, 1.42), 'hand.L': (.22, -.38, 1.52),
+            'hip.R': (-.16, .04, .95), 'knee.R': (-.34, .05, .52), 'ankle.R': (-.48, .05, .12), 'toe.R': (-.55, -.12, .03),
+            'hip.L': (.04, .02, .95), 'knee.L': (.38, -.22, .52), 'ankle.L': (.30, -.10, .12), 'toe.L': (.32, -.30, .03),
+        },
+        extra={
+            'tail1': ((.00, .15, .95), (.25, .15, .80), 'hips', False),
+            'tail2': ((.25, .15, .80), (.38, -.15, .65), 'tail1', True),
+            'tail3': ((.38, -.15, .65), (.38, -.40, .40), 'tail2', True),
+            'hair1': ((-.10, .12, 1.72), (-.10, .30, 1.65), 'head', False),
+            'hair2': ((-.10, .30, 1.65), (-.10, .48, 1.50), 'hair1', True),
+            # plasma orb ring held above the raised left hand
+            'artifact1': ((.30, -.22, 1.74), (.30, -.22, 1.84), 'hand.L', False),
+        },
+        non_deform=(),
+        held=[('artifact1', dict(box=((.10, -.48, 1.60), (.64, .14, 2.03))))],
+        aura=(.3, 1.0, .4), glow=[(.25, 1.0, .35)],
+    ),
 }
+
+
+def _shift(C):
+    """Measured coordinates are in the normalised TRELLIS frame; the animation specs expect the
+    pelvis on the vertical axis. Move every measured point by -center (x, y)."""
+    cx, cy = C.get('center', (0, 0))
+    d = Vector((cx, cy, 0))
+    sh = lambda p: tuple(Vector(p) - d)
+    J = {k: sh(v) for k, v in C['J'].items()}
+    extra = {k: (sh(h), sh(t), par, con) for k, (h, t, par, con) in C['extra'].items()}
+    held = []
+    for bone, spec in C.get('held', [('weapon', C['weapon'])] if 'weapon' in C else []):
+        spec = dict(spec)
+        if 'spheres' in spec:
+            spec['spheres'] = [(sh(c), r) for c, r in spec['spheres']]
+        if 'polyline' in spec:
+            spec['polyline'] = [sh(c) for c in spec['polyline']]
+        if 'axis_xy' in spec:
+            spec['axis_xy'] = (spec['axis_xy'][0] - cx, spec['axis_xy'][1] - cy)
+        for k in ('box', 'loose'):
+            if k in spec:
+                spec[k] = (sh(spec[k][0]), sh(spec[k][1]))
+        held.append((bone, spec))
+    return d, J, extra, held
 
 
 def build(key, src_dir, out_path):
@@ -384,9 +635,17 @@ def build(key, src_dir, out_path):
         for d in list(coll):
             if d.users == 0:
                 coll.remove(d)
+    d, J, extra, held = _shift(C)
+    hd = bpy.data.objects[C['hd']]
+    if d.length and not hd.get('nx_centered'):
+        hd.data.transform(Matrix.Translation(-d))
+        hd['nx_centered'] = True
     body = lowpoly(C['hd'], C['name'] + '_LP', C['tris'], C['tex'])
-    rig = RG.build_rig(C['name'], C['J'], C['extra'])
-    held = C.get('held', [('weapon', C['weapon'])] if 'weapon' in C else [])
+    dropped = 0
+    if C.get('drop_loose'):
+        dropped = drop_loose(body, C['drop_loose'], [sp['loose'] for _, sp in held if 'loose' in sp])
+    glow = add_glow(body, C['glow']) if C.get('glow') else 0
+    rig = RG.build_rig(C['name'], J, extra)
     # props are placed by mask, never by proximity: keep them out of the distance solve
     how, unweighted = RG.skin(body, rig, tuple(C['non_deform']) + tuple(b for b, _ in held))
     smooth_weights(body)
@@ -427,5 +686,5 @@ def build(key, src_dir, out_path):
     objs = [rig, body] + [o for o in (asc, props) if o]
     export(out_path, objs)
     body.data.calc_loop_triangles()
-    return dict(skin=how, unweighted=unweighted, weapon_verts=nw, actions=len(ACT),
+    return dict(skin=how, unweighted=unweighted, weapon_verts=nw, actions=len(ACT), dropped=dropped, glow=glow,
                 tris=len(body.data.loop_triangles), verts=len(body.data.vertices))
