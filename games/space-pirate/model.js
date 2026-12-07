@@ -23,7 +23,7 @@ function place(s,area){
 }
 export function newGame(){
   const s={area:'home',player:{x:0,z:6},health:100,inventory:{ore:0,alloy:0,crystal:0},fuel:0,harvested:[],ship:false,
-    cell:false,relay:false,moonDefeated:false,refueled:false,surveyed:false,claimed:false,vandalDefeated:false,raided:false,
+    cell:false,relay:false,moonDefeated:false,refueled:false,surveyed:false,claimed:false,vandalDefeated:false,raided:false,debriefed:false,
     enemy:null,cooldown:0,invulnerable:0,notice:'Find the colored resource deposits. Approach and press E.'};
   return s;
 }
@@ -36,6 +36,9 @@ export function nearby(s){
   const a=AREAS[s.area],nodes=[a.pad,...a.nodes.filter(n=>available(s,n))];
   return nodes.filter(n=>distance(s.player,n)<=REACH).sort((a,b)=>distance(s.player,a)-distance(s.player,b))[0]||null;
 }
+export function missionSummary(s){
+  return 'RIME IX: '+(s.claimed?'CLAIMED':'PENDING')+' · VANDAL: '+(s.raided?'CACHE RECOVERED':'PENDING')+' · DEBRIEF: '+(s.debriefed?'COMPLETE':'PENDING');
+}
 export function objective(s){
   if(s.area==='home')return !s.ship?'Mine ore, alloy and crystal, collect 6 fuel, then assemble your ship on the landing pad.':s.fuel<STARTER_FUEL?'Collect the remaining fuel vents.':'Launch from the pad. Your fuel can reach Selene only.';
   if(s.area==='moon'){
@@ -43,6 +46,10 @@ export function objective(s){
     if(!s.relay)return 'Install the cell at the relay to restore the fuel depot.';
     if(!s.moonDefeated)return 'Disable the security drone. Approach within range and use Space to fire.';
     if(!s.refueled)return 'Access the restored depot to refuel.';
+    if(s.debriefed)return 'Expedition complete. Explore again or begin a fresh expedition from the title.';
+    if(s.claimed&&s.raided)return 'Both frontier objectives secured. Return to the depot to file your expedition report.';
+    if(s.claimed)return 'Rime IX claimed. Refuel and travel to Vandal Reach to recover its cache.';
+    if(s.raided)return 'Vandal cache recovered. Refuel and travel to Rime IX to survey and claim it.';
     return 'Return to the landing pad and select a frontier world.';
   }
   if(s.area==='rime')return !s.surveyed?'Survey the ancient marker.':!s.claimed?'Establish a local claim at the beacon.':'Claim established in this solo prototype. Return to the moon.';
@@ -54,6 +61,7 @@ export function prompt(s,n=nearby(s)){
     if(s.area==='home')return !s.ship?'E · Assemble ship':s.fuel===STARTER_FUEL?'E · Launch to Selene':'Collect more fuel before launch';
     return s.area==='moon'?'Choose a destination in the navigation panel':'E · Return to Selene';
   }
+  if(n.kind==='depot'&&s.claimed&&s.raided&&!s.debriefed)return 'E · File expedition report and refuel';
   return 'E · '+({ore:'Mine ore',alloy:'Salvage alloy',crystal:'Extract crystal',fuel:'Collect fuel',cell:'Recover power cell',relay:'Restore relay',depot:'Refuel spacecraft',survey:'Survey marker',claim:'Claim planet (local)',vault:'Raid NPC supply cache'}[n.kind]||'Interact');
 }
 export function interact(s){
@@ -84,7 +92,9 @@ export function interact(s){
   }
   if(n.kind==='depot'){
     if(!s.relay||!s.moonDefeated)return status(s,'Restore power and disable the security drone first.');
-    s.fuel=FUEL_CAP;s.refueled=true;return status(s,'Fuel tank full. The frontier is open.');
+    s.fuel=FUEL_CAP;s.refueled=true;
+    if(s.claimed&&s.raided&&!s.debriefed){s.debriefed=true;return status(s,'EXPEDITION COMPLETE · Rime surveyed and claimed, Vandal cache secured. Your report is saved locally.');}
+    return status(s,s.debriefed?'Fuel tank full. Completed expedition · free exploration.':'Fuel tank full. The frontier is open.');
   }
   if(n.kind==='survey'){s.surveyed=true;return status(s,'Survey complete. The beacon is unlocked.')}
   if(n.kind==='claim'){
@@ -139,13 +149,15 @@ export function step(s,dt,x,z){
 }
 export function checkpoint(s){
   return {schema:1,area:s.area,player:{...s.player},harvested:[...s.harvested],fuel:s.fuel,ship:s.ship,cell:s.cell,relay:s.relay,
-    moonDefeated:s.moonDefeated,refueled:s.refueled,surveyed:s.surveyed,claimed:s.claimed,vandalDefeated:s.vandalDefeated,raided:s.raided};
+    moonDefeated:s.moonDefeated,refueled:s.refueled,surveyed:s.surveyed,claimed:s.claimed,vandalDefeated:s.vandalDefeated,raided:s.raided,debriefed:s.debriefed};
 }
 export function restore(c){
   if(!c||c.schema!==1||!AREA_IDS.includes(c.area)||!Array.isArray(c.harvested)||new Set(c.harvested).size!==c.harvested.length||!c.harvested.every(id=>ALL_RESOURCES.includes(id))||
     !Number.isInteger(c.fuel)||c.fuel<0||c.fuel>FUEL_CAP||!c.player||!Number.isFinite(c.player.x)||!Number.isFinite(c.player.z)||Math.abs(c.player.x)>LIMIT||Math.abs(c.player.z)>LIMIT)return null;
   const flags=['ship','cell','relay','moonDefeated','refueled','surveyed','claimed','vandalDefeated','raided'];
   if(!flags.every(k=>typeof c[k]==='boolean'))return null;
+  if(Object.hasOwn(c,'debriefed')&&typeof c.debriefed!=='boolean')return null;
+  if(c.debriefed&&(!c.claimed||!c.raided||!c.refueled||c.area==='home'))return null;
   const s=newGame();s.harvested=[...c.harvested];
   let starter=0;
   for(const n of AREAS.home.nodes)if(s.harvested.includes(n.id)){if(n.kind==='fuel')starter+=n.amount;else s.inventory[n.kind]+=n.amount}
@@ -155,5 +167,5 @@ export function restore(c){
   if((c.relay&&!c.cell)||(c.refueled&&(!c.relay||!c.moonDefeated))||(!c.refueled&&c.area!=='home'&&(c.fuel!==0||c.area!=='moon'||c.surveyed||c.claimed||c.vandalDefeated||c.raided))||
     (c.claimed&&!c.surveyed)||(c.raided&&!c.vandalDefeated))return null;
   if(Object.hasOwn(ROUTES,c.area)&&(!c.refueled||c.fuel<ROUTES[c.area].cost||c.fuel>FUEL_CAP-ROUTES[c.area].cost))return null;
-  for(const k of flags)s[k]=c[k];s.fuel=c.fuel;place(s,c.area);s.player={...c.player};s.notice='Local expedition restored.';return s;
+  for(const k of flags)s[k]=c[k];s.debriefed=c.debriefed??false;s.fuel=c.fuel;place(s,c.area);s.player={...c.player};s.notice='Local expedition restored.';return s;
 }
