@@ -1,6 +1,6 @@
 import {createWorld} from './scene.js';
 import {fixedClock,safeSave,safeLoad,distance} from '../../assets/wwg-world-core.js';
-import {AREAS,ROUTES,RECIPE,REACH,STARTER_FUEL,FUEL_CAP,newGame,restore,checkpoint,available,nearby,prompt,objective,interact,travel,fire,step} from './model.js';
+import {AREAS,ROUTES,RECIPE,REACH,STARTER_FUEL,FUEL_CAP,newGame,restore,checkpoint,available,nearby,prompt,objective,missionSummary,interact,travel,fire,step} from './model.js';
 const $=id=>document.getElementById(id),KEY='tpc:space-pirate:0.1';
 let storage=null;try{storage=localStorage}catch{}
 let state=newGame(),saved=restore(safeLoad(storage,KEY)),world,active=false,paused=false,last=0,drawTime=0,lastNotice='',lastView='',keys=new Set(),pointer=new Map();
@@ -19,8 +19,8 @@ function shoot(){if(!active||paused)return;const old=JSON.stringify(checkpoint(s
 function jumpTo(id){if(!active||paused)return;const old=JSON.stringify(checkpoint(state));travel(state,id);if(old!==JSON.stringify(checkpoint(state)))save();world.canvas.focus()}
 function update(){
  const loc=AREAS[state.area],fuelCap=state.area==='home'?STARTER_FUEL:FUEL_CAP;
- const info=JSON.stringify([state.area,Math.ceil(state.health),state.fuel,state.inventory,state.ship,objective(state),prompt(state)]);
- if(info!==lastView){lastView=info;$('location').textContent=loc.name.toUpperCase()+' / SOLO';$('objective').textContent=objective(state);$('prompt').textContent=prompt(state);$('inventory').textContent=state.area==='home'&&state.ship?'SHIP ASSEMBLED · COLLECT STARTER FUEL':state.area==='home'?'ORE '+state.inventory.ore+'/'+RECIPE.ore+'  ·  ALLOY '+state.inventory.alloy+'/'+RECIPE.alloy+'  ·  CRYSTAL '+state.inventory.crystal+'/'+RECIPE.crystal:state.claimed?'RIME IX · LOCAL CLAIM':state.raided?'VANDAL CACHE · RECOVERED':'LOCAL EXPEDITION / NO ONLINE OWNERSHIP';$('health').textContent=Math.ceil(state.health)+'%';$('healthbar').value=state.health;$('fuel').textContent=state.fuel+' / '+fuelCap;$('fuelbar').max=fuelCap;$('fuelbar').value=state.fuel}
+ const info=JSON.stringify([state.area,Math.ceil(state.health),state.fuel,state.inventory,state.ship,objective(state),prompt(state),missionSummary(state)]);
+ if(info!==lastView){lastView=info;$('location').textContent=loc.name.toUpperCase()+' / SOLO';$('objective').textContent=objective(state);$('prompt').textContent=prompt(state);$('inventory').textContent=state.area==='home'&&state.ship?'SHIP ASSEMBLED · COLLECT STARTER FUEL':state.area==='home'?'ORE '+state.inventory.ore+'/'+RECIPE.ore+'  ·  ALLOY '+state.inventory.alloy+'/'+RECIPE.alloy+'  ·  CRYSTAL '+state.inventory.crystal+'/'+RECIPE.crystal:missionSummary(state)+' · LOCAL ONLY';$('health').textContent=Math.ceil(state.health)+'%';$('healthbar').value=state.health;$('fuel').textContent=state.fuel+' / '+fuelCap;$('fuelbar').max=fuelCap;$('fuelbar').value=state.fuel}
  if(state.notice!==lastNotice){lastNotice=state.notice;$('notice').textContent=state.notice}
  $('flight').hidden=!active||paused||state.area!=='moon'||!state.refueled||distance(state.player,loc.pad)>REACH;
  for(const id of Object.keys(ROUTES))$(id).disabled=state.fuel<ROUTES[id].cost*2;
