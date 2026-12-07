@@ -508,6 +508,8 @@ class Poser:
                     head = posed[b.parent.name] @ Vector((0, b.parent.length, 0))
                 if 'loc' in spec:
                     head = head + Vector(spec['loc'])
+                if 'at' in spec:  # absolute character-space target for a free (unconnected) prop bone
+                    head = head + Vector(spec['at']) - rest.translation
                 m = Matrix.Translation(head) @ rot.to_4x4()
             posed[name] = m
             parent_posed = posed[b.parent.name] if b.parent else Matrix()

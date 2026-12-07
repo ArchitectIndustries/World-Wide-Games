@@ -114,3 +114,22 @@ Limits, stated plainly: weights are automatic (no hand painting yet), so cloth a
 softly rather than cloth-simulated; a few small staff fragments can separate in extreme poses; the
 procedural builds remain the rig/animation/Ascendant source and can still ship with
 `NX_PROCEDURAL_FIGHTERS=1`. Portraits on the select screen still show the procedural models.
+
+## Art pass 4: the full eight-fighter roster (2026-12-07)
+
+Colt Vesper, Aegis-9, Hex Volt, Embermaw, Nexis and Xylar Voss were made the same way from crops of
+the roster sheet (`art/nexus-convergence/concepts/`), with these additions in `fit_trellis.py`:
+
+- `center`: measured pelvis (x, y) is subtracted so every rig stands on the vertical axis.
+- `loose` prop masks: floating parts (Hex's drone, Nexis's shards) are picked by connected component
+  inside a region, then bound to `artifact*` bones that orbit with absolute targets (`at` in the Poser).
+- `drop_loose`: tiny floating image-to-3D debris is deleted.
+- `glow`: TRELLIS bakes light into the colour, so an emission map is rebuilt from texels close in hue to
+  the fighter's light colour (Aegis/Hex cyan, Nexis blue-violet, Xylar green, Embermaw's hottest embers).
+- `make_aura`: these fighters have no procedural build, so the Ascendant is a generated halo and two hip
+  rings in the fighter's colour.
+
+Choreography for the six is `anim_roster.py`. Each has its own move list and CPU profile in `sim.js`
+(`ai` field read by `ai.js`). The arena loads only the two picked fighter GLBs. Select-screen portraits
+for the six are Cycles renders of the shipped GLBs. Same limits as pass 3: automatic weights, no cloth
+simulation, and the meshes inherit whatever TRELLIS guessed for parts the concept image did not show.

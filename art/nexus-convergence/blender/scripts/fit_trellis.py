@@ -159,7 +159,7 @@ def components(me):
         lab = new
 
 
-def loose_mask(obj, region, max_verts=400):
+def loose_mask(obj, region, max_verts=400, max_size=.25):
     """Vertices of small floating parts (drones, shards, rings) whose centre lies inside region box."""
     co = _np_co(obj.data)
     lab = components(obj.data)
@@ -167,8 +167,9 @@ def loose_mask(obj, region, max_verts=400):
     lo, hi = np.array(region[0]), np.array(region[1])
     keep = np.zeros(len(u), bool)
     for i in np.nonzero(cnt <= max_verts)[0]:
-        c = co[inv == i].mean(0)
-        keep[i] = bool(np.all((c >= lo) & (c <= hi)))
+        p = co[inv == i]
+        c = p.mean(0)
+        keep[i] = bool(np.all((c >= lo) & (c <= hi))) and float((p.max(0) - p.min(0)).max()) < max_size
     return keep[inv]
 
 
@@ -509,7 +510,7 @@ FIGHTERS = {
         center=(.28, .28),
         J={
             'pelvis': (.28, .28, 1.04), 'spine': (.28, .28, 1.20), 'chest': (.29, .27, 1.36),
-            'neck': (.29, .25, 1.50), 'head': (.29, .24, 1.60), 'crown': (.29, .24, 1.80),
+            'neck': (.27, .25, 1.55), 'head': (.26, .24, 1.63), 'crown': (.25, .22, 1.85),
             'shoulder.R': (.10, .25, 1.45), 'elbow.R': (.02, -.08, 1.28), 'wrist.R': (-.04, -.40, 1.17), 'hand.R': (-.05, -.50, 1.16),
             'shoulder.L': (.48, .30, 1.45), 'elbow.L': (.56, .45, 1.20), 'wrist.L': (.60, .52, .98), 'hand.L': (.60, .52, .90),
             'hip.R': (.18, .25, .98), 'knee.R': (.00, -.04, .55), 'ankle.R': (-.06, -.12, .12), 'toe.R': (-.08, -.33, .03),
@@ -548,7 +549,9 @@ FIGHTERS = {
             'tail2': ((.10, .70, .60), (.40, 1.40, .30), 'tail1', True),
             'tail3': ((.40, 1.40, .30), (.80, 2.10, .12), 'tail2', True),
         },
-        non_deform=(), held=[], aura=(1.0, .4, .1), glow=[(1.0, .35, .05)], drop_loose=60,
+        non_deform=(), held=[], aura=(1.0, .4, .1), drop_loose=60,
+        # only the hottest embers glow; the red hide and wing membranes stay matte
+        glow=[(1.0, .45, .05)], glow_opts=dict(tol=.06, min_v=.75, strength=2.0),
     ),
     'nexis': dict(
         hd='nexis_HD', name='Nexis', anim='anim_roster', anim_keyed=True, tris=26000, tex=1024,
@@ -557,7 +560,7 @@ FIGHTERS = {
             'pelvis': (-.02, -.05, 1.00), 'spine': (-.02, -.05, 1.20), 'chest': (-.02, -.05, 1.40),
             'neck': (-.05, -.08, 1.53), 'head': (-.06, -.10, 1.62), 'crown': (-.06, -.10, 1.80),
             'shoulder.R': (-.14, -.05, 1.48), 'elbow.R': (-.32, -.05, 1.43), 'wrist.R': (-.48, -.08, 1.37), 'hand.R': (-.55, -.10, 1.34),
-            'shoulder.L': (.10, -.05, 1.48), 'elbow.L': (.30, -.05, 1.45), 'wrist.L': (.46, -.08, 1.42), 'hand.L': (.53, -.10, 1.40),
+            'shoulder.L': (.10, -.05, 1.48), 'elbow.L': (.28, -.05, 1.30), 'wrist.L': (.45, -.08, 1.15), 'hand.L': (.52, -.10, 1.08),
             'hip.R': (-.08, -.06, .95), 'knee.R': (-.10, -.06, .55), 'ankle.R': (-.08, -.06, .15), 'toe.R': (-.08, -.25, .05),
             'hip.L': (.04, -.06, .95), 'knee.L': (.06, -.06, .55), 'ankle.L': (.04, -.06, .15), 'toe.L': (.04, -.25, .05),
         },
@@ -568,19 +571,19 @@ FIGHTERS = {
         },
         non_deform=(),
         # floating crystal shards, grouped left, right and overhead
-        held=[('artifact1', dict(loose=((-1.0, -.8, .3), (-.28, .8, 1.7)))),
-              ('artifact2', dict(loose=((.28, -.8, .3), (1.0, .8, 1.7)))),
-              ('artifact3', dict(loose=((-1.0, -.8, 1.7), (1.0, .8, 2.2))))],
-        aura=(.45, .4, 1.0), glow=[(.35, .35, 1.0), (.6, .3, 1.0)],
+        held=[('artifact1', dict(loose=((-1.0, -.8, .3), (-.28, .8, 1.7)), max_verts=80)),
+              ('artifact2', dict(loose=((.28, -.8, .3), (1.0, .8, 1.7)), max_verts=80)),
+              ('artifact3', dict(loose=((-1.0, -.8, 1.7), (1.0, .8, 2.2)), max_verts=80))],
+        drop_loose=12, aura=(.45, .4, 1.0), glow=[(.35, .35, 1.0), (.6, .3, 1.0)], glow_opts=dict(min_v=.6, strength=1.5),
     ),
     'xylar-voss': dict(
         hd='xylar-voss_HD', name='XylarVoss', anim='anim_roster', anim_keyed=True, tris=26000, tex=1024,
         center=(-.06, .03),
         J={
             'pelvis': (-.06, .03, 1.00), 'spine': (-.07, .03, 1.15), 'chest': (-.08, .03, 1.30),
-            'neck': (-.10, .05, 1.42), 'head': (-.10, .03, 1.52), 'crown': (-.12, .05, 1.75),
-            'shoulder.R': (-.25, .05, 1.40), 'elbow.R': (-.43, .10, 1.10), 'wrist.R': (-.48, .00, .85), 'hand.R': (-.50, -.02, .72),
-            'shoulder.L': (.05, .03, 1.40), 'elbow.L': (.20, -.14, 1.22), 'wrist.L': (.22, -.32, 1.42), 'hand.L': (.22, -.38, 1.52),
+            'neck': (-.10, .04, 1.48), 'head': (-.11, .03, 1.57), 'crown': (-.12, .03, 1.78),
+            'shoulder.R': (-.25, .05, 1.43), 'elbow.R': (-.43, .10, 1.10), 'wrist.R': (-.48, .00, .85), 'hand.R': (-.50, -.02, .72),
+            'shoulder.L': (.05, .03, 1.43), 'elbow.L': (.20, -.14, 1.22), 'wrist.L': (.22, -.32, 1.42), 'hand.L': (.22, -.38, 1.52),
             'hip.R': (-.16, .04, .95), 'knee.R': (-.34, .05, .52), 'ankle.R': (-.48, .05, .12), 'toe.R': (-.55, -.12, .03),
             'hip.L': (.04, .02, .95), 'knee.L': (.38, -.22, .52), 'ankle.L': (.30, -.10, .12), 'toe.L': (.32, -.30, .03),
         },
@@ -644,7 +647,7 @@ def build(key, src_dir, out_path):
     dropped = 0
     if C.get('drop_loose'):
         dropped = drop_loose(body, C['drop_loose'], [sp['loose'] for _, sp in held if 'loose' in sp])
-    glow = add_glow(body, C['glow']) if C.get('glow') else 0
+    glow = add_glow(body, C['glow'], **C.get('glow_opts', {})) if C.get('glow') else 0
     rig = RG.build_rig(C['name'], J, extra)
     # props are placed by mask, never by proximity: keep them out of the distance solve
     how, unweighted = RG.skin(body, rig, tuple(C['non_deform']) + tuple(b for b, _ in held))
@@ -654,6 +657,7 @@ def build(key, src_dir, out_path):
         rig.data.bones[bone].use_deform = True
         wmask, ncut = split_at_mask(body, weapon_mask(body, **spec))
         nw += force_bone(body, wmask, bone)
+    body.data.validate(clean_customdata=False)
     src = src_dir + '\\' + C['src'] if C.get('src') else None
     asc = carry_skinned(src, C['name'] + '_Ascendant', C['name'] + '_Rig', rig, C['name'] + '_Ascendant') if src else None
     if not asc and C.get('aura'):

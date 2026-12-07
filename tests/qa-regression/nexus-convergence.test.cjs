@@ -129,8 +129,11 @@ test('dash invulnerability evades an attack; strong hits dislodge carried energy
 
 test('deterministic replay, snapshot/restore and AI matches complete for every pairing', async () => {
   const [sim, ai] = await mods;
+  const ids = Object.keys(sim.FIGHTERS);
   const pairs = [['arcanon', 'raijin-kade'], ['raijin-kade', 'arcanon'], ['arcanon', 'arcanon'], ['raijin-kade', 'raijin-kade']];
-  for (const [p1, p2] of pairs) for (const level of ['rookie', 'standard', 'master']) {
+  // every other fighter meets the next one in the roster, and itself, at one CPU level each
+  ids.slice(2).forEach((id, i) => pairs.push([id, ids[(i + 3) % ids.length]], [id, id]));
+  for (const [k, [p1, p2]] of pairs.entries()) for (const level of k < 4 ? ['rookie', 'standard', 'master'] : ['standard']) {
     const s = sim.createMatch({p1, p2, seed: 11});
     const br = [ai.createBrain(0, level, 4), ai.createBrain(1, level, 9)];
     const log = [];
@@ -171,7 +174,10 @@ const ACTIONS = ['Idle', 'Run', 'Jump', 'Fall', 'Land', 'Dash', 'Light1', 'Light
 
 test('fighter GLBs carry every action, textured materials and a hideable Ascendant mesh', () => {
   const arena = require('node:fs').readFileSync(path.join(root, 'assets/nexus-convergence/arena.js'), 'utf8');
-  for (const [file, name] of [['arcanon.glb', 'Arcanon'], ['raijin-kade.glb', 'RaijinKade']]) {
+  const NAMES = {'arcanon': 'Arcanon', 'raijin-kade': 'RaijinKade', 'colt-vesper': 'ColtVesper', 'aegis-9': 'Aegis9', 'hex-volt': 'HexVolt', 'embermaw': 'Embermaw', 'nexis': 'Nexis', 'xylar-voss': 'XylarVoss'};
+  for (const [id, name] of Object.entries(NAMES)) {
+    const file = `${id}.glb`;
+    assert.ok(require('node:fs').existsSync(path.join(root, 'assets/nexus-convergence/renders', `${id}-portrait.webp`)), `${id} portrait`);
     const {bytes, json} = readGlb(file);
     assert.ok(bytes < 4 * 1024 * 1024, `${file} fits the 4 MB precache file limit (${bytes})`);
     assert.deepEqual(ACTIONS.filter((a) => !json.animations.some((x) => x.name === a)), [], `${file} actions`);

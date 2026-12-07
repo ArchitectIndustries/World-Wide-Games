@@ -11,8 +11,9 @@ import {SANCTUM} from './sanctum-layout.js';
 const BASE = new URL('./', import.meta.url).href;
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const ROSTER = ['arcanon', 'raijin-kade'];
-const picks = [params.get('p1') || 'arcanon', params.get('p2') || 'raijin-kade'];
+const ROSTER = Object.keys(FIGHTERS);
+const pick = (v, d) => (FIGHTERS[v] ? v : d);
+const picks = [pick(params.get('p1'), 'arcanon'), pick(params.get('p2'), 'raijin-kade')];
 const reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (reducedPref) $('motion').value = 'reduced';
 if (params.get('mode')) $('mode').value = params.get('mode');
@@ -34,7 +35,7 @@ for (const el of document.querySelectorAll('.roster')) {
     const c = FIGHTERS[id], b = document.createElement('button');
     b.type = 'button'; b.dataset.id = id; b.setAttribute('role', 'radio');
     b.innerHTML = `<b>${c.name}</b><small>${c.title.toUpperCase()}</small>`;
-    b.onclick = () => { picks[i] = id; renderSlot(i); };
+    b.onclick = () => { picks[i] = id; renderSlot(i); loadAll().catch(() => {}); };
     el.append(b);
   }
   renderSlot(i);
@@ -97,19 +98,29 @@ scene.add(portalLight);
 const loader = new GLTFLoader();
 const assets = {};
 const loadGLB = (name) => new Promise((res, rej) => loader.load(BASE + name, res, undefined, rej));
-let loading = null;
-function loadAll() {
-  if (loading) return loading;
-  const names = {arena: 'arcane-sanctum.glb', props: 'sanctum-props.glb', arcanon: 'arcanon.glb', 'raijin-kade': 'raijin-kade.glb'};
-  let done = 0;
-  const total = Object.keys(names).length;
-  $('loadStatus').textContent = 'Loading arena assets…';
-  loading = Promise.all(Object.entries(names).map(([k, file]) => loadGLB(file).then((g) => {
+// The arena loads once; fighter models (about 3 MB each) load only when picked.
+const pending = {};
+let arenaReady = null;
+function loadAsset(k, file) {
+  if (assets[k]) return Promise.resolve(assets[k]);
+  return (pending[k] ||= loadGLB(file).then((g) => {
     assets[k] = g;
+    if (FIGHTERS[k]) tameEmissive(g.scene, 0.4);
+    return g;
+  }).finally(() => { delete pending[k]; }));
+}
+function loadAll() {
+  const want = [['arena', 'arcane-sanctum.glb'], ['props', 'sanctum-props.glb'], ...[...new Set(picks)].map((id) => [id, FIGHTERS[id].model])];
+  const missing = want.filter(([k]) => !assets[k]);
+  if (!missing.length) return arenaReady || Promise.resolve();
+  let done = 0;
+  $('loadStatus').textContent = 'Loading arena assets…';
+  const all = Promise.all(missing.map(([k, file]) => loadAsset(k, file).then(() => {
     done++;
-    $('loadStatus').textContent = `Loading arena assets… ${done}/${total}`;
-  }))).then(() => { setupArena(); $('loadStatus').textContent = 'Ready.'; }).catch(error=>{loading=null;throw error;});
-  return loading;
+    $('loadStatus').textContent = `Loading arena assets… ${done}/${missing.length}`;
+  })));
+  arenaReady = all.then(() => { if (!arenaRoot) setupArena(); $('loadStatus').textContent = 'Ready.'; });
+  return arenaReady;
 }
 
 let arenaRoot = null, occluders = [], padRunes = null;
@@ -125,8 +136,6 @@ function setupArena() {
   arenaRoot = assets.arena.scene;
   tameEmissive(arenaRoot, 0.25);
   tameEmissive(assets.props.scene, 0.35);
-  tameEmissive(assets.arcanon.scene, 0.4);
-  tameEmissive(assets['raijin-kade'].scene, 0.4);
   arenaRoot.traverse((o) => {
     if (!o.isMesh) return;
     o.receiveShadow = true;

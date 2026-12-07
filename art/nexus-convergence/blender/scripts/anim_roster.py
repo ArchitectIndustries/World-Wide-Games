@@ -36,7 +36,7 @@ def _orbit(p, bones, t, centre, radius, speed=1.0, bob=.05):
     for i, b in enumerate(bones):
         a = TAU * (t * speed + i / len(bones))
         pos = c + V(math.cos(a) * radius, math.sin(a) * radius * .6, bob * math.sin(TAU * t * 2 + i))
-        p[b] = {'dir': V(0, 0, 1), 'loc': pos}
+        p[b] = {'dir': V(0, 0, 1), 'at': pos}
     return p
 
 
@@ -220,11 +220,11 @@ def hexvolt(rig):
             return _orbit(p, DR, t, (0, .05, 1.95), .65, .5)
         if mode == 'strike':  # all three dive at the target in front
             for i, b in enumerate(DR):
-                p[b] = {'dir': V(0, 0, 1), 'loc': V(-.3 + .3 * i, -1.4, 1.1 + .15 * (i % 2))}
+                p[b] = {'dir': V(0, 0, 1), 'at': V(-.3 + .3 * i, -1.4, 1.1 + .15 * (i % 2))}
             return p
         if mode == 'shield':
             for i, b in enumerate(DR):
-                p[b] = {'dir': V(0, 0, 1), 'loc': V(-.45 + .45 * i, -.6, 1.35)}
+                p[b] = {'dir': V(0, 0, 1), 'at': V(-.45 + .45 * i, -.6, 1.35)}
             return p
         return p
 
@@ -407,7 +407,7 @@ def nexis(rig):
         if mode == 'orbit':
             return _orbit(p, SH, t, (0, 0, 1.35), .75, .35, .1)
         for i, b in enumerate(SH):  # fired: fan out ahead
-            p[b] = {'dir': V(0, -1, 0), 'loc': V(-.5 + .5 * i, -1.5, 1.3 + .2 * (i % 2))}
+            p[b] = {'dir': V(0, -1, 0), 'at': V(-.5 + .5 * i, -1.5, 1.3 + .2 * (i % 2))}
         return p
 
     def stance(t):
