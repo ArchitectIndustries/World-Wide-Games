@@ -76,9 +76,23 @@ function run(s, seconds, controls = [null, null]) { for (let i = 0; i < Math.cei
 // AI uses wall-folded prediction and finite reaction/speed limits at every difficulty.
 {
   const s = playing(); Object.assign(s.puck, { x: 300, y: 430, vx: 0, vy: 0 });
-  run(s, 2, [{ x: 300, y: 430 }, { x: 300, y: 430 }]);
+  const towardCenter = [{ x: 300, y: 430 }, { x: 300, y: 430 }];
+  run(s, 0.8, towardCenter);
   check(s.paddles[0].y - s.paddles[1].y > (31 + 14) * 2, 'opposing strikers leave enough center clearance for a puck');
-  check(Math.abs(s.puck.y - 430) < 0.01, 'both players pressing toward center cannot pinch or teleport puck');
+  check(Math.abs(s.puck.y - 430) < 0.01 && s.strikes === 0, 'both players pressing toward center cannot pinch or teleport puck before release');
+  check(!drainEvents(s).some(e => e.type === 'center-release'), 'release never occurs before dwell threshold');
+  let released = false;
+  for (let i = 0; i < 100 && !released; i++) {
+    const prior = { x: s.puck.x, y: s.puck.y };
+    advance(s, towardCenter, 1/360);
+    if (drainEvents(s).some(e => e.type === 'center-release')) {
+      released = true;
+      check(Math.hypot(s.puck.x - prior.x, s.puck.y - prior.y) < 0.01, 'midfield release adds velocity, never teleports puck');
+      check(Math.abs(s.puck.vy) === 145 && s.strikes === 0 && s.puck.lastHit === -1, 'release is a neutral nudge, not phantom contact');
+      check(s.points.every(p => p === 0) && s.phase === 'playing', 'release preserves score and continuous play');
+    }
+  }
+  check(released, 'stationary unreachable puck resumes play after dwell');
 }
 {
   for (const x of [-10000, -40, 50, 300, 550, 780, 10000]) check(reflectedX(x) >= 50 && reflectedX(x) <= 550, `reflection stays on rink for x=${x}`);
