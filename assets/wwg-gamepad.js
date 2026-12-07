@@ -13,5 +13,7 @@ window.TPC_GAMEPAD=(function controller(){
  const actions=p=>({mx:p?.mx||0,mz:p?.mz||0,jump:!!p?.buttons[0],interact:!!p?.buttons[1],light:!!p?.buttons[2],heavy:!!p?.buttons[3],special:!!p?.buttons[4],dash:!!p?.buttons[5],guard:!!p?.buttons[6],ascend:!!p?.buttons[7]});
  function combine(out,p){if(!p?.ready)return out;const v=actions(p);if(v.mx||v.mz){out.mx=v.mx;out.mz=v.mz;}for(const b of ['jump','interact','light','heavy','special','dash','guard','ascend'])out[b]=!!(out[b]||v[b]);return out;}
  function advertised(g){return g?.gamepad===true||(g?.controls||[]).some(s=>/\bgamepads?\b|\b(?:standard|connected|physical|wireless|xbox|playstation) controllers?\b|\bcontroller support\b/i.test(s));}
- return {connected,sample,slots,actions,combine,advertised};
+ // One-player native adapter: discrete direction changes and continuous axes.
+ function reader(nav,focus=()=>true){const bank=slots(1);let last='';return {clear(){bank.clear();last='';},poll(){const p=bank.read(connected(nav),focus())[0];const dir=!p.ready?'':Math.abs(p.mx)>Math.abs(p.mz)&&Math.abs(p.mx)>.4?(p.mx<0?'left':'right'):Math.abs(p.mz)>.4?(p.mz>0?'up':'down'):'';const directionPressed=dir&&dir!==last?dir:'';last=dir;return {...p,dir,directionPressed};}};}
+ return {connected,sample,slots,actions,combine,advertised,reader};
 })();
