@@ -2,7 +2,7 @@
 // State is numbers and booleans only; safe to store in an authoritative match snapshot.
 export const ARCHIVE = Object.freeze({
   id:'the-archive',name:'The Archive',floorRadius:15,boundRadius:14.25,killY:-12,
-  platforms:[],pillars:[],launchPads:[],crates:[],urns:[],
+  platforms:[],pillars:[],launchPads:[],crates:[[-2.4,0,1.8],[2.4,0,1.8]],urns:[],
   fragmentSpots:[[0,0,0],[-8,0,0],[8,0,0],[0,0,-8],[0,0,8]],
   spawns:[[-4.5,0,3.5,Math.PI/2],[4.5,0,3.5,-Math.PI/2]],
   sentinel:{x:0,z:-17}, innerCourtRadius:8.6, routeHalfWidth:2.5

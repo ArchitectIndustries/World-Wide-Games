@@ -5,6 +5,7 @@ from pathlib import Path
 import json,math,struct,sys
 source=Path(sys.argv[1]); output=Path(sys.argv[2])
 spec=json.loads(source.read_text())["meshes"]
+pivot=float(sys.argv[3]) if len(sys.argv)>3 else 1.36
 data=bytearray(); views=[]; access=[]; materials=[]; meshes=[]; nodes=[]
 def vectors(a, bounds=False):
  off=len(data)
@@ -18,7 +19,7 @@ def unit_normal(a,b,c):
  n=(y*w-z*v,z*u-x*w,x*v-y*u); scale=math.sqrt(sum(q*q for q in n))
  return tuple(q/scale for q in n) if scale>1e-10 else None
 for k,part in enumerate(spec):
- ps=[(x,z-1.36,-y) for x,y,z in part["vertices"]]
+ ps=[(x,z-pivot,-y) for x,y,z in part["vertices"]]
  out=[]; normals=[]
  for face in part["faces"]:
   for j in range(1,len(face)-1):

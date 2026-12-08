@@ -120,10 +120,10 @@ function loadAsset(k, file) {
     assets[k] = g;
     if (FIGHTERS[k]) tameEmissive(g.scene, 0.4);
     return g;
-  }).catch(err => { if (k !== 'archiveDrone') throw err; return null; }).finally(() => { delete pending[k]; }));
+  }).catch(err => { if (k !== 'archiveDrone' && k !== 'archiveCoffer') throw err; return null; }).finally(() => { delete pending[k]; }));
 }
 function loadAll() {
-  const want = [...(isArchive?(useArchiveDrone?[['archiveDrone','archive-drone.glb']]:[]):[['arena','arcane-sanctum.glb']]), ['props','sanctum-props.glb'], ...[...new Set(picks)].map(id => [id,FIGHTERS[id].model])];
+  const want = [...(isArchive?[['archiveCoffer','archive-coffer.glb']]:[]), ...(isArchive?(useArchiveDrone?[['archiveDrone','archive-drone.glb']]:[]):[['arena','arcane-sanctum.glb']]), ['props','sanctum-props.glb'], ...[...new Set(picks)].map(id => [id,FIGHTERS[id].model])];
   const missing = want.filter(([k]) => !assets[k]);
   if (!missing.length) return arenaReady || Promise.resolve();
   let done = 0;
@@ -672,7 +672,7 @@ function syncWorld(g, dt, time) {
   // props
   for (const o of s.objects) {
     let m = g.props.get(o.id);
-    if (!m) { m = propTemplate(o.kind === 'crate' ? 'Prop_Crate' : 'Prop_Urn'); g.props.set(o.id, m); scene.add(m); }
+    if (!m) { m = isArchive && o.kind === 'crate' && assets.archiveCoffer ? assets.archiveCoffer.scene.clone(true) : propTemplate(o.kind === 'crate' ? 'Prop_Crate' : 'Prop_Urn'); g.props.set(o.id, m); scene.add(m); }
     m.visible = o.state !== 'broken';
     m.position.set(o.x, o.y - (o.state === 'held' ? 0.45 : 0), o.z);
     if (o.state === 'thrown') { m.rotation.x += dt * 9; m.rotation.z += dt * 5; } else if (o.state === 'rest') m.rotation.set(0, 0, 0);

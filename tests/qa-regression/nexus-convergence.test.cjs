@@ -260,3 +260,41 @@ test('Archive drone export has five original uncompressed mesh parts', () => {
   assert.deepEqual(document.extensionsRequired??[],[]);
   assert.equal(document.meshes.reduce((n,m)=>n+m.primitives.reduce((a,p)=>a+document.accessors[p.attributes.POSITION].count/3,0),0),2400);
 });
+
+test('Archive Catalogue Coffers are symmetric and use the original throw-to-Sentinel loop', async () => {
+  const [sim] = await mods, {ARCHIVE}=await load('assets/nexus-convergence/archive-stage.js');
+  assert.equal(ARCHIVE.crates.length,2);
+  assert.deepEqual(ARCHIVE.crates[0],[-ARCHIVE.crates[1][0],ARCHIVE.crates[1][1],ARCHIVE.crates[1][2]]);
+  for (const slot of [0,1]) {
+    const s=fight(sim,{seed:7,p1:'arcanon',p2:'raijin-kade',layout:ARCHIVE});
+    const f=s.fighters[slot], foe=s.fighters[1-slot], hp=f.hp, foeHP=foe.hp, [x,,z]=ARCHIVE.crates[slot];
+    const events=[];
+    const tick=(input=idle)=>{sim.step(s,slot?[idle,input]:[input,idle]);events.push(...s.events.map(e=>({...e})));};
+    const until=(ready,input,limit,label)=>{for(let i=0;!ready()&&i<limit;i++)tick(typeof input==='function'?input():input);assert.ok(ready(),label);};
+    const distance=()=>Math.hypot(f.x-x,f.z-z);
+    until(()=>distance()<1.25,()=>({mx:(x-f.x)/distance(),mz:(f.z-z)/distance()}),70,'approached coffer under normal movement');
+    tick({interact:true});
+    until(()=>f.held>=0&&f.state==='idle',idle,25,'picked up coffer');
+    tick({interact:true});
+    until(()=>foe.hp<foeHP,idle,100,'coffer throw landed');
+    assert.equal(foeHP-foe.hp,14);
+    until(()=>s.sentinel.warning>0,idle,90,'sentinel marked a fighter');
+    assert.equal(s.sentinel.target,slot);
+    until(()=>s.sentinel.warning===0,{mx:slot?1:-1,mz:0},75,'sentinel struck after dodge');
+    assert.equal(f.hp,hp);
+    const strike=events.find(e=>e.type==='archive-strike');
+    assert.equal(strike.dodged,true);
+    assert.equal(events.filter(e=>e.type==='pickup'&&e.kind==='crate').length,1);
+  }
+});
+
+test('Archive coffer portable GLB has three original materials and no required decoder', () => {
+  const glb=require('node:fs').readFileSync(path.join(root,'assets/nexus-convergence/archive-coffer.glb'));
+  assert.equal(glb.toString('ascii',0,4),'glTF');
+  assert.equal(glb.readUInt32LE(8),glb.length);
+  const json=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+  assert.equal(json.meshes.length,3);
+  assert.equal(json.materials.length,3);
+  assert.deepEqual(json.extensionsRequired??[],[]);
+  assert.ok(glb.length<64*1024);
+});
