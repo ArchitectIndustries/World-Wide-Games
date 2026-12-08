@@ -58,8 +58,12 @@ with sync_playwright() as pw:
       Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,null,null,pad]});
       window.testPad=pad;
     }""")
-    expect(p.locator("#padHud")).to_contain_text("1 controller detected",timeout=10000)
-    p.wait_for_timeout(300)
+    def wait_pad_ready(locator):
+        # Neutral must be sampled by the actual gamepad loop, not inferred
+        # from elapsed wall-clock time on a software-rendered CI runner.
+        expect(locator).to_have_text("1 controller detected · ready",timeout=20000)
+
+    wait_pad_ready(p.locator("#padHud"))
     # Test an attack from the controller on the same real simulation.
     ready_fighter()
     p.evaluate("()=>window.testPad.buttons[2]={pressed:true,value:1}")
@@ -81,12 +85,17 @@ with sync_playwright() as pw:
     p.evaluate("()=>window.testPad.axes[1]=0")
     p.evaluate("()=>window.testPad.buttons[9]={pressed:true,value:1}")
     expect(p.locator("#pause")).to_be_visible(timeout=10000)
+    expect(p.locator("#padHud")).not_to_have_text("1 controller detected · ready")
+    # Holding Start across the transition must not immediately unpause.
+    p.wait_for_timeout(350)
+    expect(p.locator("#pause")).to_be_visible()
     p.evaluate("()=>window.testPad.buttons[9]={pressed:false,value:0}")
-    p.wait_for_timeout(250)
+    wait_pad_ready(p.locator("#padHud"))
     p.evaluate("()=>window.testPad.buttons[0]={pressed:true,value:1}")
-    expect(p.locator("#pause")).to_be_hidden(timeout=10000)
+    expect(p.locator("#pause")).to_be_hidden(timeout=20000)
     p.evaluate("()=>window.testPad.buttons[0]={pressed:false,value:0}")
-    p.wait_for_timeout(250)
+    wait_pad_ready(p.locator("#padHud"))
+    print("PASS Convergence controller: pause, held-button protection, neutral rearm and resume",flush=True)
     p.locator("#pauseBtn").click()
     expect(p.locator("#pause")).to_be_visible()
     frame=p.evaluate("()=>window.__nexusArena.s.frame")
@@ -101,7 +110,7 @@ with sync_playwright() as pw:
     # Keep the start button released until the first post-quit neutral poll
     # advertises readiness again, rather than trusting the pre-quit status.
     p.evaluate("()=>window.testPad.buttons[9]={pressed:false,value:0}")
-    expect(p.locator("#padStatus")).to_contain_text("ready",timeout=10000)
+    wait_pad_ready(p.locator("#padStatus"))
     assert p.evaluate("()=>document.hasFocus()")
     assert p.evaluate("()=>document.activeElement.id")== "start"
     p.evaluate("()=>window.testPad.buttons[9]={pressed:true,value:1}")
@@ -136,27 +145,31 @@ with sync_playwright() as pw:
     pp=padctx.new_page()
     pp.add_init_script("""() => {
       const pad={index:2,mapping:'standard',connected:true,axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
-      Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,null,pad]});
+      window.testPadReads=0;
+      Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{window.testPadReads++;return [null,null,pad];}});
       window.testPad=pad;
     }""")
     failures=[]
     pp.on("pageerror",lambda e:failures.append(str(e)))
-    def tap_pad(i):
+    def neutral_polled():
+        before=pp.evaluate("()=>window.testPadReads")
+        pp.wait_for_function("n=>window.testPadReads>=n+3",arg=before,timeout=15000)
+
+    def press_until(i,check):
         pp.evaluate("(i)=>window.testPad.buttons[i]={pressed:true,value:1}",i)
-        pp.wait_for_timeout(150)
-        pp.evaluate("(i)=>window.testPad.buttons[i]={pressed:false,value:0}",i)
-        pp.wait_for_timeout(150)
+        try:
+            check()
+        finally:
+            pp.evaluate("(i)=>window.testPad.buttons[i]={pressed:false,value:0}",i)
+        neutral_polled()
     for gid in ['mosaic-drop','lantern-labyrinth','ion-outpost','sproutbound','merge-foundry','number-sanctuary','crossway-rush','blast-borough','steel-rebellion','velocity-wilds']:
         pp.goto(BASE+'/games/'+gid+'/index.html',wait_until='domcontentloaded')
         pp.locator('body').click(position={"x":5,"y":5})
-        pp.wait_for_timeout(250)
-        tap_pad(9)
-        expect(pp.locator('#pause')).to_have_text('Pause',timeout=5000)
-        expect(pp.locator('#start')).to_be_hidden(timeout=5000)
-        tap_pad(9)
-        expect(pp.locator('#pause')).to_have_text('Resume',timeout=5000)
-        tap_pad(9)
-        expect(pp.locator('#pause')).to_have_text('Pause',timeout=5000)
+        neutral_polled()
+        press_until(9,lambda: expect(pp.locator('#start')).to_be_hidden(timeout=15000))
+        expect(pp.locator('#pause')).to_have_text('Pause',timeout=15000)
+        press_until(9,lambda: expect(pp.locator('#pause')).to_have_text('Resume',timeout=15000))
+        press_until(9,lambda: expect(pp.locator('#pause')).to_have_text('Pause',timeout=15000))
         print('PASS native controller start/pause/resume: '+gid,flush=True)
     assert not failures,failures
     padctx.close()
