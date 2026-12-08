@@ -218,3 +218,22 @@ test('Archive preserves target and warning through snapshot/restore', async () =
   assert.equal(strike.target,0);
   assert.equal(a.hp,sim.FIGHTERS[a.char].hp);
 });
+
+test('Archive mirror-match cues distinguish player slots and wake/reset without gameplay mutation', () => {
+  const src=require('node:fs').readFileSync(path.join(root,'assets/nexus-convergence/arena.js'),'utf8');
+  const code=src.slice(src.indexOf('function resetArchiveCue'),src.indexOf('function setupArena'));
+  const object=()=>({visible:false,position:{y:0,set(){}},rotation:{set(x,y,z){Object.assign(this,{x,y,z});}},userData:{}});
+  const ring=object(),head=object(),status={textContent:''};
+  ring.userData.teeth=Array.from({length:8},(_,i)=>({m:object(),t:i*Math.PI/4}));
+  head.userData.book=object();
+  const {resetArchiveCue,syncArchiveCue}=new Function('warningRing','sentinelHead','archiveStatus','stage','ARCHIVE_RULES','FIGHTERS',code+';return {resetArchiveCue,syncArchiveCue}')(ring,head,status,{sentinel:{x:0,z:-17}},{RADIUS:1.85,WARN:72},{same:{name:'Same'}});
+  const g={reduced:false,s:{phase:'fight',fighters:[{char:'same'},{char:'same'}],sentinel:{warning:72,target:0,x:0,z:0}}};
+  const before=JSON.stringify(g.s);syncArchiveCue(g);
+  assert.equal(JSON.stringify(g.s),before);assert.match(status.textContent,/P1 · SAME/);
+  g.s.sentinel.target=1;syncArchiveCue(g);assert.match(status.textContent,/P2 · SAME/);
+  g.s.sentinel.warning=54;syncArchiveCue(g);assert.ok(Math.abs(head.position.y-3.55)<1e-9);
+  g.reduced=true;g.s.sentinel.warning=72;syncArchiveCue(g);assert.ok(Math.abs(head.position.y-3.55)<1e-9);
+  g.s.sentinel.warning=0;syncArchiveCue(g);assert.equal(head.position.y,3.2);
+  assert.equal(status.textContent,'');assert.equal(ring.visible,false);assert.ok(ring.userData.teeth.every(t=>!t.m.visible));
+  resetArchiveCue();
+});
