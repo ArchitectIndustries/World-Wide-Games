@@ -260,3 +260,29 @@ test('Archive drone export has five original uncompressed mesh parts', () => {
   assert.deepEqual(document.extensionsRequired??[],[]);
   assert.equal(document.meshes.reduce((n,m)=>n+m.primitives.reduce((a,p)=>a+document.accessors[p.attributes.POSITION].count/3,0),0),2400);
 });
+
+
+test('Archive portrait camera retains both conservative fighter envelopes, including transforms', () => {
+  const src=require('node:fs').readFileSync(path.join(root,'assets/nexus-convergence/arena.js'),'utf8');
+  const start=src.indexOf('function archivePortraitDistance('), end=src.indexOf('function updateCamera(',start);
+  assert.ok(start>=0&&end>start,'portrait fit helper is present');
+  const fit=new Function(src.slice(start,end)+';return archivePortraitDistance')();
+  const n=Math.hypot(.55,.85),tan=Math.tan(42*Math.PI/360);
+  function extent(fs,t,aspect,d) {
+    let m=0;
+    for(const f of fs)for(const x of [f.x-1.1,f.x+1.1])for(const y of [f.y,f.y+3])for(const z of [f.z-.85,f.z+.85]){
+      const dy=y-t.y,dz=z-t.z,depth=n*d-(.55*dy+.85*dz)/n,vertical=(.85*dy-.55*dz)/n;
+      assert.ok(depth>0);
+      m=Math.max(m,Math.abs(x-t.x)/(depth*tan*aspect),Math.abs(vertical)/(depth*tan));
+    }
+    return m;
+  }
+  for(const aspect of [390/844,390/650,540/720,.99])for(const spread of [1,4.5,8,13])for(const z of [-6,0,3.5,6])for(const jump of [0,3])for(const focus of [false,true]){
+    const fs=[{x:-spread,y:0,z},{x:spread,y:jump,z:-z}],t={x:0,y:jump/2+1.1,z:0};
+    const base=Math.min(22,Math.max(8.5,6.5+(Math.hypot(2*spread,2*z)+jump*.8)*.8))*1.35;
+    assert.ok(extent(fs,t,aspect,fit(fs,t,aspect,42,base))<=.900001);
+    if(focus) { const lag={x:fs[0].x,y:1.3,z:fs[0].z};assert.ok(extent(fs,lag,aspect,fit(fs,lag,aspect,42,base))<=.900001); }
+  }
+  assert.match(src,/isArchive && aspect > 0 && aspect < 1/);
+  assert.match(src,/focus && !g.reduced && !portrait/);
+});
