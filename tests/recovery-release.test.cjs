@@ -87,7 +87,7 @@ test('streamed Space Pirate remains in the release receipt but not the worker in
 
 test('Convergence GLBs are shipped and excluded from the installation cache',()=>{
  const files=Object.keys(release.sha256).filter(p=>p.startsWith('assets/nexus-convergence/')&&p.endsWith('.glb'));
- assert.equal(files.length,4);const entries=JSON.parse(read('sw.js').match(/const ASSETS\s*=\s*(\[[\s\S]*?\]);/)[1]);
+ assert.equal(files.length,10);const entries=JSON.parse(read('sw.js').match(/const ASSETS\s*=\s*(\[[\s\S]*?\]);/)[1]);
  for(const f of files){assert.ok(!entries.includes('./'+f),f);assert.ok(fs.statSync(path.join(dist,f)).size>0,f)}
  assert.ok(release.sha256['games/nexus-fighters/arena.html']);
 });
