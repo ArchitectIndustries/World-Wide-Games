@@ -127,3 +127,24 @@ test('the catalog receives only settled expeditions and compares Ashwood times',
   extract(api);
   assert.equal(events.length, 2);
 });
+
+test('Sentinel sweep marker reaches the collision boundary on both sides', () => {
+  const {api,meshes} = harness();
+  const drone = combatSetup(api);
+  drone.attackYaw = 0;
+  for (const side of [-1,1]) {
+    const edge = side*Math.PI/3;
+    const vertices = [];
+    for (let i=0;i<meshes.sweepOutline.length;i+=6) {
+      vertices.push(Math.atan2(meshes.sweepOutline[i],meshes.sweepOutline[i+2]));
+    }
+    assert.ok(vertices.some(angle => Math.abs(angle-edge)<1e-6));
+    const sample = (radius,angle) => ({
+      x:drone.x+radius*Math.sin(angle),
+      z:drone.z+radius*Math.cos(angle)
+    });
+    assert.ok(api.sweepHits(drone,sample(3.24,edge-side*.01)));
+    assert.equal(api.sweepHits(drone,sample(3.26,edge-side*.01)),false);
+    assert.equal(api.sweepHits(drone,sample(3.24,edge+side*.01)),false);
+  }
+});
