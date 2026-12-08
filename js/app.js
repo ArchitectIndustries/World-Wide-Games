@@ -485,7 +485,7 @@
   ];
   const startOfWeek = (()=>{const d=new Date(today+'T12:00:00'),dayNum=(d.getDay()+6)%7;d.setDate(d.getDate()-dayNum);return d.toLocaleDateString('en-CA')})();
   function weekAggregate(){const start=new Date(startOfWeek+'T12:00:00'),unique=new Set();let plays=0,brain=0,milestones=0,ratings=0,circuits=0;for(let i=0;i<7;i++){const d=new Date(start);d.setDate(start.getDate()+i);const key=d.toLocaleDateString('en-CA'),rec=dailyStore[key];if(!rec)continue;plays+=Number(rec.plays||0);brain+=Number(rec.brain||0);milestones+=Number(rec.milestones||0);ratings+=Number(rec.ratings||0);for(const id of rec.unique||[])unique.add(id);if(dailyCompleteFor(key,rec)===3)circuits++;}return{plays,unique:unique.size,brain,milestones,ratings,circuits}}
-  function capabilities(g){const c=(g.controls||[]).join(' ').toLowerCase(),out=[];if(/wasd|arrow|keyboard|digit|space|key/.test(c))out.push('Keyboard');if(/touch|tap|mobile|pointer|click/.test(c))out.push('Touch');if(/gamepad/.test(c))out.push('Gamepad');if(g.remappable)out.push('Remappable');return out;}
+  function capabilities(g){const c=(g.controls||[]).join(' ').toLowerCase(),out=[];if(/wasd|arrow|keyboard|digit|space|key/.test(c))out.push('Keyboard');if(/touch|tap|mobile|pointer|click/.test(c))out.push('Touch');if(window.TPC_GAMEPAD?window.TPC_GAMEPAD.advertised(g):/gamepad/.test(c))out.push('Gamepad');if(g.remappable)out.push('Remappable');return out;}
   function playModes(g){if(Array.isArray(g.modes)&&g.modes.length)return g.modes;return g.genres.some(x=>['Multiplayer','Co-op'].includes(x))?['Local Multiplayer']:['Solo'];}
   const challengePool = [
     { id:'double-header', name:'Double Header', desc:'Play 2 different games today.', metric:'unique', goal:2 },

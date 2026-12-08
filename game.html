@@ -30,7 +30,7 @@
       </div>
       <p id="storageNotice" class="storage-notice" role="status" aria-live="polite" hidden></p>
       <p id="playerViewStatus" class="player-view-status" role="status" aria-live="polite" hidden></p>
-      <div id="gameFrameWrap" class="game-frame-wrap"><iframe id="gameFrame" title="Game" allow="fullscreen; autoplay" loading="eager"></iframe></div>
+      <div id="gameFrameWrap" class="game-frame-wrap"><iframe id="gameFrame" title="Game" allow="fullscreen; autoplay; gamepad" loading="eager"></iframe></div>
       <div class="game-mobile-note">Tip: rotate your device for more room on games with touch controls.</div>
     </section>
     <aside id="gameInfoCard" class="game-info-card" aria-labelledby="gameInfoHeading">
@@ -41,7 +41,7 @@
         <h3>Objective</h3><div id="gameObjective" class="objective-card"></div>
         <h3>Controls</h3><div id="inputBadges" class="input-badges"></div>
         <p id="remapNote" class="remap-note" hidden>Uses your local ThePlayingClub keyboard remapping profile.</p>
-        <div id="keyboardProfile" class="keyboard-profile" hidden></div><ul id="controlsList"></ul>
+        <div id="controllerPanel" hidden><p id="controllerStatus" role="status"></p><button type="button" id="focusControllerGame" class="button secondary compact">Focus game for controller</button></div><div id="keyboardProfile" class="keyboard-profile" hidden></div><ul id="controlsList"></ul>
         <h3>Your rating</h3><div id="ratingControl" class="rating-control" aria-label="Rate this game from 1 to 5 stars"></div>
         <p class="rating-note" id="ratingNote">Stored only in this browser.</p>
         <h3>Local best</h3><div id="localBest" class="local-best">No score submitted yet.</div>
@@ -55,7 +55,7 @@
   <script src="js/event-rules.js?v499"></script>
   <script src="js/arcade-expansion.js?v499"></script>
   <script src="js/player-view.js?v499"></script>
-  <script src="js/game-page.js?v499"></script>
+  <script src="assets/wwg-gamepad.js"></script><script src="js/game-page.js?v499"></script>
   <script src="js/analytics-init.js?v499"></script>
 </body>
 </html>

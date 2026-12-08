@@ -1,0 +1,35 @@
+name: Nexus fighter binary integrity
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'assets/nexus-convergence/**.glb'
+      - 'tools/audit-convergence-glb.cjs'
+      - 'docs/studio/convergence-binary-audit-20261207.md'
+      - '.github/workflows/nexus-fighter-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: nexus-fighter-audit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  binary-audit:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Validate all eight exact-head fighter GLBs
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          node tools/audit-convergence-glb.cjs > "$RUNNER_TEMP/convergence-audit.json"
+          node -e 'const r=require(process.env.RUNNER_TEMP+"/convergence-audit.json"); if(r.length!==8 || r.some(x=>x.errors.length||x.clips.length!==23))process.exit(1); for(const x of r)console.log("PASS GLB",x.id,x.bytes,x.triangles,x.clips.length,"clips",x.warnings.join("; ")); console.log("FIGHTER_BINARY_AUDIT_PASS",r.length,r.reduce((n,x)=>n+x.clips.length,0))'
