@@ -159,7 +159,14 @@ function grayboxArchive() {
     const cap=put(new THREE.BoxGeometry(2.85,.17,1.34),trim,x,4.14,z);cap.rotation.y=piece.rotation.y;
   }
   put(new THREE.CylinderGeometry(1.6,1.9,2.3,12),trim,stage.sentinel.x,1.15,stage.sentinel.z);
-  sentinelHead=put(new THREE.IcosahedronGeometry(1.1,1),trim,stage.sentinel.x,3.2,stage.sentinel.z);
+  // Graybox only: a hinged reading sentinel, with an asymmetric face and book.
+  sentinelHead=new THREE.Group(); sentinelHead.position.set(stage.sentinel.x,3.2,stage.sentinel.z); group.add(sentinelHead);
+  const head=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,1),trim);
+  const face=new THREE.Mesh(new THREE.BoxGeometry(.75,.42,.16),shelf); face.position.set(0,-.08,.97);
+  sentinelHead.add(head,face);
+  const book=new THREE.Group(); book.position.set(stage.sentinel.x,2.55,stage.sentinel.z+1.03); group.add(book);
+  for(const side of [-1,1]){const page=new THREE.Mesh(new THREE.BoxGeometry(.72,.13,.78),stone);page.position.x=side*.37;page.rotation.z=side*.18;book.add(page);}
+  sentinelHead.userData.book=book; sentinelHead.rotation.x=.28; book.rotation.x=.25;
   const cue=new THREE.MeshBasicMaterial({color:0xffd785,side:THREE.DoubleSide});
   warningRing=put(new THREE.RingGeometry(ARCHIVE_RULES.RADIUS-.19,ARCHIVE_RULES.RADIUS,32),cue,0,.055,0);
   warningRing.rotation.x=-Math.PI/2;warningRing.visible=false;
@@ -176,15 +183,20 @@ function resetArchiveCue(){
   if(!warningRing)return;
   warningRing.visible=false;for(const {m} of warningRing.userData.teeth)m.visible=false;
   archiveStatus.textContent='';
+  sentinelHead.position.y=3.2; sentinelHead.rotation.set(.28,0,0);
+  sentinelHead.userData.book.rotation.x=.25;
 }
 function syncArchiveCue(g){
   if(!warningRing)return;const s=g.s.sentinel;
   if(g.s.phase!=='fight'||!s?.warning){resetArchiveCue();return;}
   warningRing.visible=true;warningRing.position.set(s.x,.055,s.z);
   for(const {m,t} of warningRing.userData.teeth){m.visible=true;const r=ARCHIVE_RULES.RADIUS+.16;m.position.set(s.x+Math.cos(t)*r,.06,s.z+Math.sin(t)*r);}
-  const msg='SENTINEL MARKS '+FIGHTERS[g.s.fighters[s.target].char].name.toUpperCase()+' · DODGE THE NOTCHED RING';
+  const msg='SENTINEL MARKS P'+(s.target+1)+' · '+FIGHTERS[g.s.fighters[s.target].char].name.toUpperCase()+' · DODGE THE NOTCHED RING';
   if(archiveStatus.textContent!==msg)archiveStatus.textContent=msg;
-  sentinelHead.rotation.y=Math.atan2(s.x-stage.sentinel.x,s.z-stage.sentinel.z);
+  const wake=g.reduced?1:Math.min(1,(ARCHIVE_RULES.WARN-s.warning+1)/18);
+  sentinelHead.rotation.set(.28*(1-wake),Math.atan2(s.x-stage.sentinel.x,s.z-stage.sentinel.z),0);
+  sentinelHead.position.y=3.2+.35*wake;
+  sentinelHead.userData.book.rotation.x=.25+.55*wake;
 }
 function setupArena() {
   if(isArchive){arenaRoot=grayboxArchive();return;}
