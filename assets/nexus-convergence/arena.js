@@ -7,11 +7,15 @@ import * as SkeletonUtils from '../vendor/three-r187/examples/jsm/utils/Skeleton
 import {createMatch, step, FIGHTERS, animFor, TICK, encodeInput, hashState} from './sim.js';
 import {createBrain, think} from './ai.js';
 import {SANCTUM} from './sanctum-layout.js';
+import {ARCHIVE,config as ARCHIVE_RULES} from './archive-stage.js';
 import {combatBuffer} from './combat-input.js';
 
 const BASE = new URL('./', import.meta.url).href;
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const isArchive = params.get('stage') === 'archive';
+const stage = isArchive ? ARCHIVE : SANCTUM;
+const useArchiveDrone = isArchive && params.get('sentinel') === 'drone';
 const ROSTER = Object.keys(FIGHTERS);
 const pick = (v, d) => (FIGHTERS[v] ? v : d);
 const picks = [pick(params.get('p1'), 'arcanon'), pick(params.get('p2'), 'raijin-kade')];
@@ -19,6 +23,14 @@ const reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (reducedPref || params.get('motion')==='reduce') $('motion').value = 'reduced';
 if (params.get('mode')) $('mode').value = params.get('mode');
 if (params.get('quality')) $('quality').value = params.get('quality');
+if (isArchive) {
+  document.documentElement.classList.add('archive-preview');
+  $('mode').value='training';
+  for (const o of [...$('mode').options]) if (!['training','local'].includes(o.value)) o.remove();
+  const hint=document.createElement('p');
+  hint.textContent='THE ARCHIVE · Prototype. The sentinel warns the last attacker. Leave the marked circle before it strikes.';
+  $('loadStatus').before(hint);
+}
 
 // ------------------------------------------------------------------ fighter select
 function renderSlot(i) {
@@ -108,10 +120,10 @@ function loadAsset(k, file) {
     assets[k] = g;
     if (FIGHTERS[k]) tameEmissive(g.scene, 0.4);
     return g;
-  }).finally(() => { delete pending[k]; }));
+  }).catch(err => { if (k !== 'archiveDrone') throw err; return null; }).finally(() => { delete pending[k]; }));
 }
 function loadAll() {
-  const want = [['arena', 'arcane-sanctum.glb'], ['props', 'sanctum-props.glb'], ...[...new Set(picks)].map((id) => [id, FIGHTERS[id].model])];
+  const want = [...(isArchive?(useArchiveDrone?[['archiveDrone','archive-drone.glb']]:[]):[['arena','arcane-sanctum.glb']]), ['props','sanctum-props.glb'], ...[...new Set(picks)].map(id => [id,FIGHTERS[id].model])];
   const missing = want.filter(([k]) => !assets[k]);
   if (!missing.length) return arenaReady || Promise.resolve();
   let done = 0;
@@ -124,7 +136,8 @@ function loadAll() {
   return arenaReady;
 }
 
-let arenaRoot = null, occluders = [], padRunes = null;
+let archiveDrone=null, archiveDroneBeam=null;
+let arenaRoot = null, occluders = [], padRunes = null, warningRing=null, sentinelHead=null, archiveStatus=null;
 // Blender emission strengths are authored for Cycles; scale them for a real-time,
 // non-bloom ACES pipeline so glyphs keep their hue instead of clipping to white.
 function tameEmissive(root, k = 0.3) {
@@ -133,7 +146,75 @@ function tameEmissive(root, k = 0.3) {
     for (const m of [].concat(o.material)) if (m.emissiveIntensity > 1 && !m.userData.tamed) { m.emissiveIntensity = Math.max(1, m.emissiveIntensity * k); m.userData.tamed = true; }
   });
 }
+function grayboxArchive() {
+  const group = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({color:0x8c677e,roughness:0.82});
+  const trim = new THREE.MeshStandardMaterial({color:0xce9b57,roughness:0.61});
+  const shelf = new THREE.MeshStandardMaterial({color:0x5e384a,roughness:0.79});
+  function put(geo,mat,x,y,z){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.receiveShadow=true;group.add(m);return m;}
+  put(new THREE.CylinderGeometry(stage.floorRadius,stage.floorRadius,.5,48),stone,0,-.25,0);
+  for (const radius of [stage.innerCourtRadius,stage.boundRadius]){
+    const ring=put(new THREE.RingGeometry(radius-.06,radius+.06,64),trim,0,.012,0);ring.rotation.x=-Math.PI/2;
+  }
+  for(let i=0;i<15;i++){
+    const t=Math.PI*.15+i*Math.PI*.7/14,x=Math.cos(t)*18,z=-Math.sin(t)*18;
+    const piece=put(new THREE.BoxGeometry(2.75,4.1,1.25),shelf,x,2,z);piece.rotation.y=t-Math.PI/2;
+    const cap=put(new THREE.BoxGeometry(2.85,.17,1.34),trim,x,4.14,z);cap.rotation.y=piece.rotation.y;
+  }
+  const pedestal=put(new THREE.CylinderGeometry(1.6,1.9,2.3,12),trim,stage.sentinel.x,1.15,stage.sentinel.z);
+  // Graybox only: a hinged reading sentinel, with an asymmetric face and book.
+  sentinelHead=new THREE.Group(); sentinelHead.position.set(stage.sentinel.x,3.2,stage.sentinel.z); group.add(sentinelHead);
+  const head=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,1),trim);
+  const face=new THREE.Mesh(new THREE.BoxGeometry(.75,.42,.16),shelf); face.position.set(0,-.08,.97);
+  sentinelHead.add(head,face);
+  const book=new THREE.Group(); book.position.set(stage.sentinel.x,2.55,stage.sentinel.z+1.03); group.add(book);
+  for(const side of [-1,1]){const page=new THREE.Mesh(new THREE.BoxGeometry(.72,.13,.78),stone);page.position.x=side*.37;page.rotation.z=side*.18;book.add(page);}
+  sentinelHead.userData.book=book; sentinelHead.rotation.x=.28; book.rotation.x=.25;
+  if (useArchiveDrone && assets.archiveDrone) {
+    pedestal.visible=false; sentinelHead.visible=false; book.visible=false;
+    archiveDrone=assets.archiveDrone.scene.clone(true);
+    archiveDrone.scale.setScalar(1.75);
+    archiveDrone.position.set(stage.sentinel.x,3.45,stage.sentinel.z);
+    archiveDrone.name='Archive Sentinel · authored drone';
+    group.add(archiveDrone);
+    archiveDroneBeam=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,10,1,true),
+      new THREE.MeshBasicMaterial({color:0xffcc6f,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+    archiveDroneBeam.visible=false; group.add(archiveDroneBeam);
+    document.documentElement.dataset.archiveSentinel='drone';
+  }
+  const cue=new THREE.MeshBasicMaterial({color:0xffd785,side:THREE.DoubleSide});
+  warningRing=put(new THREE.RingGeometry(ARCHIVE_RULES.RADIUS-.19,ARCHIVE_RULES.RADIUS,32),cue,0,.055,0);
+  warningRing.rotation.x=-Math.PI/2;warningRing.visible=false;
+  for(let i=0;i<8;i++){const t=i*Math.PI/4;const tooth=new THREE.Mesh(new THREE.BoxGeometry(.52,.045,.18),cue);
+    tooth.position.set(Math.cos(t)*(ARCHIVE_RULES.RADIUS+.16),0,Math.sin(t)*(ARCHIVE_RULES.RADIUS+.16));tooth.rotation.y=-t;
+    group.add(tooth);warningRing.userData.teeth??=[];warningRing.userData.teeth.push({m:tooth,t});tooth.visible=false;}
+  scene.add(group);
+  archiveStatus=document.createElement('div');archiveStatus.className='archive-status';archiveStatus.setAttribute('role','status');
+  archiveStatus.style.cssText='position:fixed;inset:19% 0 auto;text-align:center;z-index:5;pointer-events:none;color:#fff7e4;text-shadow:0 2px 4px #1a0b18;font:700 16px system-ui';
+  $('game').append(archiveStatus);
+  return group;
+}
+function resetArchiveCue(){
+  if(!warningRing)return;
+  warningRing.visible=false;for(const {m} of warningRing.userData.teeth)m.visible=false;
+  archiveStatus.textContent='';
+  sentinelHead.position.y=3.2; sentinelHead.rotation.set(.28,0,0);
+  sentinelHead.userData.book.rotation.x=.25;
+}
+function syncArchiveCue(g){
+  if(!warningRing)return;const s=g.s.sentinel;
+  if(g.s.phase!=='fight'||!s?.warning){resetArchiveCue();return;}
+  warningRing.visible=true;warningRing.position.set(s.x,.055,s.z);
+  for(const {m,t} of warningRing.userData.teeth){m.visible=true;const r=ARCHIVE_RULES.RADIUS+.16;m.position.set(s.x+Math.cos(t)*r,.06,s.z+Math.sin(t)*r);}
+  const msg='SENTINEL MARKS P'+(s.target+1)+' · '+FIGHTERS[g.s.fighters[s.target].char].name.toUpperCase()+' · DODGE THE NOTCHED RING';
+  if(archiveStatus.textContent!==msg)archiveStatus.textContent=msg;
+  const wake=g.reduced?1:Math.min(1,(ARCHIVE_RULES.WARN-s.warning+1)/18);
+  sentinelHead.rotation.set(.28*(1-wake),Math.atan2(s.x-stage.sentinel.x,s.z-stage.sentinel.z),0);
+  sentinelHead.position.y=3.2+.35*wake;
+  sentinelHead.userData.book.rotation.x=.25+.55*wake;
+}
 function setupArena() {
+  if(isArchive){arenaRoot=grayboxArchive();return;}
   arenaRoot = assets.arena.scene;
   tameEmissive(arenaRoot, 0.25);
   tameEmissive(assets.props.scene, 0.35);
@@ -152,6 +233,40 @@ function setupArena() {
   scene.add(arenaRoot);
 }
 
+const archiveUp=new THREE.Vector3(0,1,0), archiveFrom=new THREE.Vector3(), archiveTo=new THREE.Vector3(), archiveRay=new THREE.Vector3();
+function syncArchiveDrone(g,dt) {
+  if (!archiveDrone || !archiveDroneBeam) return;
+  const s=g.s.sentinel;
+  const active=g.s.phase==='fight' && s?.warning>0;
+  if (g.s.phase!=='fight') g.archiveImpact=null;
+  if (g.archiveImpact) {
+    if (g.archiveImpact.fresh) g.archiveImpact.fresh=false;
+    else g.archiveImpact.left-=dt;
+    if (g.archiveImpact.left<=0) g.archiveImpact=null;
+  }
+  const impact=g.archiveImpact;
+  const lock=impact || (active ? s : null);
+  const elapsed=(g.archiveHover=(g.archiveHover||0)+dt);
+  const charge=active ? 1-s.warning/ARCHIVE_RULES.WARN : 0;
+  archiveDrone.position.y=3.45+(g.reduced?0:Math.sin(elapsed*1.9)*.12+charge*.27);
+  archiveDrone.rotation.y=lock?Math.atan2(lock.x-stage.sentinel.x,lock.z-stage.sentinel.z):0;
+  archiveDroneBeam.visible=!!lock;
+  if (!lock) {
+    delete document.documentElement.dataset.archiveBeam;
+    return;
+  }
+  archiveFrom.copy(archiveDrone.position);
+  archiveFrom.y-=.85;
+  archiveTo.set(lock.x,.11,lock.z);
+  archiveRay.subVectors(archiveTo,archiveFrom);
+  const length=archiveRay.length();
+  const width=impact ? .17 : .032+charge*.027;
+  archiveDroneBeam.scale.set(width,length,width);
+  archiveDroneBeam.position.copy(archiveFrom).addScaledVector(archiveRay,.5);
+  archiveDroneBeam.quaternion.setFromUnitVectors(archiveUp,archiveRay.normalize());
+  archiveDroneBeam.material.opacity=impact?(g.reduced ? .32 : .56):(g.reduced ? .18 : .22+charge*.24);
+  document.documentElement.dataset.archiveBeam=impact?'strike':'charge';
+}
 function propTemplate(name) {
   const node = assets.props.scene.getObjectByName(name);
   const c = node.clone(true);
@@ -227,7 +342,7 @@ class FighterView {
 }
 function groundBelow(f) {
   let g = 0;
-  for (const p of SANCTUM.platforms) if (Math.abs(f.x - p.x) <= p.w / 2 && Math.abs(f.z - p.z) <= p.d / 2 && p.h <= f.y + 0.05) g = Math.max(g, p.h);
+  for (const p of stage.platforms) if (Math.abs(f.x - p.x) <= p.w / 2 && Math.abs(f.z - p.z) <= p.d / 2 && p.h <= f.y + 0.05) g = Math.max(g, p.h);
   return g;
 }
 
@@ -452,7 +567,7 @@ function start() {
   key.castShadow = quality === 'high';
   renderer.setPixelRatio(quality === 'high' ? Math.min(devicePixelRatio, 2) : 1);
   const seed = +(params.get('seed') || (Date.now() % 100000));
-  const s = createMatch({p1: picks[0], p2: picks[1], seed, training: mode === 'training'});
+  const s = createMatch({p1: picks[0], p2: picks[1], seed, layout:stage, training: mode === 'training'});
   const views = s.fighters.map((f, i) => new FighterView(f.char, i));
   const props = new Map(), frags = new Map(), shots = new Map();
   game = {s, mode, views, props, frags, shots, brains: [createBrain(0, level, seed + 1), createBrain(1, level, seed + 2)], acc: 0, last: performance.now(), paused: false,
@@ -468,14 +583,16 @@ function start() {
   }
   resize();
   canvas.focus();
-  announce('ROUND 1', 'ARCANE SANCTUM', 1400);
+  announce('ROUND 1', stage.name.toUpperCase(), 1400);
 }
 function stop() {
   if (!game) return;
   resetInputs();
   for (const v of game.views) v.dispose();
   for (const m of [...game.props.values(), ...game.frags.values(), ...game.shots.values()]) scene.remove(m);
-  game = null; window.__nexusArena = null;
+  game = null; window.__nexusArena = null; resetArchiveCue();
+  if (archiveDroneBeam) archiveDroneBeam.visible=false;
+  delete document.documentElement.dataset.archiveBeam;
   $('select').hidden = false; $('start').focus({preventScroll:true}); $('game').hidden = true; $('pause').hidden = true; $('results').hidden = true;
 }
 function setPaused(value,focus=true){
@@ -509,6 +626,8 @@ function handleEvents(g) {
   for (const e of s.events) {
     const who = e.who !== undefined ? s.fighters[e.who] : null, col = who ? FIGHTERS[who.char].color : '#ffffff';
     switch (e.type) {
+      case 'archive-warning': tone(240,.17,'triangle',.1,1.55); break;
+      case 'archive-strike': if(archiveDrone) g.archiveImpact={x:e.x,z:e.z,left:.22,fresh:true}; tone(133,.23,'sine',.1,.55); ringFx(e.x,.08,e.z,'#ffcf83',.4,ARCHIVE_RULES.RADIUS,.24); break;
       case 'swing': if (who) { const mv = FIGHTERS[who.char].moves[e.move]; if (!mv.proj && !mv.aoe) setTimeout(() => { if (game === g) slashFx(who, col, (mv.arc || 90) > 100); }, (mv.startup / TICK) * 1000); SFX.swing(); if (e.label && (e.move === 'U')) announce(e.label.toUpperCase(), FIGHTERS[who.char].name, 900); } break;
       case 'hit': burst(e.x, e.y, e.z, e.by >= 0 ? FIGHTERS[s.fighters[e.by].char].color : '#ffd27a', e.heavy ? 26 : 14, e.heavy ? 9 : 6); burst(e.x, e.y, e.z, '#ffffff', 6, 3, 0.6, 0.15, false); SFX.hit(e.heavy); if (e.heavy && !g.reduced) g.shake = Math.max(g.shake, 0.35); break;
       case 'guard': burst(e.x, e.y, e.z, '#9fd8ff', 8, 4, 0.3, 0.25); SFX.guard(); break;
@@ -700,6 +819,8 @@ function loop(now) {
   }
   const t = now / 1000, dt = g.paused ? 0 : dtReal;
   syncWorld(g, dt, t);
+  syncArchiveCue(g);
+  syncArchiveDrone(g,dt);
   updateFx(dt);
   updateCamera(g, dtReal);
   updateHud(g);

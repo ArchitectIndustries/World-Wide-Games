@@ -3,6 +3,7 @@
 // the same seed and input stream always produce the same match (see hashState).
 // Space: +Y up, meters. Screen-up input moves toward -Z (fixed arena camera).
 import {SANCTUM} from './sanctum-layout.js';
+import {ARCHIVE,newSentinel,creditOpponentHit,tickSentinel,sentinelHashFields} from './archive-stage.js';
 
 export const TICK = 60;
 const DT = 1 / TICK;
@@ -228,6 +229,7 @@ export function createMatch({p1 = 'arcanon', p2 = 'raijin-kade', seed = 1, round
     fighters: [makeFighter(0, p1, layout.spawns[0]), makeFighter(1, p2, layout.spawns[1])],
     objects: [], projectiles: [], fragments: [], fragT: 60, events: [], nextId: 1, rnd: seed >>> 0,
   };
+  if (layout.id === ARCHIVE.id) s.sentinel = newSentinel();
   resetObjects(s);
   return s;
 }
@@ -240,6 +242,7 @@ function resetObjects(s) {
 }
 
 function resetRound(s) {
+  if (s.sentinel) s.sentinel = newSentinel();
   s.fighters = s.fighters.map((f, i) => Object.assign(makeFighter(i, f.char, s.layout.spawns[i]), {wins: f.wins}));
   s.projectiles = [];
   s.fragments = [];
@@ -310,7 +313,9 @@ function tryDamage(s, att, def, mv, ox, oz, isProj) {
     const guardBreak = att && att.asc > 0 && (mv.kd || mv.aoe);
     if (!guardBreak) {
       const chip = isProj && c.guardKind === 'barrier' ? 0 : dmg * 0.15;
+      const hpBefore = def.hp;
       def.hp = Math.max(0, def.hp - chip);
+      if (s.sentinel) creditOpponentHit(s.sentinel,{attacker:att?.idx,victim:def.idx,hpBefore,hpAfter:def.hp});
       def.vx += Math.sin(Math.atan2(def.x - ox, def.z - oz)) * 2;
       def.vz += Math.cos(Math.atan2(def.x - ox, def.z - oz)) * 2;
       s.events.push({type: 'guard', who: def.idx, x: def.x, y: def.y + 1.1, z: def.z});
@@ -318,7 +323,9 @@ function tryDamage(s, att, def, mv, ox, oz, isProj) {
     }
     s.events.push({type: 'guardbreak', who: def.idx});
   }
+  const hpBefore = def.hp;
   def.hp = Math.max(s.training ? 1 : 0, def.hp - dmg);
+  if (s.sentinel) creditOpponentHit(s.sentinel,{attacker:att?.idx,victim:def.idx,hpBefore,hpAfter:def.hp});
   const away = Math.atan2(def.x - ox, def.z - oz);
   def.vx = Math.sin(away) * mv.kb;
   def.vz = Math.cos(away) * mv.kb;
@@ -708,6 +715,7 @@ export function step(s, inputs) {
   if (s.phase === 'fight') {
     const ko = s.fighters.filter((f) => f.state === 'ko' || (f.hp <= 0 && f.state !== 'knockdown'));
     if (ko.length) endRound(s, 'ko');
+    else if (s.sentinel) tickSentinel(s.sentinel,s.phase,s.fighters,s.events);
   }
   return s;
 }
@@ -727,8 +735,13 @@ function endRound(s, why) {
 }
 
 // ------------------------------------------------------------------ snapshots
-export function snapshot(s) { return JSON.parse(JSON.stringify({...s, layout: undefined, events: []})); }
-export function restore(snap, layout = SANCTUM) { return {...JSON.parse(JSON.stringify(snap)), layout}; }
+export function snapshot(s) {
+  return JSON.parse(JSON.stringify({...s, ...(s.sentinel ? {stageId:s.layout.id} : {}), layout:undefined, events:[]}));
+}
+export function restore(snap, layout = snap.stageId === ARCHIVE.id ? ARCHIVE : SANCTUM) {
+  if (snap.stageId && snap.stageId !== layout.id) throw new Error('Snapshot stage mismatch');
+  return {...JSON.parse(JSON.stringify(snap)),layout};
+}
 
 /** FNV-1a hash over rounded authoritative state, for replay and desync checks. */
 export function hashState(s) {
@@ -738,6 +751,7 @@ export function hashState(s) {
     for (let k = 0; k < 4; k++) { h ^= (n >>> (k * 8)) & 255; h = Math.imul(h, 16777619); }
   };
   mix(s.frame); mix(s.timer); mix(s.rnd);
+  if (s.sentinel) { for (const ch of s.layout.id) mix(ch.charCodeAt(0)); sentinelHashFields(s.sentinel).forEach(mix); }
   for (const f of s.fighters) [f.x, f.y, f.z, f.vx, f.vy, f.vz, f.facing, f.hp, f.res, f.asc, f.st, f.held, f.wins].forEach(mix);
   for (const o of s.objects) [o.x, o.y, o.z, o.respawn].forEach(mix);
   for (const p of s.projectiles) [p.x, p.z, p.life].forEach(mix);

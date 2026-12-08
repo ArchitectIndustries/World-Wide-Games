@@ -203,3 +203,60 @@ test('Shared native arcade controller adapter emits one directional edge and cle
 const combatInput=load('assets/nexus-convergence/combat-input.js');
 test('Combat taps survive between fixed ticks and repeated attacks receive a release tick',async()=>{const {combatBuffer}=await combatInput;const b=combatBuffer(['light','heavy','guard']);b.press(0,'light');assert.equal(b.consume(0,{}).light,true);assert.equal(b.consume(1,{}).light,false);b.press(0,'light');assert.equal(b.consume(0,{}).light,false);assert.equal(b.consume(0,{}).light,true);assert.equal(b.consume(0,{}).light,false);b.press(0,'heavy');b.clear();assert.equal(b.consume(0,{}).heavy,false);assert.equal(b.consume(0,{guard:true}).guard,true);assert.equal(b.consume(0,{guard:true}).guard,true);assert.equal(b.consume(0,{}).guard,false);});
 test('Explicit compatible layout fallback never guesses a short unmapped device',()=>{const w={};new Function('window',require('node:fs').readFileSync(path.join(root,'assets/wwg-gamepad.js'),'utf8'))(w);const pad={index:2,connected:true,mapping:'',axes:[0,0],buttons:Array(16).fill({pressed:false,value:0})};const nav={getGamepads:()=>[null,pad]};assert.equal(w.TPC_GAMEPAD.available(nav).length,1);assert.equal(w.TPC_GAMEPAD.connected(nav).length,0);assert.equal(w.TPC_GAMEPAD.connected(nav,true).length,1);pad.buttons.length=7;assert.equal(w.TPC_GAMEPAD.connected(nav,true).length,0);});
+
+test('Archive preserves target and warning through snapshot/restore', async () => {
+  const [sim] = await mods;
+  const arc = await load('assets/nexus-convergence/archive-stage.js');
+  const s = fight(sim,{layout:arc.ARCHIVE,training:true});
+  const [a,b]=s.fighters;
+  Object.assign(a,{x:0,z:0,facing:Math.PI/2}); Object.assign(b,{x:1.5,z:0,facing:-Math.PI/2});
+  run(sim,s,120,(_,i)=>({light:i===0}));
+  assert.ok(s.sentinel.hitSerial>0,'a real light hit was credited');
+  assert.equal(s.sentinel.target,0);
+  const snap=sim.snapshot(s), copy=sim.restore(snap);
+  assert.equal(copy.layout.id,'the-archive');
+  assert.equal(sim.hashState(copy),sim.hashState(s));
+  const changed=sim.restore(snap); changed.sentinel.target=1;
+  assert.notEqual(sim.hashState(changed),sim.hashState(s));
+  assert.ok(s.sentinel.warning>0 && s.sentinel.warning<=arc.config.WARN);
+  const trace=[];
+  while(s.sentinel.warning>0){sim.step(s,[{mx:-1},idle]);sim.step(copy,[{mx:-1},idle]);trace.push(...s.events);}
+  assert.equal(sim.hashState(copy),sim.hashState(s));
+  const strike=trace.find(e=>e.type==='archive-strike');
+  assert.equal(strike.dodged,true);
+  assert.equal(strike.target,0);
+  assert.equal(a.hp,sim.FIGHTERS[a.char].hp);
+});
+
+test('Archive mirror-match cues distinguish player slots and wake/reset without gameplay mutation', () => {
+  const src=require('node:fs').readFileSync(path.join(root,'assets/nexus-convergence/arena.js'),'utf8');
+  const code=src.slice(src.indexOf('function resetArchiveCue'),src.indexOf('function setupArena'));
+  const object=()=>({visible:false,position:{y:0,set(){}},rotation:{set(x,y,z){Object.assign(this,{x,y,z});}},userData:{}});
+  const ring=object(),head=object(),status={textContent:''};
+  ring.userData.teeth=Array.from({length:8},(_,i)=>({m:object(),t:i*Math.PI/4}));
+  head.userData.book=object();
+  const {resetArchiveCue,syncArchiveCue}=new Function('warningRing','sentinelHead','archiveStatus','stage','ARCHIVE_RULES','FIGHTERS',code+';return {resetArchiveCue,syncArchiveCue}')(ring,head,status,{sentinel:{x:0,z:-17}},{RADIUS:1.85,WARN:72},{same:{name:'Same'}});
+  const g={reduced:false,s:{phase:'fight',fighters:[{char:'same'},{char:'same'}],sentinel:{warning:72,target:0,x:0,z:0}}};
+  const before=JSON.stringify(g.s);syncArchiveCue(g);
+  assert.equal(JSON.stringify(g.s),before);assert.match(status.textContent,/P1 · SAME/);
+  g.s.sentinel.target=1;syncArchiveCue(g);assert.match(status.textContent,/P2 · SAME/);
+  g.s.sentinel.warning=54;syncArchiveCue(g);assert.ok(Math.abs(head.position.y-3.55)<1e-9);
+  g.reduced=true;g.s.sentinel.warning=72;syncArchiveCue(g);assert.ok(Math.abs(head.position.y-3.55)<1e-9);
+  g.s.sentinel.warning=0;syncArchiveCue(g);assert.equal(head.position.y,3.2);
+  assert.equal(status.textContent,'');assert.equal(ring.visible,false);assert.ok(ring.userData.teeth.every(t=>!t.m.visible));
+  resetArchiveCue();
+});
+
+test('Archive drone export has five original uncompressed mesh parts', () => {
+  const glb=require('node:fs').readFileSync(path.join(root,'assets/nexus-convergence/archive-drone.glb'));
+  assert.equal(glb.toString('ascii',0,4),'glTF');
+  assert.equal(glb.readUInt32LE(4),2);
+  assert.equal(glb.readUInt32LE(8),glb.length);
+  assert.ok(glb.length<200*1024);
+  const document=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+  assert.equal(document.meshes.length,5);
+  assert.equal(document.materials.length,5);
+  assert.equal(document.nodes.filter(n=>typeof n.mesh==='number').length,5);
+  assert.deepEqual(document.extensionsRequired??[],[]);
+  assert.equal(document.meshes.reduce((n,m)=>n+m.primitives.reduce((a,p)=>a+document.accessors[p.attributes.POSITION].count/3,0),0),2400);
+});
