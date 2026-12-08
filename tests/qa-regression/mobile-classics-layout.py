@@ -53,6 +53,11 @@ def main(root):
                 )
                 frame = page.locator("#gameFrame").element_handle().content_frame()
                 frame.locator("h1").wait_for()
+                if game == "nexus-fighters":
+                    # Convergence is now the catalog default. Exercise the legacy edition
+                    # through its public link, not an obsolete default-path assumption.
+                    click(page, frame.get_by_role("link", name="Legacy Classic (16 fighters) →"), touch)
+                    frame.locator("#graphicsMode").wait_for()
                 before = measure(frame, game, "opening")
                 if game == "nexus-fighters":
                     frame.locator("#graphicsMode").select_option("2d")
