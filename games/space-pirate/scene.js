@@ -40,17 +40,44 @@ export function createWorld(canvas){
   const g=group(root),h=mat(0x414953,{metalness:.65}),e=mat(0xff5f51,{emissive:0xd22120,emissiveIntensity:1.5});
   mesh(g,new THREE.IcosahedronGeometry(.62,0),h,0,0,0);box(g,1.85,.13,.3,h);for(const side of [-1,1])mesh(g,new THREE.CylinderGeometry(.3,.3,.13,8),e,side*.83,0,0);mesh(g,new THREE.SphereGeometry(.18,8,5),e,0,0,-.55);return g;
  }
- function makeNode(n){
+ // Original Vandal cache, matching the isolated Blender master silhouette.
+ // Until its reviewed GLB can be transferred, use this lightweight mesh fallback.
+ function makeVault(g,raided){
+  const shell=mat(0x39271e,{metalness:.7,roughness:.55}),rail=mat(0x79502d,{metalness:.65}),lidMat=mat(0x553d31,{metalness:.7}),amber=mat(0xf27a1f),cyan=mat(0x2baabf);
+  box(g,1.8,.18,1.16,shell,0,.1,0);
+  for(const z of [-.52,.52])box(g,1.8,.60,.12,shell,0,.46,z);
+  for(const x of [-.84,.84])box(g,.12,.60,.92,shell,x,.46,0);
+  for(const x of [-.90,.90])box(g,.24,.83,1.30,rail,x,.415,0);
+  box(g,1.4,.13,.16,rail,0,.165,.56);
+  const lid=group(g,0,.78,-.61);
+  box(lid,1.92,.18,1.22,lidMat,0,.09,.61);
+  const latch=box(g,.46,.25,.14,amber,0,.625,.59);
+  const payload=box(g,.84,.10,.70,cyan,0,.44,0);
+  const vault={lid,latch,payload,open:raided?1:0};
+  updateVault(vault,raided,0);
+  return vault;
+ }
+ function updateVault(vault,raided,dt){
+  // Reloading an already completed raid constructs the final pose immediately.
+  // During play, only the visual lid interpolates; loot and eligibility stay in model.js.
+  vault.open=raided?Math.min(1,vault.open+Math.max(0,Math.min(.1,Number.isFinite(dt)?dt:0))/.65):0;
+  const t=vault.open;
+  vault.lid.rotation.x=-Math.PI*105/180*t*t*(3-2*t);
+  vault.payload.visible=vault.latch.visible=!raided;
+ }
+ function makeNode(n,s){
   const g=group(root,n.x,height(n.x,n.z),n.z),color=COLORS[n.kind]||0xffffff,m=mat(color,{emissive:color,emissiveIntensity:.13}),dark=mat(0x394654);
   const ring=mesh(g,new THREE.TorusGeometry(.87,.045,4,16),m,0,.07,0);ring.rotation.x=-Math.PI/2;
-  if(['ore','crystal','alloy','fuel'].includes(n.kind)){
+  const vault=n.kind==='vault'?makeVault(g,s.raided):null;
+  if(vault){/* cache geometry already built */}
+  else if(['ore','crystal','alloy','fuel'].includes(n.kind)){
    for(let i=0;i<3;i++){const part=mesh(g,new THREE.ConeGeometry(.25+i*.10,.65+i*.20,5),m,(i-1)*.35,.35+i*.10,(i%2)*.25);part.rotation.z=(i-1)*.22}
   }else{
    box(g,1.2,.35,1.2,dark,0,.18,0);box(g,.62,.94,.58,m,0,.75,0);box(g,.7,.12,.7,dark,0,1.27,0);
-   if(n.kind==='depot'||n.kind==='vault'){box(g,2.4,1.75,1.8,dark,0,.88,-1.35);box(g,1.9,.12,1.45,m,0,1.8,-1.35)}
+   if(n.kind==='depot'){box(g,2.4,1.75,1.8,dark,0,.88,-1.35);box(g,1.9,.12,1.45,m,0,1.8,-1.35)}
    if(n.kind==='relay'||n.kind==='claim'){box(g,.11,1.55,.11,dark,0,1.8,0);mesh(g,new THREE.OctahedronGeometry(.30),m,0,2.58,0)}
   }
-  const beacon=mesh(g,new THREE.OctahedronGeometry(.18),m,0,2.9,0);nodes.set(n.id,{g,beacon,n});
+  const beacon=mesh(g,new THREE.OctahedronGeometry(.18),m,0,2.9,0);nodes.set(n.id,{g,beacon,ring,n,vault});
  }
  function rebuild(s){
   disposeWorld();thermalBeacon=null;area=s.area;const p=PALETTES[area];scene.background=new THREE.Color(p.sky);scene.fog=new THREE.Fog(p.sky,35,84);sun.color.setHex(p.sun);
@@ -62,7 +89,7 @@ export function createWorld(canvas){
   const pad=AREAS[area].pad,g=group(root,pad.x,.02,pad.z),deck=mat(0x334753,{metalness:.32}),trim=mat(0x85e2d9,{emissive:0x216e6f,emissiveIntensity:.75});
   mesh(g,new THREE.CylinderGeometry(2.5,2.6,.18,12),deck,0,.09,0);const ring=mesh(g,new THREE.TorusGeometry(2.13,.055,5,24),trim,0,.22,0);ring.rotation.x=-Math.PI/2;box(g,.12,.05,3.5,trim,0,.22,0);
   ship=makeShip(g);ship.position.y=.18;
-  for(const n of AREAS[area].nodes)makeNode(n);
+  for(const n of AREAS[area].nodes)makeNode(n,s);
   if(area==='rime'){
    const shelterMaterial=mat(0x87e9f5,{emissive:0x328ba4,emissiveIntensity:.9}),poleMaterial=mat(0x334c5c,{metalness:.4});
    function shelter(point){
@@ -82,7 +109,7 @@ export function createWorld(canvas){
  }
  function render(s,dt){
   if(area!==s.area)rebuild(s);timer+=Math.min(dt,.1);
-  for(const {g,beacon,n} of nodes.values()){g.visible=available(s,n);beacon.position.y=2.9+.13*Math.sin(timer*2+n.x);beacon.rotation.y=timer}
+  for(const {g,beacon,ring,n,vault} of nodes.values()){const active=available(s,n);g.visible=!!vault||active;beacon.visible=ring.visible=active;if(vault)updateVault(vault,s.raided,dt);beacon.position.y=2.9+.13*Math.sin(timer*2+n.x);beacon.rotation.y=timer}
   if(thermalBeacon)thermalBeacon.visible=s.surveyed;
   ship.visible=s.ship;player.position.set(s.player.x,height(s.player.x,s.player.z),s.player.z);
   if(s.enemy){enemy.visible=true;enemy.position.set(s.enemy.x,1.2+.12*Math.sin(timer*4),s.enemy.z);enemy.rotation.y=Math.atan2(s.enemy.x-s.player.x,s.enemy.z-s.player.z)}else enemy.visible=false;
