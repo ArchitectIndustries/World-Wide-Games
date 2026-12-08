@@ -349,7 +349,9 @@ const GP=window.TPC_GAMEPAD, padSlots=GP.slots(2);
 const ACTIONS=['jump','light','heavy','special','interact','dash','guard','ascend'];
 const buffer=combatBuffer(ACTIONS), PAD_ACTIONS=['jump','interact','light','heavy','special','dash','guard','ascend'];
 let padState=padSlots.read([]),menuIndex=0,menuDir=0;
-function resetInputs(){keys.clear();buffer.clear();padSlots.clear();menuDir=0;padState=padState.map(q=>({...q,ready:false,mx:0,mz:0,buttons:Array(17).fill(false),pressed:Array(17).fill(false)}));for(const k of Object.keys(touchState))touchState[k]=k==='mx'||k==='mz'?0:false;for(const b of document.querySelectorAll('.btns button.on'))b.classList.remove('on');const knob=$('stick')?.querySelector('i');if(knob)knob.style.transform='';}
+function resetInputs(){keys.clear();buffer.clear();padSlots.clear();menuDir=0;padState=padState.map(q=>({...q,ready:false,mx:0,mz:0,buttons:Array(17).fill(false),pressed:Array(17).fill(false)}));// Clear stale readiness synchronously; a fresh neutral poll must re-arm the pad.
+  if(padState.some(q=>q.connected)){for(const id of ['padStatus','padHud'])$(id).textContent='Release sticks and buttons to activate';}
+  for(const k of Object.keys(touchState))touchState[k]=k==='mx'||k==='mz'?0:false;for(const b of document.querySelectorAll('.btns button.on'))b.classList.remove('on');const knob=$('stick')?.querySelector('i');if(knob)knob.style.transform='';}
 function suspend(){resetInputs();if(game&&!game.paused&&game.s.phase!=='matchEnd')setPaused(true,false);}
 function pollControllers(){
  const active=!document.hidden&&document.hasFocus();

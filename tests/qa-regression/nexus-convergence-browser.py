@@ -98,6 +98,9 @@ with sync_playwright() as pw:
     p.locator("#quitBtn").click()
     expect(p.locator("#select")).to_be_visible()
     assert p.evaluate("()=>window.__nexusArena===null")
+    # Keep the start button released until the first post-quit neutral poll
+    # advertises readiness again, rather than trusting the pre-quit status.
+    p.evaluate("()=>window.testPad.buttons[9]={pressed:false,value:0}")
     expect(p.locator("#padStatus")).to_contain_text("ready",timeout=10000)
     assert p.evaluate("()=>document.hasFocus()")
     assert p.evaluate("()=>document.activeElement.id")== "start"
