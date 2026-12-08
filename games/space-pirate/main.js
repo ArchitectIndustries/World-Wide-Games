@@ -1,6 +1,6 @@
 import {createWorld} from './scene.js';
 import {fixedClock,safeSave,safeLoad,distance} from '../../assets/wwg-world-core.js';
-import {AREAS,ROUTES,RECIPE,REACH,STARTER_FUEL,FUEL_CAP,newGame,restore,checkpoint,available,nearby,prompt,objective,missionSummary,THERMAL_RADIUS,thermalShelters,thermalStatus,interact,travel,fire,step} from './model.js';
+import {AREAS,ROUTES,RECIPE,REACH,STARTER_FUEL,FUEL_CAP,newGame,restore,checkpoint,available,nearby,prompt,objective,missionSummary,missionTarget,missionCourse,THERMAL_RADIUS,thermalShelters,thermalStatus,interact,travel,fire,step} from './model.js';
 const $=id=>document.getElementById(id),KEY='tpc:space-pirate:0.1';
 let storage=null;try{storage=localStorage}catch{}
 let state=newGame(),saved=restore(safeLoad(storage,KEY)),world,active=false,paused=false,last=0,drawTime=0,lastNotice='',lastView='',keys=new Set(),pointer=new Map();
@@ -19,8 +19,9 @@ function shoot(){if(!active||paused)return;const old=JSON.stringify(checkpoint(s
 function jumpTo(id){if(!active||paused)return;const old=JSON.stringify(checkpoint(state));travel(state,id);if(old!==JSON.stringify(checkpoint(state)))save();world.canvas.focus()}
 function update(){
  const loc=AREAS[state.area],fuelCap=state.area==='home'?STARTER_FUEL:FUEL_CAP;
- const info=JSON.stringify([state.area,Math.ceil(state.health),state.fuel,state.inventory,state.ship,objective(state),prompt(state),missionSummary(state),thermalStatus(state)]);
- if(info!==lastView){lastView=info;$('location').textContent=loc.name.toUpperCase()+' / SOLO';$('objective').textContent=objective(state);$('prompt').textContent=prompt(state);$('inventory').textContent=state.area==='home'&&state.ship?'SHIP ASSEMBLED · COLLECT STARTER FUEL':state.area==='home'?'ORE '+state.inventory.ore+'/'+RECIPE.ore+'  ·  ALLOY '+state.inventory.alloy+'/'+RECIPE.alloy+'  ·  CRYSTAL '+state.inventory.crystal+'/'+RECIPE.crystal:missionSummary(state)+' · LOCAL ONLY'+(state.area==='rime'?' · '+thermalStatus(state):'');$('health').textContent=Math.ceil(state.health)+'%';$('healthbar').value=state.health;$('fuel').textContent=state.fuel+' / '+fuelCap;$('fuelbar').max=fuelCap;$('fuelbar').value=state.fuel}
+ const target=missionTarget(state),course=missionCourse(state,target);
+ const info=JSON.stringify([course,state.area,Math.ceil(state.health),state.fuel,state.inventory,state.ship,objective(state),prompt(state),missionSummary(state),thermalStatus(state)]);
+ if(info!==lastView){lastView=info;$('location').textContent=loc.name.toUpperCase()+' / SOLO';$('objective').textContent=objective(state);$('course').textContent=course;$('prompt').textContent=prompt(state);$('inventory').textContent=state.area==='home'&&state.ship?'SHIP ASSEMBLED · COLLECT STARTER FUEL':state.area==='home'?'ORE '+state.inventory.ore+'/'+RECIPE.ore+'  ·  ALLOY '+state.inventory.alloy+'/'+RECIPE.alloy+'  ·  CRYSTAL '+state.inventory.crystal+'/'+RECIPE.crystal:missionSummary(state)+' · LOCAL ONLY'+(state.area==='rime'?' · '+thermalStatus(state):'');$('health').textContent=Math.ceil(state.health)+'%';$('healthbar').value=state.health;$('fuel').textContent=state.fuel+' / '+fuelCap;$('fuelbar').max=fuelCap;$('fuelbar').value=state.fuel}
  if(state.notice!==lastNotice){lastNotice=state.notice;$('notice').textContent=state.notice}
  $('flight').hidden=!active||paused||state.area!=='moon'||!state.refueled||distance(state.player,loc.pad)>REACH;
  for(const id of Object.keys(ROUTES))$(id).disabled=state.fuel<ROUTES[id].cost*2;
@@ -30,6 +31,7 @@ function update(){
  const [px,pz]=xy(loc.pad);map.strokeStyle='#d9f6ff';map.strokeRect(px-3,pz-3,6,6);
  for(const n of loc.nodes){if(!available(state,n))continue;const [x,y]=xy(n);map.fillStyle=COLORS[n.kind];map.beginPath();map.arc(x,y,3.2,0,Math.PI*2);map.fill()}
  if(state.enemy){const [x,y]=xy(state.enemy);map.strokeStyle='#ff6e63';map.beginPath();map.moveTo(x-3,y-3);map.lineTo(x+3,y+3);map.moveTo(x+3,y-3);map.lineTo(x-3,y+3);map.stroke()}
+ if(target){const [tx,ty]=xy(target);map.strokeStyle='#fff1b2';map.lineWidth=1.6;map.strokeRect(tx-6,ty-6,12,12);map.lineWidth=1;}
  const [x,y]=xy(state.player);map.fillStyle='#fff';map.beginPath();map.moveTo(x,y-5);map.lineTo(x+4,y);map.lineTo(x,y+5);map.lineTo(x-4,y);map.closePath();map.fill();
 }
 const dirs={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
