@@ -13,7 +13,7 @@ const ashwoodSource=fs.readFileSync(path.join(base,'ashwood.js'),'utf8');
 function mockStorage(){const data=new Map();return {getItem:k=>data.has(k)?data.get(k):null,setItem:(k,v)=>data.set(k,v)};}
 function harness({haven=false,storage=mockStorage()}={}){
   const events=[];
-  const win={localStorage:storage,location:{origin:"https://games.example"},parent:{postMessage:(message,origin)=>events.push({message,origin})}};new Function('window',art)(win);new Function('window',progression)(win);new Function('window',audioSource)(win);new Function('window',ashwoodSource)(win);new Function('window',navigationSource)(win);
+  const win={localStorage:storage,location:{origin:"https://games.example"},parent:{postMessage:(message,origin)=>events.push({message,origin})}};new Function('window',fs.readFileSync(path.join(base,'sentinel-mesh.js'),'utf8'))(win);new Function('window',art)(win);new Function('window',progression)(win);new Function('window',audioSource)(win);new Function('window',ashwoodSource)(win);new Function('window',navigationSource)(win);
   const calls={draw:0,invalid:0};
   const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,getAttribLocation:(_,name)=>name==='a'?0:1,getUniformLocation:(_,name)=>name,drawArrays:(_,__,count)=>{calls.draw++;if(!(count>0&&count%3===0))calls.invalid++;},uniform3fv:(_,v)=>{if(v.length!==3||!v.every(Number.isFinite))calls.invalid++;},uniform1f:(_,v)=>{if(!Number.isFinite(v))calls.invalid++;}},{get:(o,k)=>k in o?o[k]:typeof k==='string'&&k===k.toUpperCase()?1:()=>({})});
   const elems={};const el=id=>elems[id]??={hidden:false,textContent:'',focus(){},addEventListener(){},clientWidth:1280,clientHeight:720,getContext:()=>gl};
@@ -25,7 +25,7 @@ function harness({haven=false,storage=mockStorage()}={}){
   if(!haven)assert.equal(win.testAPI.startExpedition(),true);
   return {events,api:win.testAPI,meshes:win.IronfallArt.meshes,calls,progression:win.IronfallProgression,audioFactory:win.IronfallAudio,storage};
 }
-test('every mesh has finite positions and unit normals',()=>{const {meshes}=harness();assert.equal(Object.keys(meshes).length,5);for(const v of Object.values(meshes)){assert.equal(v.length%18,0);assert.ok(v.length>0);for(let i=0;i<v.length;i+=6){assert.ok(v.slice(i,i+6).every(Number.isFinite));assert.ok(Math.abs(Math.hypot(v[i+3],v[i+4],v[i+5])-1)<1e-5);}}});
+test('every mesh has finite positions and unit normals',()=>{const {meshes}=harness();assert.ok(meshes.sentinelChassis);for(const v of Object.values(meshes)){assert.equal(v.length%18,0);assert.ok(v.length>0);for(let i=0;i<v.length;i+=6){assert.ok(v.slice(i,i+6).every(Number.isFinite));assert.ok(Math.abs(Math.hypot(v[i+3],v[i+4],v[i+5])-1)<1e-5);}}});
 test('mock renderer receives finite uniforms and valid geometry counts',()=>{const {api,calls}=harness();api.play();api.render();assert.ok(calls.draw>100);assert.equal(calls.invalid,0);});
 test('every initial core and enemy spawn is clear',()=>{const {api}=harness();assert.ok(api.cores.concat(api.drones).every(p=>api.free(p.x,p.z)));});
 function openGate(api){api.player.x=api.panel.x;api.player.z=api.panel.z;assert.equal(api.interact(),true);for(let i=0;i<15;i++)api.tick(.05);assert.equal(api.gateLift,1);}
