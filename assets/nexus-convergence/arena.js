@@ -722,25 +722,49 @@ function syncWorld(g, dt, time) {
 // Dynamic arena camera: frames both fighters, zooms with separation, elevated angle,
 // reframes transformations, fades pillars that block the view, optional shake.
 const ray = new THREE.Raycaster();
+// Fit a conservative fighter envelope in the Archive's portrait combat camera.
+// Distance is along the original (0,.55,.85) orbit ray, not world Z.
+// Use both slots even while one transforms; all calculations are visual only.
+function archivePortraitDistance(fighters, target, aspect, fov, floor) {
+  const n = Math.hypot(.55,.85), tangent = Math.tan(fov * Math.PI / 360);
+  let dist = floor;
+  for (const f of fighters) for (const x of [f.x-1.1,f.x+1.1]) for (const y of [f.y,f.y+3]) for (const z of [f.z-.85,f.z+.85]) {
+    const dy=y-target.y,dz=z-target.z;
+    const along=(.55*dy+.85*dz)/n, vertical=(.85*dy-.55*dz)/n;
+    const depth=Math.max(Math.abs(x-target.x)/(tangent*aspect*.90),Math.abs(vertical)/(tangent*.90),.1);
+    dist=Math.max(dist,(depth+along)/n);
+  }
+  return dist;
+}
+
 function updateCamera(g, dt) {
   const s = g.s, [a, b] = s.fighters;
   const target = new THREE.Vector3((a.x + b.x) / 2, (a.y + b.y) / 2 + 1.1, (a.z + b.z) / 2);
   const sep = Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.y - b.y) * 0.8;
   let dist = Math.min(22, Math.max(8.5, 6.5 + sep * 0.8));
   const aspect = camera.aspect;
+  const portrait = isArchive && aspect > 0 && aspect < 1;
   if (aspect < 1) dist *= 1.35;
   const focus = s.fighters.find((f) => f.state === 'transform' || (f.state === 'attack' && f.move === 'U' && f.st < 30));
-  if (focus && !g.reduced) { target.set(focus.x, focus.y + 1.3, focus.z); dist = 6.5; }
+  if (focus && !g.reduced && !portrait) { target.set(focus.x, focus.y + 1.3, focus.z); dist = 6.5; }
   const r = Math.hypot(target.x, target.z);
   if (r > 11) { target.x *= 11 / r; target.z *= 11 / r; }
   const desired = target.clone().add(new THREE.Vector3(0, dist * 0.55, dist * 0.85));
   const k = 1 - Math.exp(-dt * (focus ? 3 : 4.5));
+  const priorDistance = g.camPos.distanceTo(g.camTarget) / Math.hypot(.55,.85);
   g.camTarget.lerp(target, k);
-  g.camPos.lerp(desired, k);
+  if (portrait) {
+    // Zoom outward immediately when needed to avoid clipping; ease back in.
+    const safe = archivePortraitDistance(s.fighters,g.camTarget,aspect,camera.fov,dist);
+    const actual = Math.max(safe, priorDistance + (safe-priorDistance)*k);
+    g.camPos.copy(g.camTarget).add(new THREE.Vector3(0,actual*.55,actual*.85));
+  } else g.camPos.lerp(desired, k);
   camera.position.copy(g.camPos);
   if (g.shake > 0) {
-    camera.position.x += (Math.random() - 0.5) * g.shake;
-    camera.position.y += (Math.random() - 0.5) * g.shake;
+    if (!portrait) {
+      camera.position.x += (Math.random() - 0.5) * g.shake;
+      camera.position.y += (Math.random() - 0.5) * g.shake;
+    }
     g.shake = Math.max(0, g.shake - dt * 1.6);
   }
   camera.lookAt(g.camTarget);
