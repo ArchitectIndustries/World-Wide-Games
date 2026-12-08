@@ -19,12 +19,12 @@ export function makeMatch(mode = 'cpu', difficulty = 'normal') {
   const state = {
     mode: mode === 'local' ? 'local' : 'cpu', difficulty: DIFFICULTIES[difficulty] ? difficulty : 'normal',
     phase: 'serve', serveLeft: 1.35, serveSide: 0, activeTime: 0, points: [0, 0],
-    puck: { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 14, lastHit: -1 },
+    puck: { x: W / 2, y: H / 2, vx: 0, vy: 0, r: 14, lastHit: -1, neutralRelease: false },
     paddles: [
       { x: 300, y: 690, vx: 0, vy: 0, r: 31 },
       { x: 300, y: 170, vx: 0, vy: 0, r: 31 }
     ],
-    ai: { x: 300, y: 145, clock: 0, cornerDwell: 0, cornerRecovery: 0 }, events: [], rally: 0, longestRally: 0,
+    ai: { x: 300, y: 145, clock: 0, cornerDwell: 0, cornerRecovery: 0, centerDwell: 0 }, events: [], rally: 0, longestRally: 0,
     strikes: 0, maxSpeed: 0, hitCooldown: 0, winner: null
   };
   return state;
@@ -119,6 +119,23 @@ function releaseTrappedCorner(state, dt) {
   state.events.push({ type: 'corner-release', x: p.x, y: p.y });
 }
 
+// Legal striker centers stop 47 units from midfield; combined radii are 45.
+// A stationary puck in the resulting four-unit dead strip needs a neutral release.
+function releaseTrappedCenter(state, dt) {
+  const p = state.puck, ai = state.ai;
+  const gap = bounds(0,state.paddles[0].r).y1 - state.paddles[0].r - p.r - RINK.middle;
+  if (Math.abs(p.y-RINK.middle) >= gap || Math.hypot(p.vx,p.vy) >= 8) {
+    ai.centerDwell = 0; return;
+  }
+  ai.centerDwell += dt;
+  if (ai.centerDwell < 0.9) return;
+  const receiver = p.lastHit === 0 ? 1 : p.lastHit === 1 ? 0 : state.serveSide;
+  p.vy = receiver === 0 ? 145 : -145;
+  p.neutralRelease = true;
+  ai.centerDwell = 0;
+  state.events.push({type:'center-release',x:p.x,y:p.y});
+}
+
 function contact(state, cx, cy, radius, vx = 0, vy = 0, player = -1) {
   const p = state.puck, dx = p.x - cx, dy = p.y - cy, distance = Math.hypot(dx, dy), combined = p.r + radius;
   if (distance >= combined) return;
@@ -129,6 +146,8 @@ function contact(state, cx, cy, radius, vx = 0, vy = 0, player = -1) {
   if (normalVelocity >= 0) return;
   p.vx -= 1.93 * normalVelocity * nx; p.vy -= 1.93 * normalVelocity * ny;
   capPuck(p);
+  // Only an actual inward paddle collision rearms scoring after a neutral release.
+  if (player >= 0) p.neutralRelease = false;
   if (player >= 0 && state.hitCooldown <= 0) {
     p.lastHit = player; state.rally++; state.strikes++;
     state.longestRally = Math.max(state.longestRally, state.rally);
@@ -150,10 +169,10 @@ function point(state, scorer) {
     return;
   }
   state.phase = 'serve'; state.serveLeft = 1.5; state.serveSide = 1 - scorer;
-  Object.assign(state.puck, { x: W / 2, y: H / 2, vx: 0, vy: 0, lastHit: -1 });
+  Object.assign(state.puck, { x: W / 2, y: H / 2, vx: 0, vy: 0, lastHit: -1, neutralRelease: false });
   Object.assign(state.paddles[0], { x: 300, y: 690, vx: 0, vy: 0 });
   Object.assign(state.paddles[1], { x: 300, y: 170, vx: 0, vy: 0 });
-  state.ai.clock = 0; state.ai.cornerDwell = 0; state.ai.cornerRecovery = 0;
+  state.ai.clock = 0; state.ai.cornerDwell = 0; state.ai.cornerRecovery = 0; state.ai.centerDwell = 0;
 }
 
 function physics(state, inputs, dt) {
@@ -181,7 +200,7 @@ function physics(state, inputs, dt) {
   if (p.x < RINK.left + p.r) { p.x = RINK.left + p.r; if (p.vx < 0) { p.vx *= -0.98; wall = true; } }
   if (p.x > RINK.right - p.r) { p.x = RINK.right - p.r; if (p.vx > 0) { p.vx *= -0.98; wall = true; } }
   const throughMouth = p.x > RINK.goalLeft + p.r && p.x < RINK.goalRight - p.r;
-  if (!throughMouth) {
+  if (!throughMouth || p.neutralRelease) {
     if (p.y < RINK.top + p.r) { p.y = RINK.top + p.r; if (p.vy < 0) { p.vy *= -0.98; wall = true; } }
     if (p.y > RINK.bottom - p.r) { p.y = RINK.bottom - p.r; if (p.vy > 0) { p.vy *= -0.98; wall = true; } }
   } else {
@@ -190,6 +209,7 @@ function physics(state, inputs, dt) {
   }
   capPuck(p);
   releaseTrappedCorner(state, dt);
+  releaseTrappedCenter(state, dt);
   if (wall && state.hitCooldown <= 0) { state.events.push({ type: 'wall', x: p.x, y: p.y }); state.hitCooldown = 0.025; }
 }
 

@@ -8,17 +8,19 @@ import {createMatch, step, FIGHTERS, animFor, TICK, encodeInput, hashState} from
 import {createBrain, think} from './ai.js';
 import {SANCTUM} from './sanctum-layout.js';
 import {ARCHIVE,config as ARCHIVE_RULES} from './archive-stage.js';
+import {combatBuffer} from './combat-input.js';
 
 const BASE = new URL('./', import.meta.url).href;
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const isArchive = params.get('stage') === 'archive';
 const stage = isArchive ? ARCHIVE : SANCTUM;
+const useArchiveDrone = isArchive && params.get('sentinel') === 'drone';
 const ROSTER = Object.keys(FIGHTERS);
 const pick = (v, d) => (FIGHTERS[v] ? v : d);
 const picks = [pick(params.get('p1'), 'arcanon'), pick(params.get('p2'), 'raijin-kade')];
 const reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches;
-if (reducedPref) $('motion').value = 'reduced';
+if (reducedPref || params.get('motion')==='reduce') $('motion').value = 'reduced';
 if (params.get('mode')) $('mode').value = params.get('mode');
 if (params.get('quality')) $('quality').value = params.get('quality');
 if (isArchive) {
@@ -118,10 +120,10 @@ function loadAsset(k, file) {
     assets[k] = g;
     if (FIGHTERS[k]) tameEmissive(g.scene, 0.4);
     return g;
-  }).finally(() => { delete pending[k]; }));
+  }).catch(err => { if (k !== 'archiveDrone') throw err; return null; }).finally(() => { delete pending[k]; }));
 }
 function loadAll() {
-  const want = [...(isArchive?[]:[['arena','arcane-sanctum.glb']]), ['props','sanctum-props.glb'], ...[...new Set(picks)].map(id => [id,FIGHTERS[id].model])];
+  const want = [...(isArchive?(useArchiveDrone?[['archiveDrone','archive-drone.glb']]:[]):[['arena','arcane-sanctum.glb']]), ['props','sanctum-props.glb'], ...[...new Set(picks)].map(id => [id,FIGHTERS[id].model])];
   const missing = want.filter(([k]) => !assets[k]);
   if (!missing.length) return arenaReady || Promise.resolve();
   let done = 0;
@@ -134,6 +136,7 @@ function loadAll() {
   return arenaReady;
 }
 
+let archiveDrone=null, archiveDroneBeam=null;
 let arenaRoot = null, occluders = [], padRunes = null, warningRing=null, sentinelHead=null, archiveStatus=null;
 // Blender emission strengths are authored for Cycles; scale them for a real-time,
 // non-bloom ACES pipeline so glyphs keep their hue instead of clipping to white.
@@ -158,7 +161,7 @@ function grayboxArchive() {
     const piece=put(new THREE.BoxGeometry(2.75,4.1,1.25),shelf,x,2,z);piece.rotation.y=t-Math.PI/2;
     const cap=put(new THREE.BoxGeometry(2.85,.17,1.34),trim,x,4.14,z);cap.rotation.y=piece.rotation.y;
   }
-  put(new THREE.CylinderGeometry(1.6,1.9,2.3,12),trim,stage.sentinel.x,1.15,stage.sentinel.z);
+  const pedestal=put(new THREE.CylinderGeometry(1.6,1.9,2.3,12),trim,stage.sentinel.x,1.15,stage.sentinel.z);
   // Graybox only: a hinged reading sentinel, with an asymmetric face and book.
   sentinelHead=new THREE.Group(); sentinelHead.position.set(stage.sentinel.x,3.2,stage.sentinel.z); group.add(sentinelHead);
   const head=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,1),trim);
@@ -167,6 +170,18 @@ function grayboxArchive() {
   const book=new THREE.Group(); book.position.set(stage.sentinel.x,2.55,stage.sentinel.z+1.03); group.add(book);
   for(const side of [-1,1]){const page=new THREE.Mesh(new THREE.BoxGeometry(.72,.13,.78),stone);page.position.x=side*.37;page.rotation.z=side*.18;book.add(page);}
   sentinelHead.userData.book=book; sentinelHead.rotation.x=.28; book.rotation.x=.25;
+  if (useArchiveDrone && assets.archiveDrone) {
+    pedestal.visible=false; sentinelHead.visible=false; book.visible=false;
+    archiveDrone=assets.archiveDrone.scene.clone(true);
+    archiveDrone.scale.setScalar(1.75);
+    archiveDrone.position.set(stage.sentinel.x,3.45,stage.sentinel.z);
+    archiveDrone.name='Archive Sentinel · authored drone';
+    group.add(archiveDrone);
+    archiveDroneBeam=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,10,1,true),
+      new THREE.MeshBasicMaterial({color:0xffcc6f,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+    archiveDroneBeam.visible=false; group.add(archiveDroneBeam);
+    document.documentElement.dataset.archiveSentinel='drone';
+  }
   const cue=new THREE.MeshBasicMaterial({color:0xffd785,side:THREE.DoubleSide});
   warningRing=put(new THREE.RingGeometry(ARCHIVE_RULES.RADIUS-.19,ARCHIVE_RULES.RADIUS,32),cue,0,.055,0);
   warningRing.rotation.x=-Math.PI/2;warningRing.visible=false;
@@ -218,6 +233,40 @@ function setupArena() {
   scene.add(arenaRoot);
 }
 
+const archiveUp=new THREE.Vector3(0,1,0), archiveFrom=new THREE.Vector3(), archiveTo=new THREE.Vector3(), archiveRay=new THREE.Vector3();
+function syncArchiveDrone(g,dt) {
+  if (!archiveDrone || !archiveDroneBeam) return;
+  const s=g.s.sentinel;
+  const active=g.s.phase==='fight' && s?.warning>0;
+  if (g.s.phase!=='fight') g.archiveImpact=null;
+  if (g.archiveImpact) {
+    if (g.archiveImpact.fresh) g.archiveImpact.fresh=false;
+    else g.archiveImpact.left-=dt;
+    if (g.archiveImpact.left<=0) g.archiveImpact=null;
+  }
+  const impact=g.archiveImpact;
+  const lock=impact || (active ? s : null);
+  const elapsed=(g.archiveHover=(g.archiveHover||0)+dt);
+  const charge=active ? 1-s.warning/ARCHIVE_RULES.WARN : 0;
+  archiveDrone.position.y=3.45+(g.reduced?0:Math.sin(elapsed*1.9)*.12+charge*.27);
+  archiveDrone.rotation.y=lock?Math.atan2(lock.x-stage.sentinel.x,lock.z-stage.sentinel.z):0;
+  archiveDroneBeam.visible=!!lock;
+  if (!lock) {
+    delete document.documentElement.dataset.archiveBeam;
+    return;
+  }
+  archiveFrom.copy(archiveDrone.position);
+  archiveFrom.y-=.85;
+  archiveTo.set(lock.x,.11,lock.z);
+  archiveRay.subVectors(archiveTo,archiveFrom);
+  const length=archiveRay.length();
+  const width=impact ? .17 : .032+charge*.027;
+  archiveDroneBeam.scale.set(width,length,width);
+  archiveDroneBeam.position.copy(archiveFrom).addScaledVector(archiveRay,.5);
+  archiveDroneBeam.quaternion.setFromUnitVectors(archiveUp,archiveRay.normalize());
+  archiveDroneBeam.material.opacity=impact?(g.reduced ? .32 : .56):(g.reduced ? .18 : .22+charge*.24);
+  document.documentElement.dataset.archiveBeam=impact?'strike':'charge';
+}
 function propTemplate(name) {
   const node = assets.props.scene.getObjectByName(name);
   const c = node.clone(true);
@@ -411,17 +460,64 @@ const SFX = {
 
 // ------------------------------------------------------------------ input (keyboard, gamepads, touch)
 const keys = new Set();
-addEventListener('keydown', (e) => {
-  if (!game) return;
-  if (['Escape', 'KeyP'].includes(e.code)) { if(!e.repeat)togglePause(); e.preventDefault(); return; }
-  if(game.paused)return;
-  keys.add(e.code);
-  if (/Arrow|Space|Numpad|Shift/.test(e.code)) e.preventDefault();
-});
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
+const GP=window.TPC_GAMEPAD, padSlots=GP.slots(2);
+const ACTIONS=['jump','light','heavy','special','interact','dash','guard','ascend'];
+const buffer=combatBuffer(ACTIONS), PAD_ACTIONS=['jump','interact','light','heavy','special','dash','guard','ascend'];
+let padState=padSlots.read([]),menuIndex=0,menuDir=0;
+function resetInputs(){keys.clear();buffer.clear();padSlots.clear();menuDir=0;padState=padState.map(q=>({...q,ready:false,mx:0,mz:0,buttons:Array(17).fill(false),pressed:Array(17).fill(false)}));// Clear stale readiness synchronously; a fresh neutral poll must re-arm the pad.
+  if(padState.some(q=>q.connected)){for(const id of ['padStatus','padHud'])$(id).textContent='Release sticks and buttons to activate';}
+  for(const k of Object.keys(touchState))touchState[k]=k==='mx'||k==='mz'?0:false;for(const b of document.querySelectorAll('.btns button.on'))b.classList.remove('on');const knob=$('stick')?.querySelector('i');if(knob)knob.style.transform='';}
+function suspend(){resetInputs();if(game&&!game.paused&&game.s.phase!=='matchEnd')setPaused(true,false);}
+function pollControllers(){
+ const active=!document.hidden&&document.hasFocus();
+ const devices=GP.connected(navigator,$('padMapping').value==='compatible');
+ padState=padSlots.read(devices,active);
+ const count=padState.filter(p=>p.connected).length,ready=padState.filter(p=>p.ready).length;
+ const raw=GP.available(navigator);
+ const msg=count?count+' controller'+(count===1?'':'s')+' detected · '+(!active?'focus this game to activate':ready===count?'ready':'release sticks and buttons to activate'):raw.length?'Controller detected with an unmapped layout. Select compatibility mapping if its buttons match the standard layout.':'No controller detected. Connect via USB/Bluetooth, click the game and press a button.';
+ for(const id of ['padStatus','padHud'])if($(id).textContent!==msg)$(id).textContent=msg;
+ if(!active)return;
+ // The surviving controller may remain in slot 2; allow it to navigate menus.
+ const p=padState.find(q=>q.ready);if(!p){menuDir=0;return;}
+ const press=i=>p.pressed[i];
+ if(game){
+   if(game.s.phase==='matchEnd'){if(press(0)||press(9))$('rematch').click();else if(press(1))stop();return;}
+   if(press(9)){togglePause();return;}
+   if(game.paused){if(press(0))togglePause();else if(press(1))stop();return;}
+   if(game.mode!=='demo')for(let slot=0;slot<(game.mode==='local'?2:1);slot++){const q=game.mode==='local'?padState[slot]:p;if(q?.ready)for(let i=0;i<PAD_ACTIONS.length;i++)if(q.pressed[i])buffer.press(slot,PAD_ACTIONS[i]);}return;
+ }
+ const items=[...document.querySelectorAll('#select .roster button, #select select, #select #start, #select a.ghost')].filter(el=>!el.disabled);
+ if(!items.length)return;
+ const focused=items.indexOf(document.activeElement);if(focused>=0)menuIndex=focused;
+ const dir=p.mz>.5||p.mx<-.5?-1:p.mz<-.5||p.mx>.5?1:0;
+ if(dir&&dir!==menuDir){menuIndex=(menuIndex+dir+items.length)%items.length;items[menuIndex].focus({preventScroll:false});}menuDir=dir;
+ if(press(0)){const item=items[menuIndex];if(item?.tagName==='SELECT'){item.selectedIndex=(item.selectedIndex+1)%item.options.length;item.dispatchEvent(new Event('change',{bubbles:true}));}else item?.click();}
+ if(press(4)||press(5)){const item=document.activeElement;if(item?.tagName==='SELECT'){item.selectedIndex=(item.selectedIndex+(press(5)?1:-1)+item.options.length)%item.options.length;item.dispatchEvent(new Event('change',{bubbles:true}));}}
+ if(press(9)&&!$('start').disabled)$('start').click();
+ if(press(1))$('start').focus();
+}
+function controllerLoop(now){requestAnimationFrame(controllerLoop);pollControllers();if(game)loop(now);}
+// Capture gameplay keys at window level even when a toolbar button has focus.
+addEventListener('keydown', e=>{
+ if(!game||e.ctrlKey||e.altKey||e.metaKey)return;
+ const code=e.code||({ ' ':'Space',Escape:'Escape',Enter:'Enter',ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight'}[e.key]||('Key'+String(e.key||'').toUpperCase()));
+ if(['Escape','KeyP'].includes(code)){e.preventDefault();if(!e.repeat)togglePause();return;}
+ if(game.paused||game.s.phase==='matchEnd')return;
+ let matched=false;
+ const solo=game.mode!=='local';
+ for(let slot=0;slot<(solo?1:2);slot++)for(const [action,codes] of Object.entries(KEYMAP[slot])){
+   if(codes.includes(code)||(solo&&KEYMAP[1][action]?.includes(code))){
+      matched=true;if(!keys.has(code)&&!e.repeat&&ACTIONS.includes(action))buffer.press(slot,action);
+   }
+ }
+ if(matched){keys.add(code);e.preventDefault();e.stopPropagation();}
+},true);
+addEventListener('keyup',e=>{keys.delete(e.code||({ ' ':'Space',Enter:'Enter'}[e.key]||('Key'+String(e.key||'').toUpperCase())));},true);
+addEventListener('blur',()=>{if(!document.hasFocus()||document.hidden)suspend();});
+addEventListener('focus',resetInputs);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();else resetInputs();});
 const KEYMAP = [
-  {up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['Space'], light: ['KeyJ'], heavy: ['KeyK'], special: ['KeyL'], interact: ['KeyI'], dash: ['ShiftLeft'], guard: ['KeyU'], ascend: ['KeyQ']},
+  {up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['Space'], light: ['KeyJ','KeyF'], heavy: ['KeyK','KeyG'], special: ['KeyL','KeyH'], interact: ['KeyI','KeyT'], dash: ['ShiftLeft','KeyE'], guard: ['KeyU','KeyR'], ascend: ['KeyQ','KeyB']},
   {up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['Numpad0', 'ControlRight'], light: ['Numpad1'], heavy: ['Numpad2'], special: ['Numpad3'], interact: ['Numpad4'], dash: ['Numpad5', 'ShiftRight'], guard: ['Numpad6'], ascend: ['NumpadEnter', 'Enter']},
 ];
 const touchState = {mx: 0, mz: 0};
@@ -431,20 +527,12 @@ function readHuman(slot, solo) {
   const any = (name) => k(map[name]) || (alt && k(alt[name]));
   const out = {mx: (any('right') ? 1 : 0) - (any('left') ? 1 : 0), mz: (any('up') ? 1 : 0) - (any('down') ? 1 : 0)};
   for (const b of ['jump', 'light', 'heavy', 'special', 'interact', 'dash', 'guard', 'ascend']) out[b] = any(b);
-  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
-  const pad = pads[slot];
-  if (pad) {
-    const dz = 0.22, ax = pad.axes[0] || 0, ay = pad.axes[1] || 0;
-    if (Math.hypot(ax, ay) > dz) { out.mx = ax; out.mz = -ay; }
-    const bt = (i) => pad.buttons[i] && pad.buttons[i].pressed;
-    if (bt(14)) out.mx = -1; if (bt(15)) out.mx = 1; if (bt(12)) out.mz = 1; if (bt(13)) out.mz = -1;
-    out.jump ||= bt(0); out.interact ||= bt(1); out.light ||= bt(2); out.heavy ||= bt(3); out.special ||= bt(4); out.dash ||= bt(5); out.guard ||= bt(6); out.ascend ||= bt(7);
-  }
+  GP.combine(out, solo?padState.find(q=>q.ready):padState[slot]);
   if (slot === 0) {
     if (touchState.mx || touchState.mz) { out.mx = touchState.mx; out.mz = touchState.mz; }
     for (const b of ['jump', 'light', 'heavy', 'special', 'interact', 'dash', 'guard', 'ascend']) out[b] ||= !!touchState[b];
   }
-  return out;
+  return buffer.consume(slot,out);
 }
 function setupTouch() {
   if (!('ontouchstart' in window) && !(navigator.maxTouchPoints > 0)) return;
@@ -461,18 +549,18 @@ function setupTouch() {
   stick.addEventListener('pointerdown', (e) => { id = e.pointerId; stick.setPointerCapture(id); move(e); });
   stick.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
   const end = () => { id = null; touchState.mx = touchState.mz = 0; knob.style.transform = ''; };
-  stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
+  stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end); stick.addEventListener('lostpointercapture', end);
   for (const b of document.querySelectorAll('.btns button')) {
-    const on = (v) => (e) => { touchState[b.dataset.b] = v; b.classList.toggle('on', v); e.preventDefault(); };
-    b.addEventListener('pointerdown', on(true)); b.addEventListener('pointerup', on(false)); b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
+    const on = (v) => (e) => { const action=b.dataset.b;if(v&&!touchState[action]&&game&&!game.paused){buffer.press(0,action);try{b.setPointerCapture(e.pointerId);}catch{}} touchState[action] = v; b.classList.toggle('on', v); e.preventDefault(); };
+    b.addEventListener('pointerdown', on(true)); b.addEventListener('pointerup', on(false)); b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false)); b.addEventListener('lostpointercapture', on(false));
   }
 }
 
 // ------------------------------------------------------------------ game session
-let game = null, frameRequest = 0;
+let game = null;
 function start() {
   if(game) return;
-  keys.clear();
+  resetInputs();
   const mode = $('mode').value, level = $('level').value;
   const quality = $('quality').value;
   renderer.shadowMap.enabled = quality === 'high';
@@ -485,8 +573,9 @@ function start() {
   game = {s, mode, views, props, frags, shots, brains: [createBrain(0, level, seed + 1), createBrain(1, level, seed + 2)], acc: 0, last: performance.now(), paused: false,
     reduced: $('motion').value === 'reduced', shake: 0, camTarget: new THREE.Vector3(0, 1, 0), camPos: camera.position.clone(), inputs: [], frameTimes: [], hitbox: false, cine: 0};
   window.__nexusArena = game;
-  $('select').hidden = true;
   $('game').hidden = false;
+  canvas.focus({preventScroll:true});
+  $('select').hidden = true;
   $('hitboxBtn').hidden = mode !== 'training';
   for (let i = 0; i < 2; i++) {
     const c = FIGHTERS[s.fighters[i].char];
@@ -495,22 +584,24 @@ function start() {
   resize();
   canvas.focus();
   announce('ROUND 1', stage.name.toUpperCase(), 1400);
-  frameRequest = requestAnimationFrame(loop);
 }
 function stop() {
   if (!game) return;
-  cancelAnimationFrame(frameRequest); frameRequest=0; keys.clear();
+  resetInputs();
   for (const v of game.views) v.dispose();
   for (const m of [...game.props.values(), ...game.frags.values(), ...game.shots.values()]) scene.remove(m);
   game = null; window.__nexusArena = null; resetArchiveCue();
-  $('game').hidden = true; $('select').hidden = false; $('pause').hidden = true; $('results').hidden = true;
+  if (archiveDroneBeam) archiveDroneBeam.visible=false;
+  delete document.documentElement.dataset.archiveBeam;
+  $('select').hidden = false; $('start').focus({preventScroll:true}); $('game').hidden = true; $('pause').hidden = true; $('results').hidden = true;
 }
-function togglePause() {
-  if (!game || game.s.phase === 'matchEnd') return;
-  game.paused = !game.paused; keys.clear(); game.acc=0;
-  $('pause').hidden = !game.paused;
-  if (!game.paused) { game.last = performance.now(); canvas.focus(); }
+function setPaused(value,focus=true){
+  if(!game||game.s.phase==='matchEnd'||game.paused===value)return;
+  game.paused=value;resetInputs();game.acc=0;game.last=performance.now();
+  if(value){$('pause').hidden=false;if(focus)$('resumeBtn').focus({preventScroll:true});}
+  else {canvas.focus({preventScroll:true});$('pause').hidden=true;}
 }
+function togglePause(){if(game)setPaused(!game.paused);}
 let annT = 0;
 function announce(text, sub = '', ms = 1100) {
   const a = $('announce');
@@ -536,7 +627,7 @@ function handleEvents(g) {
     const who = e.who !== undefined ? s.fighters[e.who] : null, col = who ? FIGHTERS[who.char].color : '#ffffff';
     switch (e.type) {
       case 'archive-warning': tone(240,.17,'triangle',.1,1.55); break;
-      case 'archive-strike': tone(133,.23,'sine',.1,.55); ringFx(e.x,.08,e.z,'#ffcf83',.4,ARCHIVE_RULES.RADIUS,.24); break;
+      case 'archive-strike': if(archiveDrone) g.archiveImpact={x:e.x,z:e.z,left:.22,fresh:true}; tone(133,.23,'sine',.1,.55); ringFx(e.x,.08,e.z,'#ffcf83',.4,ARCHIVE_RULES.RADIUS,.24); break;
       case 'swing': if (who) { const mv = FIGHTERS[who.char].moves[e.move]; if (!mv.proj && !mv.aoe) setTimeout(() => { if (game === g) slashFx(who, col, (mv.arc || 90) > 100); }, (mv.startup / TICK) * 1000); SFX.swing(); if (e.label && (e.move === 'U')) announce(e.label.toUpperCase(), FIGHTERS[who.char].name, 900); } break;
       case 'hit': burst(e.x, e.y, e.z, e.by >= 0 ? FIGHTERS[s.fighters[e.by].char].color : '#ffd27a', e.heavy ? 26 : 14, e.heavy ? 9 : 6); burst(e.x, e.y, e.z, '#ffffff', 6, 3, 0.6, 0.15, false); SFX.hit(e.heavy); if (e.heavy && !g.reduced) g.shake = Math.max(g.shake, 0.35); break;
       case 'guard': burst(e.x, e.y, e.z, '#9fd8ff', 8, 4, 0.3, 0.25); SFX.guard(); break;
@@ -709,15 +800,14 @@ function updateHitboxes(g) {
 function loop(now) {
   const g = game;
   if (!g) return;
-  frameRequest = requestAnimationFrame(loop);
-  const dtReal = Math.min(0.1, (now - g.last) / 1000);
+  const dtReal = Math.max(0,Math.min(0.25, (now - g.last) / 1000));
   g.last = now;
   g.frameTimes.push(dtReal * 1000);
   if (g.frameTimes.length > 120) g.frameTimes.shift();
   if (!g.paused) {
     g.acc += dtReal;
     let steps = 0;
-    while (g.acc >= 1 / TICK && steps < 5) {
+    while (g.acc >= 1 / TICK && steps < 15) {
       const ins = inputsFor(g).map(encodeInput);
       // The preview has no replay export. Avoid an unbounded input journal in training.
       step(g.s, ins);
@@ -725,11 +815,12 @@ function loop(now) {
       g.acc -= 1 / TICK;
       steps++;
     }
-    if (steps === 5) g.acc = 0;
+    if (steps === 15) g.acc = Math.min(g.acc,1/TICK);
   }
   const t = now / 1000, dt = g.paused ? 0 : dtReal;
   syncWorld(g, dt, t);
   syncArchiveCue(g);
+  syncArchiveDrone(g,dt);
   updateFx(dt);
   updateCamera(g, dtReal);
   updateHud(g);
@@ -751,18 +842,21 @@ function resize() {
 addEventListener('resize', resize);
 
 $('start').onclick = async () => {
+  if(game||$('start').disabled)return;
   $('start').disabled = true;
-  audio(true);
-  try { await loadAll(); start(); }
+  try { audio(true); await loadAll(); start(); }
   catch (e) { console.error(e); $('loadStatus').textContent = 'Could not load the arena assets. Check your connection and try again.'; }
-  finally { $('start').disabled = false; }
+  finally { $('start').disabled = false; if(!game)$('start').focus({preventScroll:true}); }
 };
+$('padMapping').onchange=resetInputs;
 $('pauseBtn').onclick = togglePause;
 $('resumeBtn').onclick = togglePause;
 for (const id of ['quitBtn', 'quit2', 'quit3']) $(id).onclick = stop;
 $('rematch').onclick = () => { audio(true); stop(); start(); };
 $('muteBtn').onclick = () => { muted = !muted; $('muteBtn').textContent = muted ? 'Sound off' : 'Sound on'; $('muteBtn').setAttribute('aria-pressed', String(muted)); };
-$('hitboxBtn').onclick = () => { if (game) { game.hitbox = !game.hitbox; $('hitboxBtn').setAttribute('aria-pressed', String(game.hitbox)); } };
+$('hitboxBtn').onclick = () => { if (game) { game.hitbox = !game.hitbox; $('hitboxBtn').setAttribute('aria-pressed', String(game.hitbox)); if(!game.paused)canvas.focus({preventScroll:true}); } };
+canvas.addEventListener('pointerdown',()=>canvas.focus({preventScroll:true}));
 setupTouch();
+requestAnimationFrame(controllerLoop);
 loadAll().catch((e) => { console.error(e); $('loadStatus').textContent = 'Could not load the arena assets.'; });
 if (params.get('autostart')) loadAll().then(start).catch(()=>{});
