@@ -143,12 +143,13 @@ with sync_playwright() as pw:
     # standard Gamepad API input (synthetic hardware, real browser page).
     padctx=browser.new_context(viewport={"width":1000,"height":720},service_workers="block")
     pp=padctx.new_page()
-    pp.add_init_script("""() => {
+    # add_init_script evaluates a script, unlike page.evaluate(function).
+    pp.add_init_script("""(() => {
       const pad={index:2,mapping:'standard',connected:true,axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};
       window.testPadReads=0;
       Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{window.testPadReads++;return [null,null,pad];}});
       window.testPad=pad;
-    }""")
+    })();""")
     failures=[]
     pp.on("pageerror",lambda e:failures.append(str(e)))
     def neutral_polled():
@@ -165,6 +166,8 @@ with sync_playwright() as pw:
     for gid in ['mosaic-drop','lantern-labyrinth','ion-outpost','sproutbound','merge-foundry','number-sanctuary','crossway-rush','blast-borough','steel-rebellion','velocity-wilds']:
         pp.goto(BASE+'/games/'+gid+'/index.html',wait_until='domcontentloaded')
         pp.locator('body').click(position={"x":5,"y":5})
+        assert pp.evaluate("()=>window.testPad?.index===2 && typeof window.testPadReads==='number'"), f'{gid}: controller init script did not execute'
+        print('Checking native controller: '+gid,flush=True)
         neutral_polled()
         press_until(9,lambda: expect(pp.locator('#start')).to_be_hidden(timeout=15000))
         expect(pp.locator('#pause')).to_have_text('Pause',timeout=15000)
