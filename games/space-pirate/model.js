@@ -54,6 +54,50 @@ export function nearby(s){
   const a=AREAS[s.area],nodes=[a.pad,...a.nodes.filter(n=>available(s,n))];
   return nodes.filter(n=>distance(s.player,n)<=REACH).sort((a,b)=>distance(s.player,a)-distance(s.player,b))[0]||null;
 }
+// The field scanner highlights one actionable mission site; it does not choose a
+// frontier destination, collect resources, change the save or move the player.
+export function missionTarget(s){
+ const a=AREAS[s.area],site=kind=>a.nodes.find(n=>n.kind===kind);
+ const mark=(p,label,action='interact')=>p?{x:p.x,z:p.z,label,action}:null;
+ if(s.area==='home'){
+  const missing=a.nodes.filter(n=>available(s,n)&&(n.kind==='fuel'?s.fuel<STARTER_FUEL:!s.ship&&s.inventory[n.kind]<RECIPE[n.kind]));
+  if(missing.length){
+   const n=missing.reduce((best,n)=>distance(s.player,n)<distance(s.player,best)?n:best);
+   return mark(n,{ore:'Ore deposit',alloy:'Alloy salvage',crystal:'Crystal seam',fuel:'Fuel vent'}[n.kind]);
+  }
+  return mark(a.pad,s.ship?'Launch to Selene':'Assemble spacecraft');
+ }
+ if(s.area==='moon'){
+  if(!s.cell)return mark(site('cell'),'Power cell');
+  if(!s.relay)return mark(site('relay'),'Power relay');
+  if(!s.moonDefeated)return mark(s.enemy,'Security drone','pulse');
+  if(!s.refueled||s.claimed&&s.raided&&!s.debriefed)return mark(site('depot'),s.refueled?'Expedition debrief':'Fuel depot');
+  const remaining=Object.entries(ROUTES).filter(([id])=>id==='rime'?!s.claimed:!s.raided);
+  const routes=remaining.length?remaining:Object.entries(ROUTES);
+  if(!routes.some(([,route])=>s.fuel>=2*route.cost))return mark(site('depot'),'Fuel depot');
+  return mark(a.pad,'Choose frontier destination','travel');
+ }
+ if(s.area==='rime'){
+  const next=!s.surveyed?site('survey'):!s.claimed?site('claim'):a.pad;
+  // A powered shelter can be a useful waypoint on the return leg, without
+  // changing the claim or travel rules. Hold until ready only while inside.
+  const shelters=thermalShelters(s);
+  const nearest=shelters.reduce((best,p)=>distance(s.player,p)<distance(s.player,best)?p:best);
+  if(s.health<85&&distance(s.player,nearest)<=THERMAL_RADIUS&&distance(s.player,next)>REACH)return mark(nearest,'Warm suit in shelter','warm');
+  if(!thermalSheltered(s)&&s.health<COLD_RATE*Math.max(0,distance(s.player,next)-REACH)/7.2+12&&distance(s.player,nearest)<distance(s.player,next))return mark(nearest,'Return to thermal shelter','warm');
+  return mark(next,!s.surveyed?'Survey marker':!s.claimed?'Claim beacon':'Return to Selene');
+ }
+ if(!s.vandalDefeated)return mark(s.enemy,'Outpost drone','pulse');
+ return mark(s.raided?a.pad:site('vault'),s.raided?'Return to Selene':'Supply cache');
+}
+export function missionCourse(s,target=missionTarget(s)){
+ if(!target)return '';
+ const dx=target.x-s.player.x,dz=target.z-s.player.z,d=Math.hypot(dx,dz);
+ const bearing=['N','NE','E','SE','S','SW','W','NW'][((Math.round(Math.atan2(dx,-dz)/(Math.PI/4))%8)+8)%8];
+ const reached=target.action==='pulse'?d<=10:target.action==='warm'?d<=THERMAL_RADIUS:d<=REACH;
+ return target.label+' · '+(reached?(target.action==='warm'?'WARM UP':target.action==='pulse'?'IN PULSE RANGE':'IN RANGE'):bearing+' '+Math.ceil(d)+'m');
+}
+
 export function missionSummary(s){
   return 'RIME IX: '+(s.claimed?'CLAIMED':'PENDING')+' · VANDAL: '+(s.raided?'CACHE RECOVERED':'PENDING')+' · DEBRIEF: '+(s.debriefed?'COMPLETE':'PENDING');
 }
