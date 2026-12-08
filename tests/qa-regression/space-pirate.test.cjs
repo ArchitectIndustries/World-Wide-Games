@@ -97,3 +97,21 @@ test('thermal HUD names the nearest active shelter and warns before exposure bec
  s.surveyed=true;assert.match(m.thermalStatus(s),/THERMAL SHELTER.*survey/);
  s.player={x:9,z:-13};s.health=100;assert.match(m.thermalStatus(s),/8s suit.*survey shelter/);assert.ok(!m.thermalStatus(s).includes('CRITICAL'));
 });
+
+test('Vandal cache fallback stays open and empty after recovery, including reload',()=>{
+ // Source-level visual fixture only: scene render and input still require Chromium.
+ const fs=require('node:fs'),src=fs.readFileSync(path.join(root,'games/space-pirate/scene.js'),'utf8');
+ const begin=src.indexOf(' function makeVault('),end=src.indexOf(' function makeNode(',begin);
+ assert.ok(begin>=0&&end>begin);
+ const mock=()=>({rotation:{x:0},visible:true});
+ const {makeVault,updateVault}=new Function('mat','box','group',src.slice(begin,end)+';return {makeVault,updateVault};')(()=>({}),mock,mock);
+ const vault=makeVault({},false);
+ assert.equal(vault.open,0);assert.equal(vault.payload.visible,true);assert.equal(vault.latch.visible,true);
+ updateVault(vault,true,.1);assert.ok(vault.open>0&&vault.open<1);assert.equal(vault.payload.visible,false);assert.equal(vault.latch.visible,false);
+ for(let i=0;i<8;i++){const before=vault.lid.rotation.x;updateVault(vault,true,.1);assert.ok(vault.lid.rotation.x<=before)}
+ assert.equal(vault.open,1);assert.ok(Math.abs(vault.lid.rotation.x+Math.PI*105/180)<1e-10);
+ const restored=makeVault({},true);assert.equal(restored.open,1);assert.equal(restored.payload.visible,false);assert.equal(restored.lid.rotation.x,vault.lid.rotation.x);
+ updateVault(restored,true,Infinity);assert.equal(restored.open,1);
+ updateVault(vault,false,0);assert.equal(vault.open,0);assert.equal(vault.payload.visible,true);
+ assert.ok(src.includes('g.visible=!!vault||active'));assert.ok(src.includes('beacon.visible=ring.visible=active'));
+});
