@@ -76,6 +76,7 @@ button.primary:disabled{filter:grayscale(1);opacity:.6;cursor:wait}
 .btns button.on{background:rgba(169,120,255,.75)}
 @media (prefers-reduced-motion:reduce){#announce{transition:none}.bar i{transition:none}}
 
-/* Keep match controls out of the on-screen joystick and button hit areas. */
-#game:has(#touch:not([hidden])) .toolbar{bottom:calc(46% + 8px)}
-#game .overlay{z-index:2}
+/* Controller status, visible focus, and touch toolbar separation (#40). */
+.pad-panel{border:1px solid #6d50af;border-radius:9px;padding:10px;background:#1c113c;color:#e8ddff;font-size:13px}.pad-panel p{margin:5px 0}.pad-panel small{display:block;line-height:1.4;color:#c4b9e5}.pad-hud{max-width:min(320px,90vw);font-size:11px;background:#1a1036d9;border-radius:5px;padding:4px 7px;color:#e8ddff}#select :focus-visible{outline:3px solid #ffe28a;outline-offset:3px}#game:has(#touch:not([hidden])) .toolbar{bottom:calc(46% + 8px)}#game .overlay{z-index:2}
+
+.fight-keys{font-size:11px;color:#e0d6ff;background:#1a1036d9;padding:4px 7px;border-radius:5px;max-width:min(420px,90vw)}.pad-panel label{font-size:12px;flex-wrap:wrap}.pad-panel select{max-width:100%}@media(max-width:600px){.fight-keys{display:none}.pad-hud{max-width:190px;font-size:10px}}

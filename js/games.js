@@ -1300,25 +1300,28 @@ window.WWG_GAMES.push(...[
 window.WWG_GAMES.push({
   "id": "nexus-fighters",
   "title": "Nexus Fighters",
-  "tagline": "Read the rival. Build the combo. Own the circuit.",
-  "description": "Original 2.5D fighting game with sixteen distinct fighters, eight arenas, a native WebGL 3D renderer with custom armor meshes, joint-driven poses, cinematic super effects, eight original synthesized stage scores and 2D compatibility mode, gamepad controls and deterministic local replay theater and experimental direct-peer rounds, ten attack families, sixteen individual tactical techniques, projectile clashes, lows and overheads, throws and escapes, launchers, aerial attacks, parries, dashes, supers, fifteen-rival championship, local multiplayer, training lab, local mastery and unlockable armor.",
-  "objective": "Win two rounds against each of fifteen rivals for the solo championship; duel a friend or practice advanced combat in the training lab.",
+  "tagline": "Enter the Sanctum. Seize Resonance. Ascend.",
+  "description": "Nexus Fighters 5.0: The Convergence is the main free-roaming 3D arena brawler. Eight original fighters with textured, rigged Blender models and 23 animations each battle across Arcane Sanctum, jump onto platforms, grab and throw objects, collect Nexus Fragments and activate unique Ascendant powers. CPU duels, local two-player, training and CPU showcase. Legacy Classic retains its original sixteen fighters, championship, mastery, replay and direct-peer play.",
+  "objective": "Win two rounds in the 3D arena duel. Collect Nexus Fragments to transform, use unique powers and throwable objects, and outmaneuver your rival. Training and showcase are practice modes; arena results are not submitted as legacy scores.",
   "genres": [
     "Fighting",
+    "3D",
     "Action",
     "Competitive",
     "Arcade",
+    "Multiplayer",
     "Classic Arcade"
   ],
   "accent": "#9ce3cd",
   "controls": [
-    "P1: A/D move, W jump, S guard, C crouch, F/G/H light/heavy/signature, V launcher, T throw, R parry, E dash, Q technique, B super.",
-    "P2: arrows move/jump/guard, Right Shift crouch, J/K/L light/heavy/signature, M launcher, U throw, I parry, O dash, Y technique, N super. Touch controls for all actions.",
-    "Crouch + heavy sweeps; forward + heavy overheads. Standing and low guard, timed parries, throws/tech, launcher and confirmed cancels. P/Escape pause. Training and local games unranked."
+    "P1: WASD move freely; Space jump; J/F light, K/G heavy, L/H special, I/T grab/throw, Shift/E dash, U/R guard, Q/B ascend/ultimate. Solo also supports arrow movement.",
+    "P2: arrows move, Numpad 0 jump, 1 light, 2 heavy, 3 special, 4 grab/throw, 5 dash, 6 guard, Enter ascend. Touch joystick and action buttons supported.",
+    "Standard gamepad: left stick/D-pad moves, A/Cross jumps, X/Square light, Y/Triangle heavy, B/Circle grab/throw, LB special, RB dash, LT guard, RT ascend. Start/Options pause/resume; menus use stick/D-pad, A confirm, LB/RB option changes, Start fight.",
+    "Connect via USB or Bluetooth, press a button while the game is focused, release controls to activate. Local 2-player supports two standard controllers. Legacy Classic remains available from the game."
   ],
   "added": "2026-12-06",
-  "updated": "2026-12-06",
-  "version": "4.0",
+  "updated": "2026-12-07",
+  "version": "5.0",
   "featured": true,
   "basePopularity": 0,
   "remappable": false,
@@ -1327,13 +1330,14 @@ window.WWG_GAMES.push({
     "Local Multiplayer",
     "Training"
   ],
-  "cover": "covers/nexus-fighters.svg",
-  "path": "games/nexus-fighters/index.html",
+  "cover": "assets/nexus-convergence/renders/arcane-sanctum.jpg",
+  "path": "games/nexus-fighters/arena.html",
   "scoreMeta": {
     "unit": "pts",
     "direction": "high",
-    "label": "Solo championship score"
-  }
+    "label": "Legacy Classic championship score"
+  },
+  "gamepad": true
 });
 
 window.WWG_GAMES.push({id:'ironfall-frontier',title:'Ironfall Frontier',tagline:'Recover. Survive. Extract.',description:'Begin at Haven Outpost, visit the guide and equipment workshop, then venture into the Foundry. Restore the bulkhead, battle Trackers and outmaneuver the guarded Sentinel, extract reactor cores, discover the Broken Accord and invest banked salvage in lasting local equipment upgrades and faction field kits. Explore weathered industrial structures and the wooded Ashwood Basin, with original positional sound cues.',objective:'Depart Haven for the Foundry. Restore the gate, disable the Sentinel, recover all three cores, and extract to bank salvage. Return to the workshop to upgrade armor, pulse capacitor and field equipment. Complete the Foundry to unlock Ashwood Basin: collect two survey relays, restore the station and extract.',genres:['3D','Action','Exploration','RPG'],added:'2026-12-02',updated:'2026-12-03',version:'0.8',featured:false,basePopularity:0,modes:['Solo'],cover:'covers/ironfall-frontier.svg',path:'games/ironfall-frontier/index.html',accent:'#63e8ce',scoreMeta:{unit:'s',direction:'low',label:'Ashwood survey time'},controls:['WASD or arrow keys move.','Space pulses visible nearby machines. Shift sprints. Q evades. Evade the Sentinel’s marked sweep, then pulse its exposed core. E interacts with the guide, workshop, departure gate, maintenance console, surveyor, research cache, transmission station and salvage.','Drag to orbit the camera. Escape pauses. Sound toggle persists locally.','Touch movement, sprint, evade, pulse and interaction buttons on coarse-pointer devices.'],presentation:'world'});
@@ -1415,3 +1419,8 @@ window.WWG_GAMES.push({
 });
 
 window.WWG_GAMES.push({"id":"space-pirate","title":"Space Pirate","tagline":"Build a ship. Reach the moon. Chart the frontier.","description":"A 3D solo development expedition: mine a starting planet, assemble a spacecraft, expend the entire starter fuel budget on Selene, restore a lunar base and disable its security drone, then survey an uncharted world or raid an NPC outpost. Planet claims are local only; real multiplayer is not connected.","objective":"Collect 12 ore, 4 alloy, 6 crystal and 6 fuel. Assemble and launch from the pad, restore the moon relay, defeat the drone and refuel. Reach the landing pad, explore Rime IX or Vandal Reach and reserve fuel for your return.","genres":["3D","Exploration","Survival","Space","Adventure"],"added":"2026-12-06","updated":"2026-12-06","version":"0.1","featured":false,"basePopularity":0,"modes":["Solo prototype"],"cover":"covers/space-pirate.svg","path":"games/space-pirate/index.html","accent":"#85ebee","controls":["WASD or arrow keys move; touch direction buttons also work.","E interacts with nearby resources and sites; Space fires at the nearest drone within 10 meters. Touch INTERACT and PULSE are available.","P or Escape pauses. The moon flight computer opens near the landing pad after refueling. Progress is local to this device."],"presentation":"world","delivery":"streamed","remappable":false});
+
+// Explicit native controller mappings (shared arcade engine).
+{const guides={"mosaic-drop":"Gamepad: D-pad/left stick moves placement preview; LB/RB cycles available pieces; A places; Start begins or pauses/resumes; View resets.","lantern-labyrinth":"Gamepad: D-pad/left stick steers; A or Start begins, continues or resumes; Start pauses; View resets.","ion-outpost":"Gamepad: left stick/D-pad moves and turns, LB/RB strafes, RT/X/A fires; A or Start begins or resumes, Start pauses; View resets.","sproutbound":"Gamepad: left stick/D-pad left/right moves; A/X jumps; A or Start begins, continues or resumes; Start pauses; View resets.","merge-foundry":"Gamepad: D-pad/left stick moves tiles once per fresh direction; A or Start begins/resumes; Start pauses; View resets."};for(const g of window.WWG_GAMES){const guide=guides[g.id];if(guide){g.gamepad=true;if(!g.controls.includes(guide))g.controls.push(guide);}}}
+
+{const guides={"number-sanctuary":"Gamepad: D-pad/left stick selects cell, LB/RB cycles digit, A enters, B erases, X notes, Y undo, RT hint; A/Start begins/resumes, Start pauses.","crossway-rush":"Gamepad: D-pad/left stick steps once per fresh direction; A or Start begins, continues or resumes; Start pauses.","blast-borough":"Gamepad: D-pad/left stick moves, A/X places one charge per press; A or Start begins/resumes, Start pauses; View resets.","steel-rebellion":"Gamepad: left stick/D-pad moves and aims up, A jumps, X/RT holds fire; A or Start begins/resumes, Start pauses; View resets.","velocity-wilds":"Gamepad: left stick/D-pad left/right moves, A jumps, X/RT boosts, B/LT/down brakes; Start pauses/resumes; A/Start begins or continues; LB/RB selects unlocked courses before starting; View resets."};for(const g of window.WWG_GAMES){const guide=guides[g.id];if(guide){g.gamepad=true;if(!g.controls.includes(guide))g.controls.push(guide);}}}
