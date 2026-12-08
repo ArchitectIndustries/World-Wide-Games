@@ -115,3 +115,27 @@ test('Vandal cache fallback stays open and empty after recovery, including reloa
  updateVault(vault,false,0);assert.equal(vault.open,0);assert.equal(vault.payload.visible,true);
  assert.ok(src.includes('g.visible=!!vault||active'));assert.ok(src.includes('beacon.visible=ring.visible=active'));
 });
+
+
+test('field scanner supports two unseeded complete expedition orders without moving or saving for the player',async()=>{
+ const m=await model;
+ for(const order of [['rime','vandal'],['vandal','rime']]){
+  const s=m.newGame(),visits=[];let lowest=100,recoveries=0,frames=0;
+  while(!s.debriefed&&frames++<12000){
+   const before=JSON.stringify(s),q=m.missionTarget(s);
+   assert.ok(q&&m.missionCourse(s,q).startsWith(q.label));
+   assert.equal(JSON.stringify(s),before,'scanner is read-only');
+   const dx=q.x-s.player.x,dz=q.z-s.player.z,d=Math.hypot(dx,dz);
+   const near=q.action==='pulse'?d<9.6:q.action==='warm'?d<3.8:d<1;
+   if(near){
+    if(q.action==='pulse'){if(s.cooldown<=0)m.fire(s)}
+    else if(q.action==='travel'){const id=order.find(id=>id==='rime'?!s.claimed:!s.raided);assert.ok(id);m.travel(s,id);visits.push(id)}
+    else if(q.action!=='warm')m.interact(s);
+    if(m.step(s,1/60,0,0)==='recovered')recoveries++;
+   }else if(m.step(s,1/60,dx/d,dz/d)==='recovered')recoveries++;
+   lowest=Math.min(lowest,s.health);
+  }
+  assert.equal(s.debriefed,true);assert.deepEqual(visits,order);assert.equal(recoveries,0);assert.ok(lowest>0);
+  assert.equal(s.fuel,20);assert.equal(m.restore(m.checkpoint(s)).debriefed,true);
+ }
+});
