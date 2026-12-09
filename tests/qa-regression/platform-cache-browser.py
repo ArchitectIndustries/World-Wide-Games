@@ -1,6 +1,6 @@
 """Real Chromium cache-policy and Space Pirate UI checks against the built candidate.
-Model-generated checkpoints intentionally isolate travel controls from manual mining;
-the full resource, combat, and claim progression is covered by model tests.
+Desktop frontier acceptance starts a fresh expedition and uses real keyboard input.
+Touch acceptance covers both a fresh expedition and a checkpoint-based recovery route.
 """
 import json
 import os
@@ -118,9 +118,192 @@ def check_ui(browser):
             assert not errors,errors
     print("PASS Space Pirate launch, movement, pause, checkpoint resume and fuel/reserve gates",flush=True)
 
+
+# Fresh keyboard/touch runs and a separate moon checkpoint recovery run use
+# genuine browser inputs and the real game/render/save code.
+# A bounded synthetic RAF clock removes dependence on software GPU throughput.
+def check_frontier(browser, mobile=False, fresh=True):
+    import hashlib
+    from pathlib import Path
+    label = 'touch-fresh' if mobile and fresh else 'touch-moon' if mobile else 'keyboard-fresh'
+    frames = Path(os.environ.get('TPC_SPACE_PIRATE_FRAMES','space-pirate-screenshots'))
+    frames.mkdir(parents=True, exist_ok=True)
+    def capture(p, name):
+        path = frames / (label + '-' + name + '.png')
+        image = p.screenshot(path=str(path), animations='disabled')
+        print('Space Pirate rendered frame',path.name,hashlib.sha256(image).hexdigest(),flush=True)
+    viewport={"width":390,"height":844} if mobile else {"width":1000,"height":740}
+    with browser.new_context(service_workers="block",viewport=viewport,
+                             is_mobile=mobile,has_touch=mobile,device_scale_factor=1,
+                             reduced_motion="reduce") as ctx:
+        p=ctx.new_page()
+        errors=[]
+        p.on("pageerror",lambda e:errors.append(str(e)))
+        p.on("response",lambda r:errors.append("HTTP "+str(r.status)+" "+r.url) if r.status>=400 else None)
+        p.add_init_script("""(() => {
+          let t=performance.now(), id=0; const callbacks=new Map();
+          requestAnimationFrame=fn=>{callbacks.set(++id,fn);return id};
+          cancelAnimationFrame=id=>callbacks.delete(id);
+          window.frontierFrames=n=>{for(let i=0;i<n;i++){
+            t+=100; const frame=[...callbacks.values()];callbacks.clear();
+            frame.forEach(fn=>fn(t));
+          }};
+        })()""")
+        p.goto(GAME,wait_until="load")
+        p.wait_for_function("()=>document.querySelector('#renderer').textContent!=='INITIALIZING'",timeout=30000)
+        if not fresh:
+            assert mobile
+            load_fixture(p,"moon")
+        else:
+            expect(p.locator("#resume")).to_be_hidden()
+            if mobile: p.locator("#start").tap()
+            else: p.locator("#start").click()
+        cdp=ctx.new_cdp_session(p) if mobile else None
+        def tick(n=1):
+            p.evaluate("n=>window.frontierFrames(n)",n)
+        def click(selector):
+            if mobile: p.locator(selector).tap()
+            else: p.locator(selector).click()
+            tick()
+        def move(direction,n):
+            if not n:return
+            key={"up":"ArrowUp","down":"ArrowDown","left":"ArrowLeft","right":"ArrowRight"}[direction]
+            if mobile:
+                b=p.locator('[data-dir="'+direction+'"]').bounding_box()
+                assert b
+                cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":b["x"]+b["width"]/2,"y":b["y"]+b["height"]/2}]})
+            else:p.keyboard.down(key)
+            try:tick(n)
+            finally:
+                if mobile:cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+                else:p.keyboard.up(key)
+        def action(selector,key):
+            if mobile:click(selector)
+            else:p.keyboard.press(key);tick()
+        def saved():
+            return p.evaluate("key=>JSON.parse(localStorage.getItem(key))",KEY)
+        pos=[0,6] if fresh else [0,13]
+        def walk(x,z):
+            for i,target in enumerate((x,z)):
+                delta=target-pos[i];n=round(abs(delta)/.72)
+                move(("right" if delta>0 else "left") if i==0 else ("down" if delta>0 else "up"),n)
+                pos[i]+=n*.72*(1 if delta>0 else -1)
+        def use():
+            action("#act","e")
+        def fire():
+            action("#fire","Space")
+            tick(5)
+        def refuel():
+            walk(8,-15);use()
+            expect(p.locator("#fuel")).to_have_text("20 / 20")
+        def flight(id):
+            walk(0,13)
+            expect(p.locator("#flight")).to_be_visible()
+            click("#"+id);pos[:]=[0,13]
+        def return_moon():
+            walk(0,13);use();pos[:]=[0,13]
+            expect(p.locator("#location")).to_contain_text("SELENE")
+            expect(p.locator("#thermal-status")).to_be_hidden()
+        tick(2)
+        assert p.locator("#menu").is_hidden()
+        if fresh: capture(p, "kestrel-start")
+        if not mobile:
+            # Both physical bindings must remain independently held.
+            p.keyboard.down("ArrowRight")
+            p.keyboard.down("d")
+            tick()
+            p.keyboard.up("ArrowRight")
+            tick(3)
+            p.keyboard.up("d")
+            click("#pause")
+            before=saved()["player"]
+            assert abs(before["x"]-2.88)<.03 and abs(before["z"]-6)<.03,before
+            pos[:]=[before["x"],before["z"]]
+            click("#continue")
+        if fresh:
+            # No seeded progress, no teleportation or save edits.
+            sites=[("ore-1",-8,8),("ore-2",-15,-2),("ore-3",11,10),("ore-4",14,-10),
+                   ("alloy-1",-5,-11),("alloy-2",19,2),("crystal-1",5,13),
+                   ("crystal-2",-18,12),("crystal-3",8,-15),("fuel-1",-16,-13),("fuel-2",18,15)]
+            for site,x,z in sites:
+                walk(x,z);use()
+                assert site in saved()["harvested"],(site,saved())
+            walk(0,0);use()
+            assert saved()["ship"] and saved()["fuel"]==6
+            capture(p,"assembled-ship")
+            use();pos[:]=[0,13]
+            expect(p.locator("#location")).to_contain_text("SELENE")
+            assert saved()["fuel"]==0
+            walk(-12,2);use()
+            assert saved()["cell"]
+            walk(-9,-10);use()
+            assert saved()["relay"]
+            walk(0,0)
+            for _ in range(2):fire()
+            assert saved()["moonDefeated"],saved()
+            refuel();walk(0,13)
+            expect(p.locator("#flight")).to_be_visible()
+        click("#rime")
+        expect(p.locator("#location")).to_contain_text("RIME IX")
+        expect(p.locator("#thermal-status")).to_contain_text("THERMAL SHELTER")
+        expect(p.locator("#thermal-status")).to_have_attribute("data-state","sheltered")
+        expect(p.locator("#course")).to_contain_text("Survey marker")
+        walk(-10,-8)
+        expect(p.locator("#thermal-status")).to_contain_text("COLD EXPOSURE")
+        assert "COLD EXPOSURE" not in p.locator("#inventory").inner_text()
+        assert int(p.locator("#health").inner_text().rstrip("%"))<100
+        capture(p,"rime-exposed")
+        use()
+        assert saved()["surveyed"]
+        tick(55)
+        expect(p.locator("#health")).to_have_text("100%")
+        expect(p.locator("#thermal-status")).to_contain_text("survey")
+        expect(p.locator("#course")).to_contain_text("Claim beacon")
+        capture(p,"rime-shelter")
+        walk(9,-13);use()
+        assert saved()["claimed"]
+        capture(p,"rime-claimed")
+        if mobile:
+            # Intentional environmental defeat tests real recovery, not a state injection.
+            tick(100);pos[:]=[0,13]
+            expect(p.locator("#health")).to_have_text("100%")
+            assert saved()["claimed"] and saved()["fuel"]==13
+        else:
+            walk(-10,-8);tick(55)
+            expect(p.locator("#health")).to_have_text("100%")
+        return_moon()
+        expect(p.locator("#fuel")).to_have_text("6 / 20")
+        refuel();flight("vandal")
+        expect(p.locator("#location")).to_contain_text("VANDAL REACH")
+        walk(0,0)
+        for _ in range(3):fire()
+        assert saved()["vandalDefeated"],saved()
+        walk(9,-12)
+        capture(p,"vandal-sealed")
+        use()
+        assert saved()["raided"]
+        tick(8)
+        capture(p,"vandal-recovered")
+        return_moon()
+        expect(p.locator("#fuel")).to_have_text("2 / 20")
+        refuel()
+        assert saved()["debriefed"]
+        expect(p.locator("#objective")).to_contain_text("Expedition complete")
+        click("#pause")
+        p.reload(wait_until="load")
+        click("#resume")
+        expect(p.locator("#objective")).to_contain_text("Expedition complete")
+        assert saved()["claimed"] and saved()["raided"] and saved()["debriefed"]
+        capture(p,"debrief-reloaded")
+        assert not errors,errors
+        print("PASS Space Pirate Rime claim/shelter, Vandal combat/cache, debrief/reload; "+("fresh touch expedition" if mobile and fresh else "moon-fixture touch" if mobile else "fresh keyboard expedition and independent alias inputs"),flush=True)
+
 if __name__=="__main__":
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True,executable_path=os.getenv("CHROME_BIN"),args=["--enable-unsafe-swiftshader","--use-angle=swiftshader"])
         check_cache(browser)
         check_ui(browser)
+        check_frontier(browser)
+        check_frontier(browser, mobile=True, fresh=False)
+        check_frontier(browser, mobile=True, fresh=True)
         browser.close()
