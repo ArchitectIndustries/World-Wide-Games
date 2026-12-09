@@ -1,6 +1,6 @@
 """Real Chromium cache-policy and Space Pirate UI checks against the built candidate.
-Model-generated checkpoints intentionally isolate travel controls from manual mining;
-the full resource, combat, and claim progression is covered by model tests.
+Desktop frontier acceptance starts a fresh expedition and uses real keyboard input.
+Touch frontier acceptance isolates travel and combat from a moon checkpoint.
 """
 import json
 import os
@@ -119,7 +119,7 @@ def check_ui(browser):
     print("PASS Space Pirate launch, movement, pause, checkpoint resume and fuel/reserve gates",flush=True)
 
 
-# Seed only the existing moon checkpoint; all frontier interactions below are
+# Touch seeds only the existing moon checkpoint; desktop starts fresh. All interactions are
 # genuine keyboard / Chromium touch inputs and real game/render/save code.
 # A bounded synthetic RAF clock removes dependence on software GPU throughput.
 def check_frontier(browser, mobile=False):
@@ -143,7 +143,11 @@ def check_frontier(browser, mobile=False):
         })()""")
         p.goto(GAME,wait_until="load")
         p.wait_for_function("()=>document.querySelector('#renderer').textContent!=='INITIALIZING'",timeout=30000)
-        load_fixture(p,"moon")
+        if mobile:
+            load_fixture(p,"moon")
+        else:
+            expect(p.locator("#resume")).to_be_hidden()
+            p.locator("#start").click()
         cdp=ctx.new_cdp_session(p) if mobile else None
         def tick(n=1):
             p.evaluate("n=>window.frontierFrames(n)",n)
@@ -168,7 +172,7 @@ def check_frontier(browser, mobile=False):
             else:p.keyboard.press(key);tick()
         def saved():
             return p.evaluate("key=>JSON.parse(localStorage.getItem(key))",KEY)
-        pos=[0,13]
+        pos=[0,13] if mobile else [0,6]
         def walk(x,z):
             for i,target in enumerate((x,z)):
                 delta=target-pos[i];n=round(abs(delta)/.72)
@@ -192,6 +196,40 @@ def check_frontier(browser, mobile=False):
             expect(p.locator("#thermal-status")).to_be_hidden()
         tick(2)
         assert p.locator("#menu").is_hidden()
+        if not mobile:
+            # Both physical bindings must remain independently held.
+            p.keyboard.down("ArrowRight")
+            p.keyboard.down("d")
+            tick()
+            p.keyboard.up("ArrowRight")
+            tick(3)
+            p.keyboard.up("d")
+            click("#pause")
+            before=saved()["player"]
+            assert abs(before["x"]-2.88)<.03 and abs(before["z"]-6)<.03,before
+            pos[:]=[before["x"],before["z"]]
+            click("#continue")
+            # No seeded progress, no teleportation or save edits.
+            sites=[("ore-1",-8,8),("ore-2",-15,-2),("ore-3",11,10),("ore-4",14,-10),
+                   ("alloy-1",-5,-11),("alloy-2",19,2),("crystal-1",5,13),
+                   ("crystal-2",-18,12),("crystal-3",8,-15),("fuel-1",-16,-13),("fuel-2",18,15)]
+            for site,x,z in sites:
+                walk(x,z);use()
+                assert site in saved()["harvested"],(site,saved())
+            walk(0,0);use()
+            assert saved()["ship"] and saved()["fuel"]==6
+            use();pos[:]=[0,13]
+            expect(p.locator("#location")).to_contain_text("SELENE")
+            assert saved()["fuel"]==0
+            walk(-12,2);use()
+            assert saved()["cell"]
+            walk(-9,-10);use()
+            assert saved()["relay"]
+            walk(0,0)
+            for _ in range(2):fire()
+            assert saved()["moonDefeated"],saved()
+            refuel();walk(0,13)
+            expect(p.locator("#flight")).to_be_visible()
         click("#rime")
         expect(p.locator("#location")).to_contain_text("RIME IX")
         expect(p.locator("#thermal-status")).to_contain_text("THERMAL SHELTER")
@@ -239,7 +277,7 @@ def check_frontier(browser, mobile=False):
         expect(p.locator("#objective")).to_contain_text("Expedition complete")
         assert saved()["claimed"] and saved()["raided"] and saved()["debriefed"]
         assert not errors,errors
-        print("PASS Space Pirate moon-fixture frontier route, Rime claim/shelter, Vandal combat/cache, debrief/reload; "+("touch" if mobile else "keyboard"),flush=True)
+        print("PASS Space Pirate Rime claim/shelter, Vandal combat/cache, debrief/reload; "+("moon-fixture touch" if mobile else "fresh keyboard expedition and independent alias inputs"),flush=True)
 
 if __name__=="__main__":
     with sync_playwright() as pw:
