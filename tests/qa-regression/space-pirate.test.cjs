@@ -139,3 +139,22 @@ test('field scanner supports two unseeded complete expedition orders without mov
   assert.equal(s.fuel,20);assert.equal(m.restore(m.checkpoint(s)).debriefed,true);
  }
 });
+
+test('Rime thermal warning is independent of expedition history and clears on departure',async()=>{
+ const fs=require('node:fs'),m=await model,src=fs.readFileSync(path.join(root,'games/space-pirate/main.js'),'utf8');
+ const html=fs.readFileSync(path.join(root,'games/space-pirate/index.html'),'utf8');
+ const fn=src.match(/function updateThermal\(el,reading\)\{[\s\S]*?\n\}/);
+ assert.ok(fn,'separate thermal HUD adapter');
+ const update=new Function(fn[0]+';return updateThermal;')();
+ const el={hidden:true,textContent:'',dataset:{}},s=m.newGame();
+ update(el,m.thermalStatus(s));assert.equal(el.hidden,true);assert.equal(el.dataset.state,'off');
+ s.area='rime';s.player={x:5.76,z:7.12};s.health=12;s.surveyed=true;s.claimed=true;
+ const before=JSON.stringify(s);update(el,m.thermalStatus(s));assert.equal(el.hidden,false);
+ assert.equal(el.dataset.state,'critical');assert.match(el.textContent,/CRITICAL: retreat now/);assert.equal(JSON.stringify(s),before);
+ s.health=100;update(el,m.thermalStatus(s));assert.equal(el.dataset.state,'exposed');
+ s.player={...m.AREAS.rime.pad};update(el,m.thermalStatus(s));assert.equal(el.dataset.state,'sheltered');
+ s.area='moon';update(el,m.thermalStatus(s));assert.equal(el.hidden,true);assert.equal(el.textContent,'');
+ assert.ok(html.indexOf('id="course"')<html.indexOf('id="thermal-status"')&&html.indexOf('id="thermal-status"')<html.indexOf('id="notice"'));
+ assert.match(src,/updateThermal\(\$\('thermal-status'\),thermal\)/);
+ assert.ok(!src.includes("LOCAL ONLY'+(state.area"),'no duplicate warning');
+});
