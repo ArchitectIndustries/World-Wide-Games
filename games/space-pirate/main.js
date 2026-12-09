@@ -17,11 +17,16 @@ function start(useSave){
 function act(){if(!active||paused)return;const old=JSON.stringify(checkpoint(state));interact(state);if(old!==JSON.stringify(checkpoint(state)))save()}
 function shoot(){if(!active||paused)return;const old=JSON.stringify(checkpoint(state));fire(state);if(old!==JSON.stringify(checkpoint(state)))save()}
 function jumpTo(id){if(!active||paused)return;const old=JSON.stringify(checkpoint(state));travel(state,id);if(old!==JSON.stringify(checkpoint(state)))save();world.canvas.focus()}
+function updateThermal(el,reading){
+ el.hidden=!reading;
+ el.textContent=reading;
+ el.dataset.state=!reading?'off':reading.startsWith('THERMAL SHELTER')?'sheltered':reading.includes('CRITICAL:')?'critical':'exposed';
+}
 function update(){
  const loc=AREAS[state.area],fuelCap=state.area==='home'?STARTER_FUEL:FUEL_CAP;
- const target=missionTarget(state),course=missionCourse(state,target);
- const info=JSON.stringify([course,state.area,Math.ceil(state.health),state.fuel,state.inventory,state.ship,objective(state),prompt(state),missionSummary(state),thermalStatus(state)]);
- if(info!==lastView){lastView=info;$('location').textContent=loc.name.toUpperCase()+' / SOLO';$('objective').textContent=objective(state);$('course').textContent=course;$('prompt').textContent=prompt(state);$('inventory').textContent=state.area==='home'&&state.ship?'SHIP ASSEMBLED · COLLECT STARTER FUEL':state.area==='home'?'ORE '+state.inventory.ore+'/'+RECIPE.ore+'  ·  ALLOY '+state.inventory.alloy+'/'+RECIPE.alloy+'  ·  CRYSTAL '+state.inventory.crystal+'/'+RECIPE.crystal:missionSummary(state)+' · LOCAL ONLY'+(state.area==='rime'?' · '+thermalStatus(state):'');$('health').textContent=Math.ceil(state.health)+'%';$('healthbar').value=state.health;$('fuel').textContent=state.fuel+' / '+fuelCap;$('fuelbar').max=fuelCap;$('fuelbar').value=state.fuel}
+ const target=missionTarget(state),course=missionCourse(state,target),thermal=thermalStatus(state);
+ const info=JSON.stringify([course,state.area,Math.ceil(state.health),state.fuel,state.inventory,state.ship,objective(state),prompt(state),missionSummary(state),thermal]);
+ if(info!==lastView){lastView=info;$('location').textContent=loc.name.toUpperCase()+' / SOLO';$('objective').textContent=objective(state);$('course').textContent=course;$('prompt').textContent=prompt(state);$('inventory').textContent=state.area==='home'&&state.ship?'SHIP ASSEMBLED · COLLECT STARTER FUEL':state.area==='home'?'ORE '+state.inventory.ore+'/'+RECIPE.ore+'  ·  ALLOY '+state.inventory.alloy+'/'+RECIPE.alloy+'  ·  CRYSTAL '+state.inventory.crystal+'/'+RECIPE.crystal:missionSummary(state)+' · LOCAL ONLY';updateThermal($('thermal-status'),thermal);$('health').textContent=Math.ceil(state.health)+'%';$('healthbar').value=state.health;$('fuel').textContent=state.fuel+' / '+fuelCap;$('fuelbar').max=fuelCap;$('fuelbar').value=state.fuel}
  if(state.notice!==lastNotice){lastNotice=state.notice;$('notice').textContent=state.notice}
  $('flight').hidden=!active||paused||state.area!=='moon'||!state.refueled||distance(state.player,loc.pad)>REACH;
  for(const id of Object.keys(ROUTES))$(id).disabled=state.fuel<ROUTES[id].cost*2;
