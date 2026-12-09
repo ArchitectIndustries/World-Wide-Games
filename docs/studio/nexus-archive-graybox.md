@@ -1,0 +1,7 @@
+# The Archive: opt-in Nexus arena prototype
+
+This candidate leaves Arcane Sanctum as the default. In a verified candidate preview, open /games/nexus-fighters/arena.html?stage=archive. This path is an opt-in preview toggle, not a production announcement. It limits modes to Training and local play. The current build draws simple blockout geometry and uses existing fighter models.
+
+Open circular reading court, wide perimeter floor and equal mirrored spawns. The placeholder sentinel sits beyond the floor. A damaging hit against the other fighter, including damage through guard, records the attacker. Whiffs, perfect blocks and stage/self damage do not. The sentinel snapshots the latest valid attacker and their location; the notched ring and named message stay locked during the 72-tick warning. Leaving the ring dodges the warning; jumping above it and existing invulnerability also count. A strike is capped at eight health and cannot KO or stun. The cooldown is 12 active seconds. Pause, ended rounds and rematch do not leak warnings into the next round. Stage identity and warning state travel together in the replay hash and snapshot.
+
+The prototype is intentionally flat. Validate the basic dodge before adding scenery or a new camera. The concept reference is the December 7 studio concept sheet. After gameplay review, Claude/Blender can build modular archive scenery and a sentinel with dormant, warning and strike poses from these coordinates. Preserve the existing Sanctum, fighter assets and independent controller work.

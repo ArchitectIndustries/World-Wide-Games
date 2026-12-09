@@ -158,3 +158,20 @@ test('Rime thermal warning is independent of expedition history and clears on de
  assert.match(src,/updateThermal\(\$\('thermal-status'\),thermal\)/);
  assert.ok(!src.includes("LOCAL ONLY'+(state.area"),'no duplicate warning');
 });
+
+test('physical movement aliases and repeat events retain independent ownership',()=>{
+ const fs=require('node:fs'),src=fs.readFileSync(path.join(root,'games/space-pirate/main.js'),'utf8');
+ const first=src.indexOf('const dirs='),last=src.indexOf("for(const b of document.querySelectorAll('[data-dir]'))");
+ assert.ok(first>=0&&last>first);
+ const handlers={},keys=new Set(),pointers=new Map();
+ const axis=new Function('document','keys','pointer','active','paused','HTMLButtonElement',src.slice(first,last)+';return axis')({addEventListener:(k,v)=>handlers[k]=v},keys,pointers,true,false,function(){});
+ const event=(code,repeat=false)=>({code,repeat,preventDefault(){},target:null});
+ const down=(code,repeat=false)=>handlers.keydown(event(code,repeat)),up=code=>handlers.keyup(event(code));
+ for(const [a,b,dir] of [['ArrowRight','KeyD',[1,0]],['ArrowLeft','KeyA',[-1,0]],['ArrowUp','KeyW',[0,-1]],['ArrowDown','KeyS',[0,1]]]){
+   for(const [one,two] of [[a,b],[b,a]]){down(one);down(two);up(one);assert.deepEqual(axis(),dir);up(two);assert.deepEqual(axis(),[0,0]);}
+ }
+ down('KeyW');keys.clear();down('KeyW',true);assert.deepEqual(axis(),[0,0]);
+ up('KeyW');down('KeyW');assert.deepEqual(axis(),[0,-1]);up('KeyW');
+ pointers.set(7,'right');down('KeyD');up('KeyD');assert.deepEqual(axis(),[1,0]);pointers.clear();
+ down('KeyA');down('ArrowRight');assert.deepEqual(axis(),[0,0]);up('KeyA');assert.deepEqual(axis(),[1,0]);up('ArrowRight');assert.deepEqual(axis(),[0,0]);
+});

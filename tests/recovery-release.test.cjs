@@ -66,7 +66,7 @@ test('combined release retains every legacy ID and both expansion scoring contra
   assert.deepEqual(Array.from(release.games,g=>g.id).sort(),[...byId.keys()].sort());
   assert.equal(byId.get('quiet-protocol').version,"3.0");
   assert.equal(byId.get('quiet-protocol').description,"A 100-mission stealth campaign in ten chapters, with deterministic connected floor plans, clear numbered signals, continuous wall collision and occluded vision, escalating patrols and cameras, held hacking, cloak and jammers, earned mission selection and migrated local progress.");
-  for(const id of classics){assert.ok(byId.get(id).genres.includes('Classic Arcade'),id);assert.equal(byId.get(id).path,'games/'+id+'/index.html');assert.equal(ctx.window.WWG_EVENT_RULES.isCompletion(id,'run-ended'),false);}
+  for(const id of classics){assert.ok(byId.get(id).genres.includes('Classic Arcade'),id);assert.equal(byId.get(id).path,id==='nexus-fighters'?'games/nexus-fighters/arena.html':'games/'+id+'/index.html');assert.equal(ctx.window.WWG_EVENT_RULES.isCompletion(id,'run-ended'),false);}
   const ironfall=byId.get('ironfall-frontier');assert.equal(ironfall.path,'games/ironfall-frontier/index.html');assert.equal(ironfall.scoreMeta.direction,'low');assert.equal(ironfall.version,'0.8');
   for(const [id,event] of [["lantern-labyrinth","campaign-complete"],["ion-outpost","campaign-complete"],["sproutbound","campaign-complete"],["merge-foundry","campaign-complete"],["number-sanctuary","campaign-complete"],["crossway-rush","campaign-complete"],["blast-borough","campaign-complete"],["steel-rebellion","campaign-complete"],["nexus-fighters","campaign-complete"],["velocity-wilds","campaign-complete"],["royal-tactics","match-won"],["ironfall-frontier","ashwood-extracted"]]){assert.equal(ctx.window.WWG_EVENT_RULES.isMilestone(id,event),true);assert.equal(ctx.window.WWG_EVENT_RULES.isCompletion(id,event),true);}
   assert.equal(ctx.window.WWG_EVENT_RULES.isMilestone('ironfall-frontier','foundry-extracted'),true);assert.equal(ctx.window.WWG_EVENT_RULES.isCompletion('ironfall-frontier','foundry-extracted'),false);
@@ -82,12 +82,17 @@ test('streamed Space Pirate remains in the release receipt but not the worker in
   assert.ok(release.sha256['games/space-pirate/index.html']);
   assert.ok(release.delivery.precacheBytes<=release.delivery.maxPrecacheBytes);
   assert.equal(games.find(g=>g.id==='cipher-court').version,'1.4');
-  assert.equal(games.find(g=>g.id==='nexus-fighters').version,'4.0');
+  assert.equal(games.find(g=>g.id==='nexus-fighters').version,'5.0');assert.equal(games.find(g=>g.id==='nexus-fighters').path,'games/nexus-fighters/arena.html');assert.ok(games.find(g=>g.id==='nexus-fighters').gamepad);assert.ok(fs.existsSync(path.join(dist,'games/nexus-fighters/index.html')));
 });
 
 test('Convergence GLBs are shipped and excluded from the installation cache',()=>{
  const files=Object.keys(release.sha256).filter(p=>p.startsWith('assets/nexus-convergence/')&&p.endsWith('.glb'));
- assert.equal(files.length,10);const entries=JSON.parse(read('sw.js').match(/const ASSETS\s*=\s*(\[[\s\S]*?\]);/)[1]);
+ const drone='assets/nexus-convergence/archive-drone.glb';
+ assert.ok(files.includes(drone),'the opt-in Archive drone must be published');
+ const coffer='assets/nexus-convergence/archive-coffer.glb';
+ assert.ok(files.includes(coffer),'the Archive coffer must be published');
+ assert.equal(files.filter(p=>p!==drone&&p!==coffer).length,10,'the existing Convergence model inventory must be preserved');
+ const entries=JSON.parse(read('sw.js').match(/const ASSETS\s*=\s*(\[[\s\S]*?\]);/)[1]);
  for(const f of files){assert.ok(!entries.includes('./'+f),f);assert.ok(fs.statSync(path.join(dist,f)).size>0,f)}
  assert.ok(release.sha256['games/nexus-fighters/arena.html']);
 });

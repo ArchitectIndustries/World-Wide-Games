@@ -194,3 +194,133 @@ test('fighter GLBs carry every action, textured materials and a hideable Ascenda
     if (asc.primitives.length > 1) assert.match(arena, /ascParts\.push/);
   }
 });
+
+const padQA=function padQA(G,assert){let n=0;const ok=(b,m)=>{assert(b,m);n++;};const mk=index=>({index,mapping:"standard",connected:true,axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))}),a=mk(3),b=mk(5),s=G.slots();a.axes[0]=.9;ok(!s.read([a])[0].ready,"held on connect blocked");a.axes[0]=0;ok(s.read([a])[0].ready,"neutral rearm");a.axes[1]=-.8;a.buttons[2].pressed=true;const q=s.read([a])[0];ok(q.mz>.6&&q.pressed[2]&&G.actions(q).light,"analog plus attack");ok(!s.read([a])[0].pressed[2],"no repeated menu action");a.axes[1]=0;a.buttons[2].pressed=false;s.read([a,b]);b.buttons[0].pressed=true;ok(s.read([a,b])[1].pressed[0],"P2 jump");const z=s.read([b]);ok(!z[0].connected&&z[1].connected,"disconnect does not transfer P2");s.clear();ok(!s.read([b])[1].ready,"held across pause blocked");b.buttons[0].pressed=false;ok(s.read([b])[1].ready,"neutral resume");const x=G.combine({mx:1,mz:0,light:true},s.read([b])[1]);ok(x.mx===1&&x.light,"neutral gamepad does not cancel keyboard");b.buttons[14].pressed=true;b.buttons[12].pressed=true;const d=s.read([b])[1];ok(Math.abs(Math.hypot(d.mx,d.mz)-1)<1e-9&&d.mx<0&&d.mz>0,"normalized diagonal dpad");ok(G.connected({getGamepads:()=>[null,a,{...b,mapping:''}]}).length===1,"standard mapping only");ok(G.connected({getGamepads(){throw Error('policy')}}).length===0,"blocked API safe");ok(G.advertised({controls:["Standard controller: A jump"]})&&G.advertised({gamepad:true,controls:[]})&&!G.advertised({controls:["Traffic controller directs ships"]}),"honest discovery");return n;};
+test('Convergence standard gamepad slots, analog and dpad, edge input and neutral focus rearm',()=>{const w={};new Function('window',require('node:fs').readFileSync(path.join(root,'assets/wwg-gamepad.js'),'utf8'))(w);assert.equal(padQA(w.TPC_GAMEPAD,(v,m)=>assert.ok(v,m)),13);});
+
+test('Shared native arcade controller adapter emits one directional edge and clears held input',()=>{const w={};new Function('window',require('node:fs').readFileSync(path.join(root,'assets/wwg-gamepad.js'),'utf8'))(w);const pad={index:5,mapping:'standard',connected:true,axes:[0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))},p=w.TPC_GAMEPAD.reader({getGamepads:()=>[null,pad]});assert.ok(p.poll().ready);pad.axes[0]=.8;assert.equal(p.poll().directionPressed,'right');assert.equal(p.poll().directionPressed,'');p.clear();assert.equal(p.poll().ready,false);pad.axes[0]=0;assert.ok(p.poll().ready);});
+
+const combatInput=load('assets/nexus-convergence/combat-input.js');
+test('Combat taps survive between fixed ticks and repeated attacks receive a release tick',async()=>{const {combatBuffer}=await combatInput;const b=combatBuffer(['light','heavy','guard']);b.press(0,'light');assert.equal(b.consume(0,{}).light,true);assert.equal(b.consume(1,{}).light,false);b.press(0,'light');assert.equal(b.consume(0,{}).light,false);assert.equal(b.consume(0,{}).light,true);assert.equal(b.consume(0,{}).light,false);b.press(0,'heavy');b.clear();assert.equal(b.consume(0,{}).heavy,false);assert.equal(b.consume(0,{guard:true}).guard,true);assert.equal(b.consume(0,{guard:true}).guard,true);assert.equal(b.consume(0,{}).guard,false);});
+test('Explicit compatible layout fallback never guesses a short unmapped device',()=>{const w={};new Function('window',require('node:fs').readFileSync(path.join(root,'assets/wwg-gamepad.js'),'utf8'))(w);const pad={index:2,connected:true,mapping:'',axes:[0,0],buttons:Array(16).fill({pressed:false,value:0})};const nav={getGamepads:()=>[null,pad]};assert.equal(w.TPC_GAMEPAD.available(nav).length,1);assert.equal(w.TPC_GAMEPAD.connected(nav).length,0);assert.equal(w.TPC_GAMEPAD.connected(nav,true).length,1);pad.buttons.length=7;assert.equal(w.TPC_GAMEPAD.connected(nav,true).length,0);});
+
+test('Archive preserves target and warning through snapshot/restore', async () => {
+  const [sim] = await mods;
+  const arc = await load('assets/nexus-convergence/archive-stage.js');
+  const s = fight(sim,{layout:arc.ARCHIVE,training:true});
+  const [a,b]=s.fighters;
+  Object.assign(a,{x:0,z:0,facing:Math.PI/2}); Object.assign(b,{x:1.5,z:0,facing:-Math.PI/2});
+  run(sim,s,120,(_,i)=>({light:i===0}));
+  assert.ok(s.sentinel.hitSerial>0,'a real light hit was credited');
+  assert.equal(s.sentinel.target,0);
+  const snap=sim.snapshot(s), copy=sim.restore(snap);
+  assert.equal(copy.layout.id,'the-archive');
+  assert.equal(sim.hashState(copy),sim.hashState(s));
+  const changed=sim.restore(snap); changed.sentinel.target=1;
+  assert.notEqual(sim.hashState(changed),sim.hashState(s));
+  assert.ok(s.sentinel.warning>0 && s.sentinel.warning<=arc.config.WARN);
+  const trace=[];
+  while(s.sentinel.warning>0){sim.step(s,[{mx:-1},idle]);sim.step(copy,[{mx:-1},idle]);trace.push(...s.events);}
+  assert.equal(sim.hashState(copy),sim.hashState(s));
+  const strike=trace.find(e=>e.type==='archive-strike');
+  assert.equal(strike.dodged,true);
+  assert.equal(strike.target,0);
+  assert.equal(a.hp,sim.FIGHTERS[a.char].hp);
+});
+
+test('Archive mirror-match cues distinguish player slots and wake/reset without gameplay mutation', () => {
+  const src=require('node:fs').readFileSync(path.join(root,'assets/nexus-convergence/arena.js'),'utf8');
+  const code=src.slice(src.indexOf('function resetArchiveCue'),src.indexOf('function setupArena'));
+  const object=()=>({visible:false,position:{y:0,set(){}},rotation:{set(x,y,z){Object.assign(this,{x,y,z});}},userData:{}});
+  const ring=object(),head=object(),status={textContent:''};
+  ring.userData.teeth=Array.from({length:8},(_,i)=>({m:object(),t:i*Math.PI/4}));
+  head.userData.book=object();
+  const {resetArchiveCue,syncArchiveCue}=new Function('warningRing','sentinelHead','archiveStatus','stage','ARCHIVE_RULES','FIGHTERS',code+';return {resetArchiveCue,syncArchiveCue}')(ring,head,status,{sentinel:{x:0,z:-17}},{RADIUS:1.85,WARN:72},{same:{name:'Same'}});
+  const g={reduced:false,s:{phase:'fight',fighters:[{char:'same'},{char:'same'}],sentinel:{warning:72,target:0,x:0,z:0}}};
+  const before=JSON.stringify(g.s);syncArchiveCue(g);
+  assert.equal(JSON.stringify(g.s),before);assert.match(status.textContent,/P1 · SAME/);
+  g.s.sentinel.target=1;syncArchiveCue(g);assert.match(status.textContent,/P2 · SAME/);
+  g.s.sentinel.warning=54;syncArchiveCue(g);assert.ok(Math.abs(head.position.y-3.55)<1e-9);
+  g.reduced=true;g.s.sentinel.warning=72;syncArchiveCue(g);assert.ok(Math.abs(head.position.y-3.55)<1e-9);
+  g.s.sentinel.warning=0;syncArchiveCue(g);assert.equal(head.position.y,3.2);
+  assert.equal(status.textContent,'');assert.equal(ring.visible,false);assert.ok(ring.userData.teeth.every(t=>!t.m.visible));
+  resetArchiveCue();
+});
+
+test('Archive drone export has five original uncompressed mesh parts', () => {
+  const glb=require('node:fs').readFileSync(path.join(root,'assets/nexus-convergence/archive-drone.glb'));
+  assert.equal(glb.toString('ascii',0,4),'glTF');
+  assert.equal(glb.readUInt32LE(4),2);
+  assert.equal(glb.readUInt32LE(8),glb.length);
+  assert.ok(glb.length<200*1024);
+  const document=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+  assert.equal(document.meshes.length,5);
+  assert.equal(document.materials.length,5);
+  assert.equal(document.nodes.filter(n=>typeof n.mesh==='number').length,5);
+  assert.deepEqual(document.extensionsRequired??[],[]);
+  assert.equal(document.meshes.reduce((n,m)=>n+m.primitives.reduce((a,p)=>a+document.accessors[p.attributes.POSITION].count/3,0),0),2400);
+});
+
+
+test('Archive portrait camera retains both conservative fighter envelopes, including transforms', () => {
+  const src=require('node:fs').readFileSync(path.join(root,'assets/nexus-convergence/arena.js'),'utf8');
+  const start=src.indexOf('function archivePortraitDistance('), end=src.indexOf('function updateCamera(',start);
+  assert.ok(start>=0&&end>start,'portrait fit helper is present');
+  const fit=new Function(src.slice(start,end)+';return archivePortraitDistance')();
+  const n=Math.hypot(.55,.85),tan=Math.tan(42*Math.PI/360);
+  function extent(fs,t,aspect,d) {
+    let m=0;
+    for(const f of fs)for(const x of [f.x-1.1,f.x+1.1])for(const y of [f.y,f.y+3])for(const z of [f.z-.85,f.z+.85]){
+      const dy=y-t.y,dz=z-t.z,depth=n*d-(.55*dy+.85*dz)/n,vertical=(.85*dy-.55*dz)/n;
+      assert.ok(depth>0);
+      m=Math.max(m,Math.abs(x-t.x)/(depth*tan*aspect),Math.abs(vertical)/(depth*tan));
+    }
+    return m;
+  }
+  for(const aspect of [390/844,390/650,540/720,.99])for(const spread of [1,4.5,8,13])for(const z of [-6,0,3.5,6])for(const jump of [0,3])for(const focus of [false,true]){
+    const fs=[{x:-spread,y:0,z},{x:spread,y:jump,z:-z}],t={x:0,y:jump/2+1.1,z:0};
+    const base=Math.min(22,Math.max(8.5,6.5+(Math.hypot(2*spread,2*z)+jump*.8)*.8))*1.35;
+    assert.ok(extent(fs,t,aspect,fit(fs,t,aspect,42,base))<=.900001);
+    if(focus) { const lag={x:fs[0].x,y:1.3,z:fs[0].z};assert.ok(extent(fs,lag,aspect,fit(fs,lag,aspect,42,base))<=.900001); }
+  }
+  assert.match(src,/isArchive && aspect > 0 && aspect < 1/);
+  assert.match(src,/focus && !g.reduced && !portrait/);
+});
+
+test('Archive Catalogue Coffers are symmetric and use the original throw-to-Sentinel loop', async () => {
+  const [sim] = await mods, {ARCHIVE}=await load('assets/nexus-convergence/archive-stage.js');
+  assert.equal(ARCHIVE.crates.length,2);
+  assert.deepEqual(ARCHIVE.crates[0],[-ARCHIVE.crates[1][0],ARCHIVE.crates[1][1],ARCHIVE.crates[1][2]]);
+  for (const slot of [0,1]) {
+    const s=fight(sim,{seed:7,p1:'arcanon',p2:'raijin-kade',layout:ARCHIVE});
+    const f=s.fighters[slot], foe=s.fighters[1-slot], hp=f.hp, foeHP=foe.hp, [x,,z]=ARCHIVE.crates[slot];
+    const events=[];
+    const tick=(input=idle)=>{sim.step(s,slot?[idle,input]:[input,idle]);events.push(...s.events.map(e=>({...e})));};
+    const until=(ready,input,limit,label)=>{for(let i=0;!ready()&&i<limit;i++)tick(typeof input==='function'?input():input);assert.ok(ready(),label);};
+    const distance=()=>Math.hypot(f.x-x,f.z-z);
+    until(()=>distance()<1.25,()=>({mx:(x-f.x)/distance(),mz:(f.z-z)/distance()}),70,'approached coffer under normal movement');
+    tick({interact:true});
+    until(()=>f.held>=0&&f.state==='idle',idle,25,'picked up coffer');
+    tick({interact:true});
+    until(()=>foe.hp<foeHP,idle,100,'coffer throw landed');
+    assert.equal(foeHP-foe.hp,14);
+    until(()=>s.sentinel.warning>0,idle,90,'sentinel marked a fighter');
+    assert.equal(s.sentinel.target,slot);
+    until(()=>s.sentinel.warning===0,{mx:slot?1:-1,mz:0},75,'sentinel struck after dodge');
+    assert.equal(f.hp,hp);
+    const strike=events.find(e=>e.type==='archive-strike');
+    assert.equal(strike.dodged,true);
+    assert.equal(events.filter(e=>e.type==='pickup'&&e.kind==='crate').length,1);
+  }
+});
+
+test('Archive coffer portable GLB has three original materials and no required decoder', () => {
+  const glb=require('node:fs').readFileSync(path.join(root,'assets/nexus-convergence/archive-coffer.glb'));
+  assert.equal(glb.toString('ascii',0,4),'glTF');
+  assert.equal(glb.readUInt32LE(8),glb.length);
+  const json=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+  assert.equal(json.meshes.length,3);
+  assert.equal(json.materials.length,3);
+  assert.deepEqual(json.extensionsRequired??[],[]);
+  assert.ok(glb.length<64*1024);
+});
