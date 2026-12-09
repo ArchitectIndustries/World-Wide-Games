@@ -189,19 +189,24 @@ def check_frontier(browser, mobile=False):
         def return_moon():
             walk(0,13);use();pos[:]=[0,13]
             expect(p.locator("#location")).to_contain_text("SELENE")
+            expect(p.locator("#thermal-status")).to_be_hidden()
         tick(2)
         assert p.locator("#menu").is_hidden()
         click("#rime")
         expect(p.locator("#location")).to_contain_text("RIME IX")
-        expect(p.locator("#inventory")).to_contain_text("THERMAL SHELTER")
+        expect(p.locator("#thermal-status")).to_contain_text("THERMAL SHELTER")
+        expect(p.locator("#thermal-status")).to_have_attribute("data-state","sheltered")
+        expect(p.locator("#course")).to_contain_text("Survey marker")
         walk(-10,-8)
-        expect(p.locator("#inventory")).to_contain_text("COLD EXPOSURE")
+        expect(p.locator("#thermal-status")).to_contain_text("COLD EXPOSURE")
+        assert "COLD EXPOSURE" not in p.locator("#inventory").inner_text()
         assert int(p.locator("#health").inner_text().rstrip("%"))<100
         use()
         assert saved()["surveyed"]
         tick(55)
         expect(p.locator("#health")).to_have_text("100%")
-        expect(p.locator("#inventory")).to_contain_text("survey")
+        expect(p.locator("#thermal-status")).to_contain_text("survey")
+        expect(p.locator("#course")).to_contain_text("Claim beacon")
         walk(9,-13);use()
         assert saved()["claimed"]
         image=p.locator("#view").screenshot()
