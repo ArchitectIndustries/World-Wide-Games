@@ -84,3 +84,4 @@ jobs:
           python tests/qa-regression/mobile-classics-layout.py http://127.0.0.1:8765
           if test -f tests/qa-regression/platform-cache-browser.py; then python tests/qa-regression/platform-cache-browser.py; fi
           if test -f tests/qa-regression/nexus-convergence-browser.py; then python tests/qa-regression/nexus-convergence-browser.py; fi
+          if test -f tests/qa-regression/archive-touch-toolbar-browser.py; then python tests/qa-regression/archive-touch-toolbar-browser.py; fi
