@@ -32,7 +32,36 @@ with sync_playwright() as pw:
         session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
         try:page.wait_for_function('x=>__nexusArena.s.fighters[0].x<x-.30',arg=before,timeout=5000)
         finally:session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
-        page.locator('#quitBtn').tap();expect(page.locator('#select')).to_be_visible()
+        # Keep the original real tap and strict exit assertion. Record input and
+        # hit-testing only on failure; do not replace a failed tap with JS click.
+        page.evaluate("""() => {
+          window.quitTrace=[];
+          for(const type of ['pointerdown','pointerup','pointercancel','click','touchstart','touchend']) {
+            document.addEventListener(type,e=>{
+              if(window.quitTrace.length<40)window.quitTrace.push({type, target:e.target?.id||e.target?.tagName,
+                pointerId:e.pointerId, x:e.clientX,y:e.clientY,frame:window.__nexusArena?.s.frame});
+            },{capture:true,passive:true});
+          }
+        }""")
+        quit=page.locator('#quitBtn')
+        quit_before=page.evaluate("""() => {
+          const el=document.querySelector('#quitBtn'),r=el.getBoundingClientRect();
+          const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+          return {rect:[r.x,r.y,r.width,r.height],hit:hit?.id||hit?.tagName,
+            focus:document.activeElement?.id,paused:window.__nexusArena?.paused,
+            frame:window.__nexusArena?.s.frame};
+        }""")
+        try:
+            quit.tap()
+            expect(page.locator('#select')).to_be_visible()
+        except Exception:
+            print('QUIT TRACE',case,quit_before,page.evaluate("""() => ({
+              events:window.quitTrace,game:!!window.__nexusArena,
+              phase:window.__nexusArena?.s.phase,paused:window.__nexusArena?.paused,
+              frame:window.__nexusArena?.s.frame,focus:document.activeElement?.id,
+              selectHidden:document.querySelector('#select').hidden,
+              gameHidden:document.querySelector('#game').hidden})"""),flush=True)
+            raise
         expect(page.locator('#padStatus')).to_contain_text('No controller detected')
         assert not errors,(case,errors)
         ctx.close()

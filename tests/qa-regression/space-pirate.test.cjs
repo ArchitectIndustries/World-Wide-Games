@@ -48,3 +48,130 @@ test('reusable fixed-step clock, seed and storage boundaries',async()=>{
  assert.deepEqual(Array.from({length:4},c.seeded(12)),Array.from({length:4},c.seeded(12)));
  assert.deepEqual(c.movement(Infinity,NaN),{x:0,z:0});assert.equal(c.safeSave(null,'x',{}),false);assert.equal(c.safeLoad({getItem(){throw Error('blocked')}},'x'),null);
 });
+
+test('frontier debrief requires both objectives and a physical return to the depot, either route order; persists and accepts legacy saves',async()=>{
+ const m=await model;
+ for(const order of [['rime','vandal'],['vandal','rime']]){
+  const s=launch(m);unlock(m,s);
+  assert.equal(s.debriefed,false);
+  for(const id of order){
+   enter(m,s,'depot');near(s,m.AREAS.moon.pad);m.travel(s,id);
+   if(id==='rime'){enter(m,s,'survey');enter(m,s,'claim')}
+   else{near(s,s.enemy);for(let i=0;i<3;i++){m.fire(s);for(let j=0;j<4;j++)m.step(s,.1,0,0)}enter(m,s,'vault')}
+   assert.equal(s.debriefed,false);near(s,m.AREAS[id].pad);m.interact(s);
+   assert.equal(s.debriefed,false);
+  }
+  assert.match(m.objective(s),/file your expedition report/);
+  assert.equal(m.restore({...m.checkpoint(s),claimed:false,debriefed:true}),null);
+  const old=m.checkpoint(s);delete old.debriefed;assert.equal(m.restore(old).debriefed,false);
+  enter(m,s,'depot');assert.equal(s.debriefed,true);assert.match(m.objective(s),/Expedition complete/);
+  assert.match(m.missionSummary(s),/RIME IX: CLAIMED.*VANDAL: CACHE RECOVERED.*DEBRIEF: COMPLETE/);
+  assert.equal(m.restore(m.checkpoint(s)).debriefed,true);
+  const done=m.checkpoint(s);enter(m,s,'depot');assert.deepEqual(m.checkpoint(s),done);
+  near(s,m.AREAS.moon.pad);m.travel(s,'rime');assert.equal(s.debriefed,true);assert.equal(m.restore(m.checkpoint(s)).debriefed,true);
+ }
+});
+
+test('Rime thermal shelters create a survivable walking route and recover stranded explorers without losing claims or fuel',async()=>{
+ const m=await model,s=launch(m);unlock(m,s);near(s,m.AREAS.moon.pad);m.travel(s,'rime');
+ const {pad,nodes}=m.AREAS.rime, survey=nodes.find(n=>n.kind==='survey'),claim=nodes.find(n=>n.kind==='claim');
+ const walk=(target)=>{for(let i=0;i<200&&Math.hypot(target.x-s.player.x,target.z-s.player.z)>.25;i++){const dx=target.x-s.player.x,dz=target.z-s.player.z,d=Math.hypot(dx,dz);assert.notEqual(m.step(s,Math.min(.05,d/7.2),dx/d,dz/d),'recovered')}assert.ok(Math.hypot(target.x-s.player.x,target.z-s.player.z)<=.25)};
+ assert.equal(m.thermalSheltered(s),true);assert.equal(m.thermalShelters(s).length,1);
+ walk(survey);assert.ok(s.health<100&&s.health>0);assert.equal(m.thermalSheltered(s),false);m.interact(s);
+ assert.equal(s.surveyed,true);assert.equal(m.thermalSheltered(s),true);assert.equal(m.thermalShelters(s).length,2);
+ for(let i=0;i<100;i++)m.step(s,.05,0,0);assert.equal(s.health,100);
+ walk(claim);m.interact(s);assert.equal(s.claimed,true);walk(survey);
+ for(let i=0;i<100;i++)m.step(s,.05,0,0);assert.equal(s.health,100);
+ walk(pad);assert.ok(s.health>0);m.interact(s);assert.equal(s.area,'moon');assert.equal(s.fuel,6);
+ enter(m,s,'depot');near(s,m.AREAS.moon.pad);m.travel(s,'rime');walk(claim);
+ let recovered=false;for(let i=0;i<300;i++)if(m.step(s,.05,0,0)==='recovered'){recovered=true;break}
+ assert.equal(recovered,true);assert.deepEqual(s.player,m.AREAS.rime.spawn);assert.equal(s.health,100);assert.equal(s.fuel,13);assert.equal(s.claimed,true);assert.equal(m.restore(m.checkpoint(s)).surveyed,true);
+ const home=m.newGame();for(let i=0;i<300;i++)m.step(home,.05,0,0);assert.equal(home.health,100);
+});
+
+
+test('thermal HUD names the nearest active shelter and warns before exposure becomes unrecoverable',async()=>{
+ const m=await model,s=m.newGame();assert.equal(m.thermalStatus(s),'');s.area='rime';s.player={x:0,z:13};
+ assert.match(m.thermalStatus(s),/THERMAL SHELTER.*ship/);
+ s.player={x:-10,z:-8};s.health=24;assert.match(m.thermalStatus(s),/2s suit.*ship shelter.*CRITICAL/);
+ s.surveyed=true;assert.match(m.thermalStatus(s),/THERMAL SHELTER.*survey/);
+ s.player={x:9,z:-13};s.health=100;assert.match(m.thermalStatus(s),/8s suit.*survey shelter/);assert.ok(!m.thermalStatus(s).includes('CRITICAL'));
+});
+
+test('Vandal cache fallback stays open and empty after recovery, including reload',()=>{
+ // Source-level visual fixture only: scene render and input still require Chromium.
+ const fs=require('node:fs'),src=fs.readFileSync(path.join(root,'games/space-pirate/scene.js'),'utf8');
+ const begin=src.indexOf(' function makeVault('),end=src.indexOf(' function makeNode(',begin);
+ assert.ok(begin>=0&&end>begin);
+ const mock=()=>({rotation:{x:0},visible:true});
+ const {makeVault,updateVault}=new Function('mat','box','group',src.slice(begin,end)+';return {makeVault,updateVault};')(()=>({}),mock,mock);
+ const vault=makeVault({},false);
+ assert.equal(vault.open,0);assert.equal(vault.payload.visible,true);assert.equal(vault.latch.visible,true);
+ updateVault(vault,true,.1);assert.ok(vault.open>0&&vault.open<1);assert.equal(vault.payload.visible,false);assert.equal(vault.latch.visible,false);
+ for(let i=0;i<8;i++){const before=vault.lid.rotation.x;updateVault(vault,true,.1);assert.ok(vault.lid.rotation.x<=before)}
+ assert.equal(vault.open,1);assert.ok(Math.abs(vault.lid.rotation.x+Math.PI*105/180)<1e-10);
+ const restored=makeVault({},true);assert.equal(restored.open,1);assert.equal(restored.payload.visible,false);assert.equal(restored.lid.rotation.x,vault.lid.rotation.x);
+ updateVault(restored,true,Infinity);assert.equal(restored.open,1);
+ updateVault(vault,false,0);assert.equal(vault.open,0);assert.equal(vault.payload.visible,true);
+ assert.ok(src.includes('g.visible=!!vault||active'));assert.ok(src.includes('beacon.visible=ring.visible=active'));
+});
+
+
+test('field scanner supports two unseeded complete expedition orders without moving or saving for the player',async()=>{
+ const m=await model;
+ for(const order of [['rime','vandal'],['vandal','rime']]){
+  const s=m.newGame(),visits=[];let lowest=100,recoveries=0,frames=0;
+  while(!s.debriefed&&frames++<12000){
+   const before=JSON.stringify(s),q=m.missionTarget(s);
+   assert.ok(q&&m.missionCourse(s,q).startsWith(q.label));
+   assert.equal(JSON.stringify(s),before,'scanner is read-only');
+   const dx=q.x-s.player.x,dz=q.z-s.player.z,d=Math.hypot(dx,dz);
+   const near=q.action==='pulse'?d<9.6:q.action==='warm'?d<3.8:d<1;
+   if(near){
+    if(q.action==='pulse'){if(s.cooldown<=0)m.fire(s)}
+    else if(q.action==='travel'){const id=order.find(id=>id==='rime'?!s.claimed:!s.raided);assert.ok(id);m.travel(s,id);visits.push(id)}
+    else if(q.action!=='warm')m.interact(s);
+    if(m.step(s,1/60,0,0)==='recovered')recoveries++;
+   }else if(m.step(s,1/60,dx/d,dz/d)==='recovered')recoveries++;
+   lowest=Math.min(lowest,s.health);
+  }
+  assert.equal(s.debriefed,true);assert.deepEqual(visits,order);assert.equal(recoveries,0);assert.ok(lowest>0);
+  assert.equal(s.fuel,20);assert.equal(m.restore(m.checkpoint(s)).debriefed,true);
+ }
+});
+
+test('Rime thermal warning is independent of expedition history and clears on departure',async()=>{
+ const fs=require('node:fs'),m=await model,src=fs.readFileSync(path.join(root,'games/space-pirate/main.js'),'utf8');
+ const html=fs.readFileSync(path.join(root,'games/space-pirate/index.html'),'utf8');
+ const fn=src.match(/function updateThermal\(el,reading\)\{[\s\S]*?\n\}/);
+ assert.ok(fn,'separate thermal HUD adapter');
+ const update=new Function(fn[0]+';return updateThermal;')();
+ const el={hidden:true,textContent:'',dataset:{}},s=m.newGame();
+ update(el,m.thermalStatus(s));assert.equal(el.hidden,true);assert.equal(el.dataset.state,'off');
+ s.area='rime';s.player={x:5.76,z:7.12};s.health=12;s.surveyed=true;s.claimed=true;
+ const before=JSON.stringify(s);update(el,m.thermalStatus(s));assert.equal(el.hidden,false);
+ assert.equal(el.dataset.state,'critical');assert.match(el.textContent,/CRITICAL: retreat now/);assert.equal(JSON.stringify(s),before);
+ s.health=100;update(el,m.thermalStatus(s));assert.equal(el.dataset.state,'exposed');
+ s.player={...m.AREAS.rime.pad};update(el,m.thermalStatus(s));assert.equal(el.dataset.state,'sheltered');
+ s.area='moon';update(el,m.thermalStatus(s));assert.equal(el.hidden,true);assert.equal(el.textContent,'');
+ assert.ok(html.indexOf('id="course"')<html.indexOf('id="thermal-status"')&&html.indexOf('id="thermal-status"')<html.indexOf('id="notice"'));
+ assert.match(src,/updateThermal\(\$\('thermal-status'\),thermal\)/);
+ assert.ok(!src.includes("LOCAL ONLY'+(state.area"),'no duplicate warning');
+});
+
+test('physical movement aliases and repeat events retain independent ownership',()=>{
+ const fs=require('node:fs'),src=fs.readFileSync(path.join(root,'games/space-pirate/main.js'),'utf8');
+ const first=src.indexOf('const dirs='),last=src.indexOf("for(const b of document.querySelectorAll('[data-dir]'))");
+ assert.ok(first>=0&&last>first);
+ const handlers={},keys=new Set(),pointers=new Map();
+ const axis=new Function('document','keys','pointer','active','paused','HTMLButtonElement',src.slice(first,last)+';return axis')({addEventListener:(k,v)=>handlers[k]=v},keys,pointers,true,false,function(){});
+ const event=(code,repeat=false)=>({code,repeat,preventDefault(){},target:null});
+ const down=(code,repeat=false)=>handlers.keydown(event(code,repeat)),up=code=>handlers.keyup(event(code));
+ for(const [a,b,dir] of [['ArrowRight','KeyD',[1,0]],['ArrowLeft','KeyA',[-1,0]],['ArrowUp','KeyW',[0,-1]],['ArrowDown','KeyS',[0,1]]]){
+   for(const [one,two] of [[a,b],[b,a]]){down(one);down(two);up(one);assert.deepEqual(axis(),dir);up(two);assert.deepEqual(axis(),[0,0]);}
+ }
+ down('KeyW');keys.clear();down('KeyW',true);assert.deepEqual(axis(),[0,0]);
+ up('KeyW');down('KeyW');assert.deepEqual(axis(),[0,-1]);up('KeyW');
+ pointers.set(7,'right');down('KeyD');up('KeyD');assert.deepEqual(axis(),[1,0]);pointers.clear();
+ down('KeyA');down('ArrowRight');assert.deepEqual(axis(),[0,0]);up('KeyA');assert.deepEqual(axis(),[1,0]);up('ArrowRight');assert.deepEqual(axis(),[0,0]);
+});

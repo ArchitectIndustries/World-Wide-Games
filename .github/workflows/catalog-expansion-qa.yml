@@ -85,3 +85,12 @@ jobs:
           if test -f tests/qa-regression/platform-cache-browser.py; then python tests/qa-regression/platform-cache-browser.py; fi
           if test -f tests/qa-regression/nexus-convergence-browser.py; then python tests/qa-regression/nexus-convergence-browser.py; fi
           if test -f tests/qa-regression/archive-touch-toolbar-browser.py; then python tests/qa-regression/archive-touch-toolbar-browser.py; fi
+
+      - name: Preserve actual Space Pirate gameplay frames
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: space-pirate-rendered-frames
+          path: space-pirate-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 7
