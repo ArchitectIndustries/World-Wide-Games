@@ -135,7 +135,7 @@ def check_frontier(browser, mobile=False, fresh=True):
     viewport={"width":390,"height":844} if mobile else {"width":1000,"height":740}
     with browser.new_context(service_workers="block",viewport=viewport,
                              is_mobile=mobile,has_touch=mobile,device_scale_factor=1,
-                             reduced_motion="reduce") as ctx:
+                             reduced_motion="reduce" if mobile else "no-preference") as ctx:
         p=ctx.new_page()
         errors=[]
         p.on("pageerror",lambda e:errors.append(str(e)))
@@ -282,6 +282,20 @@ def check_frontier(browser, mobile=False, fresh=True):
         expect(p.locator("#location")).to_contain_text("VANDAL REACH")
         expect(p.locator("#combat-status")).to_contain_text("DRONE 90/90")
         expect(p.locator("#combat-status")).to_contain_text("OUT OF RANGE")
+        assert p.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")==mobile
+        if mobile and fresh:
+            for w,h in [(320,568),(844,390),(568,320),(390,844)]:
+                p.set_viewport_size({"width":w,"height":h})
+                tick()
+                geometry=p.evaluate("""() => {
+                  const r=s=>document.querySelector(s).getBoundingClientRect();
+                  const brief=r('.brief'),radar=r('.radar'),pad=r('.touch .pad'),actions=r('.touch .actions');
+                  return {briefBottom:brief.bottom,briefRight:brief.right,radarLeft:radar.left,
+                    padTop:pad.top,actionsTop:actions.top};
+                }""")
+                assert geometry["briefBottom"]<=min(geometry["padTop"],geometry["actionsTop"]),(w,h,geometry)
+                assert geometry["briefRight"]<=geometry["radarLeft"],(w,h,geometry)
+                print("PASS Space Pirate pulse HUD clearance",w,h,geometry,flush=True)
         walk(0,0)
         expect(p.locator("#combat-status")).to_contain_text("READY")
         fire(check=True)
