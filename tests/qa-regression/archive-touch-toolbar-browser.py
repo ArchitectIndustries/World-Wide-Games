@@ -1,16 +1,40 @@
 """Exercise Archive touch toolbar and warning geometry at common portrait sizes."""
 from playwright.sync_api import sync_playwright,expect
-import os
+import os,json,subprocess
 BASE=os.getenv("TPC_TEST_BASE","http://127.0.0.1:8765").rstrip("/")
 scan="""() => {const b=(x)=>{const n=document.querySelector(x);if(!n)return null;const r=n.getBoundingClientRect();const s=getComputedStyle(n);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height,w:r.width,styleBottom:s.bottom,display:s.display,text:n.textContent.trim()}};
 return {toolbar:b('.toolbar'), warning:b('.archive-status'), pad:b('#padHud'), hud:b('.hud'), pause:b('#pauseBtn'), quit:b('#quitBtn'), hitbox:b('#hitboxBtn'), stick:b('#stick'), coarse:matchMedia('(pointer:coarse)').matches}}"""
 rows={}
+# This release candidate changes only sim.js among public runtime files. For PR
+# 56, exercise the exact current-main simulation bytes in the same browser
+# bundle as a paired runtime baseline. No state injection or JS click.
+cases=[('archive',320,568,'candidate'),('archive',390,844,'candidate'),
+       ('sanctum',320,568,'candidate'),('sanctum',390,844,'candidate')]
+baseline_bytes=None
+event_path=os.getenv('GITHUB_EVENT_PATH')
+if event_path and os.getenv('GITHUB_EVENT_NAME')=='pull_request':
+    with open(event_path,encoding='utf8') as event:
+        pr=json.load(event).get('pull_request',{})
+    if pr.get('number')==56:
+        baseline_sha=pr['base']['sha']
+        changed=subprocess.check_output(['git','diff','--name-only',baseline_sha,'HEAD'],text=True).splitlines()
+        assert [f for f in changed if not f.startswith('tests/')]==['assets/nexus-convergence/sim.js'],changed
+        baseline_bytes=subprocess.check_output(['git','show',baseline_sha+':assets/nexus-convergence/sim.js'])
+        print('Sanctum paired runtime baseline:',baseline_sha,flush=True)
+        cases += [('sanctum',320,568,'base'),('sanctum',390,844,'base'),
+                  ('sanctum',320,568,'candidate-repeat'),('sanctum',390,844,'candidate-repeat')]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME_BIN'),args=['--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
-    for stage,w,h in [('archive',320,568),('archive',390,844),('sanctum',390,844)]:
-        case=f'{stage}-{w}'
+    for stage,w,h,variant in cases:
+        case=f'{stage}-{w}'+('' if variant=='candidate' else '-'+variant)
         ctx=browser.new_context(viewport={'width':w,'height':h},has_touch=True,is_mobile=True,reduced_motion='reduce',service_workers='block')
         page=ctx.new_page(); errors=[]; page.on('pageerror',lambda e:errors.append(str(e)))
+        baseline_hits=[]
+        if variant=='base':
+            def baseline_sim(route):
+                baseline_hits.append(route.request.url)
+                route.fulfill(status=200,content_type='application/javascript',body=baseline_bytes)
+            page.route('**/assets/nexus-convergence/sim.js*',baseline_sim)
         page.goto(f'{BASE}/games/nexus-fighters/arena.html?quality=low&p1=arcanon&p2=raijin-kade&seed=7'+('&stage=archive&sentinel=drone' if stage=='archive' else ''))
         expect(page.locator('#loadStatus')).to_have_text('Ready.',timeout=60000)
         page.locator('#mode').select_option('training')
@@ -63,9 +87,11 @@ with sync_playwright() as pw:
               gameHidden:document.querySelector('#game').hidden})"""),flush=True)
             raise
         expect(page.locator('#padStatus')).to_contain_text('No controller detected')
+        if variant=='base':
+            assert baseline_hits,(case,'baseline sim module was not requested')
         assert not errors,(case,errors)
         ctx.close()
-        print(case,{k:[round(v['top'],1),round(v['bottom'],1),v['styleBottom']] for k,v in a.items() if isinstance(v,dict)},flush=True)
+        print('PASS real joystick release and Exit',case,{k:[round(v['top'],1),round(v['bottom'],1),v['styleBottom']] for k,v in a.items() if isinstance(v,dict)},flush=True)
     browser.close()
 for w in [320,390]:
     c=rows[f'archive-{w}']
