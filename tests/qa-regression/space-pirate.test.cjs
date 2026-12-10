@@ -68,6 +68,13 @@ test('frontier debrief requires both objectives and a physical return to the dep
   assert.match(m.missionSummary(s),/RIME IX: CLAIMED.*VANDAL: CACHE RECOVERED.*DEBRIEF: COMPLETE/);
   assert.equal(m.restore(m.checkpoint(s)).debriefed,true);
   const done=m.checkpoint(s);enter(m,s,'depot');assert.deepEqual(m.checkpoint(s),done);
+  const revisit=m.restore(m.checkpoint(s));near(revisit,m.AREAS.moon.pad);m.travel(revisit,'vandal');
+  assert.equal(revisit.area,'vandal');assert.equal(revisit.fuel,11);
+  const vault=m.AREAS.vandal.nodes.find(n=>n.kind==='vault');near(revisit,vault);
+  assert.equal(m.available(revisit,vault),false);assert.equal(revisit.enemy,null);
+  const beforeRaid=m.checkpoint(revisit);m.interact(revisit);assert.deepEqual(m.checkpoint(revisit),beforeRaid);
+  assert.deepEqual(m.checkpoint(m.restore(beforeRaid)),beforeRaid);
+  near(revisit,m.AREAS.vandal.pad);m.interact(revisit);assert.equal(revisit.fuel,2);assert.equal(revisit.area,'moon');
   near(s,m.AREAS.moon.pad);m.travel(s,'rime');assert.equal(s.debriefed,true);assert.equal(m.restore(m.checkpoint(s)).debriefed,true);
  }
 });
@@ -113,6 +120,17 @@ test('Vandal cache fallback stays open and empty after recovery, including reloa
  const restored=makeVault({},true);assert.equal(restored.open,1);assert.equal(restored.payload.visible,false);assert.equal(restored.lid.rotation.x,vault.lid.rotation.x);
  updateVault(restored,true,Infinity);assert.equal(restored.open,1);
  updateVault(vault,false,0);assert.equal(vault.open,0);assert.equal(vault.payload.visible,true);
+ const reduced=makeVault({},false);
+ updateVault(reduced,true,0,true);
+ assert.equal(reduced.open,1,'reduced motion must immediately show the recovered lid');
+ assert.equal(reduced.lid.rotation.x,restored.lid.rotation.x);
+ assert.equal(reduced.payload.visible,false);assert.equal(reduced.latch.visible,false);
+ const paused=makeVault({},false);
+ updateVault(paused,true,.1);const partial=paused.open;
+ updateVault(paused,true,0,false);assert.equal(paused.open,partial);
+ assert.ok(src.includes('updateVault(vault,s.raided,dt,reducedMotion)'));
+ const main=fs.readFileSync(path.join(root,'games/space-pirate/main.js'),'utf8');
+ assert.ok(main.includes('world.render(state,paused||motion?0:dt,motion)'));
  assert.ok(src.includes('g.visible=!!vault||active'));assert.ok(src.includes('beacon.visible=ring.visible=active'));
 });
 
