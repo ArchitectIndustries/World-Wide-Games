@@ -13,7 +13,7 @@ const height=(x,z)=>.16*Math.sin(x*.24)*Math.cos(z*.19);
 export function createWorld(canvas){
  const renderer=createRenderer(canvas,{maxTriangles:9000}),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(48,1,.1,180);
  renderer.shadowMap.enabled=false;
- let area='',ground,player,ship,enemy,thermalBeacon=null,nodes=new Map(),timer=0,renderWidth=0,renderHeight=0;const root=new THREE.Group();scene.add(root);
+ let area='',ground,player,ship,enemy,pulseBeam,thermalBeacon=null,nodes=new Map(),timer=0,renderWidth=0,renderHeight=0;const root=new THREE.Group();scene.add(root);
  const light=new THREE.HemisphereLight(0xd5edff,0x444257,2.3),sun=new THREE.DirectionalLight(0xffffff,3.1);sun.position.set(-20,30,14);scene.add(light,sun);
  const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.78,metalness:.12,flatShading:true,...extra});
  function mesh(parent,geometry,material,x=0,y=0,z=0){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m}
@@ -101,6 +101,10 @@ export function createWorld(canvas){
    shelter(pad);thermalBeacon=shelter(AREAS.rime.nodes.find(n=>n.kind==='survey'));
   }
   player=makePlayer();enemy=makeDrone();enemy.visible=false;
+  const beamGeo=new THREE.BufferGeometry();
+  beamGeo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,0,0],3));
+  pulseBeam=new THREE.Line(beamGeo,new THREE.LineBasicMaterial({color:0x8df5ff}));
+  pulseBeam.frustumCulled=false;pulseBeam.visible=false;root.add(pulseBeam);
   if(area==='moon'||area==='vandal'){
    const base=group(root,-3,.2,-19),metal=mat(0x52626f),glass=mat(area==='moon'?0x91d6e3:0xe38876,{emissive:0x234353});
    for(const x of [-6,0,6]){box(base,4,2.4,3.7,metal,x,1.2,0);box(base,3.3,.15,3.1,glass,x,2.47,0);box(base,1.1,.8,.08,glass,x,1.5,1.9)}
@@ -113,6 +117,14 @@ export function createWorld(canvas){
   if(thermalBeacon)thermalBeacon.visible=s.surveyed;
   ship.visible=s.ship;player.position.set(s.player.x,height(s.player.x,s.player.z),s.player.z);
   if(s.enemy){enemy.visible=true;enemy.position.set(s.enemy.x,1.2+.12*Math.sin(timer*4),s.enemy.z);enemy.rotation.y=Math.atan2(s.enemy.x-s.player.x,s.enemy.z-s.player.z)}else enemy.visible=false;
+  // One stationary, short confirmed-hit trace; no strobe or trace for reduced motion.
+  const fx=s.pulseFx;
+  pulseBeam.visible=!!fx&&fx.ttl>0&&!reducedMotion;
+  if(pulseBeam.visible){
+   const p=pulseBeam.geometry.attributes.position;
+   p.setXYZ(0,fx.from.x,height(fx.from.x,fx.from.z)+1.2,fx.from.z);
+   p.setXYZ(1,fx.to.x,1.2,fx.to.z);p.needsUpdate=true;
+  }
   camera.position.set(s.player.x+10,18,s.player.z+19);camera.lookAt(s.player.x,.1,s.player.z-2);
   const rect=renderer.domElement.getBoundingClientRect(),w=Math.max(1,Math.round(rect.width)),h=Math.max(1,Math.round(rect.height));
   if(renderWidth!==w||renderHeight!==h){renderWidth=w;renderHeight=h;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}

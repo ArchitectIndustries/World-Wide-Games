@@ -1,6 +1,6 @@
 import {createWorld} from './scene.js';
 import {fixedClock,safeSave,safeLoad,distance} from '../../assets/wwg-world-core.js';
-import {AREAS,ROUTES,RECIPE,REACH,STARTER_FUEL,FUEL_CAP,newGame,restore,checkpoint,available,nearby,prompt,objective,missionSummary,missionTarget,missionCourse,THERMAL_RADIUS,thermalShelters,thermalStatus,interact,travel,fire,step} from './model.js';
+import {AREAS,ROUTES,RECIPE,REACH,STARTER_FUEL,FUEL_CAP,newGame,restore,checkpoint,available,nearby,prompt,objective,missionSummary,missionTarget,missionCourse,THERMAL_RADIUS,thermalShelters,thermalStatus,pulseStatus,interact,travel,fire,step} from './model.js';
 const $=id=>document.getElementById(id),KEY='tpc:space-pirate:0.1';
 let storage=null;try{storage=localStorage}catch{}
 let state=newGame(),saved=restore(safeLoad(storage,KEY)),world,active=false,paused=false,last=0,drawTime=0,lastNotice='',lastView='',keys=new Set(),pointer=new Map();
@@ -24,9 +24,9 @@ function updateThermal(el,reading){
 }
 function update(){
  const loc=AREAS[state.area],fuelCap=state.area==='home'?STARTER_FUEL:FUEL_CAP;
- const target=missionTarget(state),course=missionCourse(state,target),thermal=thermalStatus(state);
- const info=JSON.stringify([course,state.area,Math.ceil(state.health),state.fuel,state.inventory,state.ship,objective(state),prompt(state),missionSummary(state),thermal]);
- if(info!==lastView){lastView=info;$('location').textContent=loc.name.toUpperCase()+' / SOLO';$('objective').textContent=objective(state);$('course').textContent=course;$('prompt').textContent=prompt(state);$('inventory').textContent=state.area==='home'&&state.ship?'SHIP ASSEMBLED · COLLECT STARTER FUEL':state.area==='home'?'ORE '+state.inventory.ore+'/'+RECIPE.ore+'  ·  ALLOY '+state.inventory.alloy+'/'+RECIPE.alloy+'  ·  CRYSTAL '+state.inventory.crystal+'/'+RECIPE.crystal:missionSummary(state)+' · LOCAL ONLY';updateThermal($('thermal-status'),thermal);$('health').textContent=Math.ceil(state.health)+'%';$('healthbar').value=state.health;$('fuel').textContent=state.fuel+' / '+fuelCap;$('fuelbar').max=fuelCap;$('fuelbar').value=state.fuel}
+ const target=missionTarget(state),course=missionCourse(state,target),thermal=thermalStatus(state),combat=pulseStatus(state);
+ const info=JSON.stringify([course,state.area,Math.ceil(state.health),state.fuel,state.inventory,state.ship,objective(state),prompt(state),missionSummary(state),thermal,combat]);
+ if(info!==lastView){lastView=info;$('location').textContent=loc.name.toUpperCase()+' / SOLO';$('objective').textContent=objective(state);$('course').textContent=course;$('prompt').textContent=prompt(state);$('inventory').textContent=state.area==='home'&&state.ship?'SHIP ASSEMBLED · COLLECT STARTER FUEL':state.area==='home'?'ORE '+state.inventory.ore+'/'+RECIPE.ore+'  ·  ALLOY '+state.inventory.alloy+'/'+RECIPE.alloy+'  ·  CRYSTAL '+state.inventory.crystal+'/'+RECIPE.crystal:missionSummary(state)+' · LOCAL ONLY';updateThermal($('thermal-status'),thermal);$('combat-status').hidden=!combat;$('combat-status').textContent=combat;$('health').textContent=Math.ceil(state.health)+'%';$('healthbar').value=state.health;$('fuel').textContent=state.fuel+' / '+fuelCap;$('fuelbar').max=fuelCap;$('fuelbar').value=state.fuel}
  if(state.notice!==lastNotice){lastNotice=state.notice;$('notice').textContent=state.notice}
  $('flight').hidden=!active||paused||state.area!=='moon'||!state.refueled||distance(state.player,loc.pad)>REACH;
  for(const id of Object.keys(ROUTES))$(id).disabled=state.fuel<ROUTES[id].cost*2;

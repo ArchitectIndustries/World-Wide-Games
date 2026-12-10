@@ -35,14 +35,14 @@ const ALL_RESOURCES=AREAS.home.nodes.map(n=>n.id);
 const AREA_IDS=Object.keys(AREAS);
 const status=(s,text)=>{s.notice=text;return true};
 function place(s,area){
-  s.area=area;s.player={...AREAS[area].spawn};s.health=100;s.cooldown=0;s.invulnerable=1.5;
+  s.area=area;s.player={...AREAS[area].spawn};s.health=100;s.cooldown=0;s.invulnerable=1.5;s.pulseFx=null;
   const spec=AREAS[area].drone;
   s.enemy=spec&&!(area==='moon'?s.moonDefeated:s.vandalDefeated)?{...spec,max:spec.hp,hit:0}:null;
 }
 export function newGame(){
   const s={area:'home',player:{x:0,z:6},health:100,inventory:{ore:0,alloy:0,crystal:0},fuel:0,harvested:[],ship:false,
     cell:false,relay:false,moonDefeated:false,refueled:false,surveyed:false,claimed:false,vandalDefeated:false,raided:false,debriefed:false,
-    enemy:null,cooldown:0,invulnerable:0,notice:'Find the colored resource deposits. Approach and press E.'};
+    enemy:null,cooldown:0,invulnerable:0,pulseFx:null,notice:'Find the colored resource deposits. Approach and press E.'};
   return s;
 }
 const hasRecipe=s=>Object.entries(RECIPE).every(([k,v])=>s.inventory[k]>=v);
@@ -180,10 +180,22 @@ function returnMoon(s){
   if(!cost||s.fuel<cost)return status(s,'Return fuel unavailable.');
   s.fuel-=cost;place(s,'moon');return status(s,'Returned to Selene. Refuel at the depot.');
 }
+// The pulse computer is a read-only decision aid. Its status remains useful
+// even while the scanner is directing the pilot toward a different objective.
+export function pulseStatus(s){
+ const e=s.enemy;
+ if(!e||e.hp<=0)return '';
+ const d=distance(s.player,e);
+ const state=s.cooldown>0?'RECHARGING':d<=10?'READY':'OUT OF RANGE';
+ return 'DRONE '+e.hp+'/'+e.max+' · PULSE '+state+(d>10?' · '+Math.ceil(d)+'m / 10m':'');
+}
 export function fire(s){
   if(s.cooldown>0)return false;
   const e=s.enemy;
   if(!e||e.hp<=0||distance(s.player,e)>10)return status(s,'No target in pulse range (10m).');
+  // Snapshot both endpoints at the confirmed hit, including a finishing hit.
+  // This transient visual is never checkpointed and cannot affect combat.
+  s.pulseFx={from:{...s.player},to:{x:e.x,z:e.z},ttl:.18};
   s.cooldown=.38;e.hp=Math.max(0,e.hp-30);e.hit=.18;
   if(!e.hp){
     if(s.area==='moon')s.moonDefeated=true;
@@ -198,6 +210,7 @@ export function step(s,dt,x,z){
   s.player.x=clamp(s.player.x+v.x*7.2*dt,-LIMIT,LIMIT);
   s.player.z=clamp(s.player.z+v.z*7.2*dt,-LIMIT,LIMIT);
   s.cooldown=Math.max(0,s.cooldown-dt);s.invulnerable=Math.max(0,s.invulnerable-dt);
+  if(s.pulseFx){s.pulseFx.ttl=Math.max(0,s.pulseFx.ttl-dt);if(s.pulseFx.ttl<=0)s.pulseFx=null}
   if(s.area==='rime'){
     s.health=clamp(s.health+dt*(thermalSheltered(s)?HEAT_RATE:-COLD_RATE),0,100);
     if(s.health<=0){place(s,'rime');status(s,'Suit recovered at the ship shelter. Permanent progress and return fuel retained.');return 'recovered'}

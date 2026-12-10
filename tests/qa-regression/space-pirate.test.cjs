@@ -193,3 +193,31 @@ test('physical movement aliases and repeat events retain independent ownership',
  pointers.set(7,'right');down('KeyD');up('KeyD');assert.deepEqual(axis(),[1,0]);pointers.clear();
  down('KeyA');down('ArrowRight');assert.deepEqual(axis(),[0,0]);up('KeyA');assert.deepEqual(axis(),[1,0]);up('ArrowRight');assert.deepEqual(axis(),[0,0]);
 });
+
+test('pulse computer is read-only and hit trace is transient, including finishing shots',async()=>{
+ const m=await model,s=launch(m);
+ const before=JSON.stringify(s);
+ assert.match(m.pulseStatus(s),/DRONE 60\/60 · PULSE OUT OF RANGE/);
+ assert.equal(JSON.stringify(s),before);
+ m.fire(s);assert.equal(s.pulseFx,null);assert.equal(s.enemy.hp,60);
+ s.player={x:s.enemy.x-10,z:s.enemy.z};
+ assert.match(m.pulseStatus(s),/PULSE READY/);
+ m.fire(s);
+ assert.match(m.pulseStatus(s),/DRONE 30\/60 · PULSE RECHARGING/);
+ const fx=structuredClone(s.pulseFx);
+ assert.deepEqual(fx,{from:{...s.player},to:{x:s.enemy.x,z:s.enemy.z},ttl:.18});
+ assert.equal(Object.hasOwn(m.checkpoint(s),'pulseFx'),false);
+ assert.equal(m.restore(m.checkpoint(s)).pulseFx,null);
+ m.fire(s);assert.deepEqual(s.pulseFx,fx);assert.equal(s.enemy.hp,30);
+ m.step(s,.1,0,0);assert.deepEqual(s.pulseFx.from,fx.from);assert.deepEqual(s.pulseFx.to,fx.to);
+ m.step(s,.1,0,0);assert.equal(s.pulseFx,null);assert.match(m.pulseStatus(s),/RECHARGING/);
+ m.step(s,.1,0,0);m.step(s,.1,0,0);assert.match(m.pulseStatus(s),/READY/);
+ m.fire(s);assert.equal(s.enemy,null);assert.equal(s.moonDefeated,true);assert.ok(s.pulseFx);assert.equal(m.pulseStatus(s),'');
+ m.step(s,.1,0,0);m.step(s,.1,0,0);assert.equal(s.pulseFx,null);
+ enter(m,s,'cell');enter(m,s,'relay');enter(m,s,'depot');
+ near(s,m.AREAS.moon.pad);m.travel(s,'vandal');assert.equal(s.pulseFx,null);
+ assert.match(m.pulseStatus(s),/DRONE 90\/90 · PULSE OUT OF RANGE/);
+ near(s,s.enemy);m.fire(s);assert.ok(s.pulseFx);near(s,m.AREAS.vandal.pad);m.interact(s);
+ assert.equal(s.area,'moon');assert.equal(s.pulseFx,null);assert.equal(m.pulseStatus(s),'');
+ assert.equal(m.newGame().pulseFx,null);
+});

@@ -190,9 +190,14 @@ def check_frontier(browser, mobile=False, fresh=True):
                 pos[i]+=n*.72*(1 if delta>0 else -1)
         def use():
             action("#act","e")
-        def fire():
+        def fire(check=False):
             action("#fire","Space")
+            if check:
+                expect(p.locator("#combat-status")).to_contain_text("RECHARGING")
+                capture(p,"vandal-pulse-recharging")
             tick(5)
+            if check:
+                expect(p.locator("#combat-status")).to_contain_text("READY")
         def refuel():
             walk(8,-15);use()
             expect(p.locator("#fuel")).to_have_text("20 / 20")
@@ -275,9 +280,15 @@ def check_frontier(browser, mobile=False, fresh=True):
         expect(p.locator("#fuel")).to_have_text("6 / 20")
         refuel();flight("vandal")
         expect(p.locator("#location")).to_contain_text("VANDAL REACH")
+        expect(p.locator("#combat-status")).to_contain_text("DRONE 90/90")
+        expect(p.locator("#combat-status")).to_contain_text("OUT OF RANGE")
         walk(0,0)
-        for _ in range(3):fire()
+        expect(p.locator("#combat-status")).to_contain_text("READY")
+        fire(check=True)
+        expect(p.locator("#combat-status")).to_contain_text("DRONE 60/90")
+        for _ in range(2):fire()
         assert saved()["vandalDefeated"],saved()
+        expect(p.locator("#combat-status")).to_be_hidden()
         walk(9,-12)
         capture(p,"vandal-sealed")
         use()
