@@ -681,13 +681,23 @@ function updateFragments(s) {
       if (q.y <= g) { q.y = g; q.vy = 0; q.dropped = false; }
     }
     if (q.age < 20) return true;
+    // Only scheduled 34-point Archive fragments use nearest-player collection.
+    // `dropped` tracks falling physics and clears on landing, not shard origin.
+    const contest = L.id === ARCHIVE.id && !s.training && q.value === FRAG_VALUE;
+    let winner = null, best = Infinity;
     for (const f of s.fighters) {
       if (f.state === 'ko' || f.state === 'knockdown' || f.asc > 0) continue;
-      if (hyp(f.x - q.x, f.z - q.z) < 1.0 && q.y > f.y - 0.2 && q.y < f.y + 2.4) {
-        f.res = Math.min(100, f.res + q.value);
-        s.events.push({type: 'collect', who: f.idx, x: q.x, y: q.y, z: q.z, full: f.res >= 100});
-        return false;
+      const dist = hyp(f.x - q.x, f.z - q.z);
+      if (dist < 1.0 && q.y > f.y - 0.2 && q.y < f.y + 2.4 && dist < best - 0.000001) {
+        winner = f; best = dist;
+        // On an exact or near-exact tie, keep the earlier slot as before.
+        if (!contest) break;
       }
+    }
+    if (winner) {
+      winner.res = Math.min(100, winner.res + q.value);
+      s.events.push({type: 'collect', who: winner.idx, x: q.x, y: q.y, z: q.z, full: winner.res >= 100});
+      return false;
     }
     return q.age < 30 * TICK;
   });
