@@ -62,7 +62,7 @@ window.addEventListener('blur',()=>{if(active&&!paused)setPause(true)});document
 function frame(now){
  const dt=last?Math.min(.1,(now-last)/1000):0;last=now;
  if(active&&!paused){const [x,z]=axis();clock.advance(dt,t=>{if(step(state,t,x,z)==='recovered')save()})}
- if(now-drawTime>=((world.mode==='software'||motion)?1000/30:1000/60)){drawTime=now;world.render(state,paused||motion?0:dt);update()}
+ if(now-drawTime>=((world.mode==='software'||motion)?1000/30:1000/60)){drawTime=now;world.render(state,paused||motion?0:dt,motion);update()}
  requestAnimationFrame(frame);
 }
 try{world=createWorld($('view'));$('renderer').textContent=world.mode==='software'?'3D SOFTWARE MODE':'WEBGL 3D';world.render(state,0);update();requestAnimationFrame(frame)}catch(e){$('menu').hidden=true;$('error').hidden=false;$('errorText').textContent='The 3D renderer could not initialize. Try a browser with WebGL support.';console.error(e)}

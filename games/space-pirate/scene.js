@@ -57,10 +57,10 @@ export function createWorld(canvas){
   updateVault(vault,raided,0);
   return vault;
  }
- function updateVault(vault,raided,dt){
+ function updateVault(vault,raided,dt,reducedMotion=false){
   // Reloading an already completed raid constructs the final pose immediately.
   // During play, only the visual lid interpolates; loot and eligibility stay in model.js.
-  vault.open=raided?Math.min(1,vault.open+Math.max(0,Math.min(.1,Number.isFinite(dt)?dt:0))/.65):0;
+  vault.open=raided?(reducedMotion?1:Math.min(1,vault.open+Math.max(0,Math.min(.1,Number.isFinite(dt)?dt:0))/.65)):0;
   const t=vault.open;
   vault.lid.rotation.x=-Math.PI*105/180*t*t*(3-2*t);
   vault.payload.visible=vault.latch.visible=!raided;
@@ -107,9 +107,9 @@ export function createWorld(canvas){
    box(base,.24,4,.24,metal,0,2,2.4);mesh(base,new THREE.SphereGeometry(.3,8,5),glass,0,4.2,2.4);
   }
  }
- function render(s,dt){
+ function render(s,dt,reducedMotion=false){
   if(area!==s.area)rebuild(s);timer+=Math.min(dt,.1);
-  for(const {g,beacon,ring,n,vault} of nodes.values()){const active=available(s,n);g.visible=!!vault||active;beacon.visible=ring.visible=active;if(vault)updateVault(vault,s.raided,dt);beacon.position.y=2.9+.13*Math.sin(timer*2+n.x);beacon.rotation.y=timer}
+  for(const {g,beacon,ring,n,vault} of nodes.values()){const active=available(s,n);g.visible=!!vault||active;beacon.visible=ring.visible=active;if(vault)updateVault(vault,s.raided,dt,reducedMotion);beacon.position.y=2.9+.13*Math.sin(timer*2+n.x);beacon.rotation.y=timer}
   if(thermalBeacon)thermalBeacon.visible=s.surveyed;
   ship.visible=s.ship;player.position.set(s.player.x,height(s.player.x,s.player.z),s.player.z);
   if(s.enemy){enemy.visible=true;enemy.position.set(s.enemy.x,1.2+.12*Math.sin(timer*4),s.enemy.z);enemy.rotation.y=Math.atan2(s.enemy.x-s.player.x,s.enemy.z-s.player.z)}else enemy.visible=false;

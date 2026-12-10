@@ -295,6 +295,21 @@ def check_frontier(browser, mobile=False, fresh=True):
         expect(p.locator("#objective")).to_contain_text("Expedition complete")
         assert saved()["claimed"] and saved()["raided"] and saved()["debriefed"]
         capture(p,"debrief-reloaded")
+        pos[:]=[saved()["player"]["x"],saved()["player"]["z"]]
+        flight("vandal")
+        expect(p.locator("#location")).to_contain_text("VANDAL REACH")
+        expect(p.locator("#fuel")).to_have_text("11 / 20")
+        walk(9,-12)
+        click("#pause")
+        before=saved()
+        click("#continue")
+        capture(p,"vandal-revisited")
+        use()
+        assert saved()==before,(before,saved())
+        assert saved()["raided"] and saved()["debriefed"]
+        return_moon()
+        expect(p.locator("#fuel")).to_have_text("2 / 20")
+        assert saved()["raided"] and saved()["debriefed"]
         assert not errors,errors
         print("PASS Space Pirate Rime claim/shelter, Vandal combat/cache, debrief/reload; "+("fresh touch expedition" if mobile and fresh else "moon-fixture touch" if mobile else "fresh keyboard expedition and independent alias inputs"),flush=True)
 
