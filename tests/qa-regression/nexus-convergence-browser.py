@@ -2,6 +2,69 @@
 import os
 from playwright.sync_api import sync_playwright, expect
 BASE=os.getenv("TPC_TEST_BASE","http://127.0.0.1:8765").rstrip("/")
+
+# Real browser controller race from untouched normal spawns, independent of the
+# source fixture. A synthetic RAF clock controls timing, not match state.
+def check_archive_natural_race(browser):
+    for p1 in ("arcanon", "raijin-kade"):
+        p2 = "raijin-kade" if p1 == "arcanon" else "arcanon"
+        for dash in (False, True):
+            with browser.new_context(viewport={"width":540,"height":360},device_scale_factor=1,
+                                     service_workers="block",reduced_motion="reduce") as ctx:
+                p=ctx.new_page()
+                errors=[]
+                p.on("pageerror",lambda e:errors.append(str(e)))
+                p.add_init_script("""(() => {
+                  const pads=[0,1].map(index=>({index,mapping:'standard',connected:true,axes:[0,0,0,0],
+                    buttons:Array.from({length:17},()=>({pressed:false,value:0}))}));
+                  Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>pads});
+                  let id=0,t=null;const callbacks=new Map();
+                  requestAnimationFrame=fn=>{callbacks.set(++id,fn);return id};
+                  cancelAnimationFrame=id=>callbacks.delete(id);
+                  window.runArchiveRace=withDash=>{
+                    const game=window.__nexusArena,s=game.s;
+                    if(s.frame!==0)throw Error('Expected untouched match start: '+s.frame);
+                    t=game.last;
+                    let before=null;
+                    for(let frame=1;frame<=168;frame++){
+                      s.fighters.forEach((f,i)=>{
+                        const d=Math.hypot(f.x,f.z),moving=frame>=89&&d>.05;
+                        pads[i].axes[0]=moving?-f.x/d:0;
+                        pads[i].axes[1]=moving?-f.z/d:0;
+                        const pressed=withDash&&frame===126&&f.char==='arcanon';
+                        pads[i].buttons[5]={pressed,value:pressed?1:0};
+                      });
+                      t+=1000/60+0.000001;
+                      const pending=[...callbacks.values()];callbacks.clear();
+                      pending.forEach(fn=>fn(t));
+                      if(s.frame!==frame)throw Error('Clock advanced to '+s.frame+' expected '+frame);
+                      if(frame===167)before={res:s.fighters.map(f=>f.res),
+                        fragments:s.fragments.map(q=>[q.value,q.age,q.x,q.z])};
+                    }
+                    return {before,mode:game.mode,training:s.training,stage:s.layout.id,
+                      fighters:s.fighters.map(f=>({char:f.char,res:f.res,distance:Math.hypot(f.x,f.z)})),
+                      collections:s.events.filter(e=>e.type==='collect').map(e=>e.who),
+                      remaining:s.fragments.length};
+                  };
+                })()""")
+                p.goto(BASE+"/games/nexus-fighters/arena.html?stage=archive&sentinel=drone&seed=7&p1="+p1+"&p2="+p2,wait_until="domcontentloaded")
+                expect(p.locator("#loadStatus")).to_have_text("Ready.",timeout=60000)
+                p.locator("#mode").select_option("local")
+                p.locator("#quality").select_option("low")
+                p.locator("#motion").select_option("reduced")
+                p.locator("#start").click()
+                expect(p.locator("#game")).to_be_visible(timeout=30000)
+                result=p.evaluate("withDash=>window.runArchiveRace(withDash)",dash)
+                assert result["mode"]=="local" and not result["training"] and result["stage"]=="the-archive",result
+                assert result["before"]=={"res":[0,0],"fragments":[[34,19,0,0]]},result
+                assert all(f["distance"]<1 for f in result["fighters"]),result
+                assert len(result["collections"])==1 and result["remaining"]==0,result
+                winner=result["fighters"][result["collections"][0]]
+                assert winner["char"]==("arcanon" if dash else "raijin-kade"),result
+                assert winner["res"]==34 and sum(f["res"] for f in result["fighters"])==34,result
+                assert not errors,errors
+                print("PASS Archive natural Resonance controller race",p1,dash,result,flush=True)
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,executable_path=os.getenv("CHROME_BIN"),args=["--enable-unsafe-swiftshader","--use-angle=swiftshader"])
     ctx=browser.new_context(viewport={"width":1000,"height":720},service_workers="block",reduced_motion="reduce")
@@ -176,5 +239,6 @@ with sync_playwright() as pw:
         print('PASS native controller start/pause/resume: '+gid,flush=True)
     assert not failures,failures
     padctx.close()
+    check_archive_natural_race(browser)
     browser.close()
 
