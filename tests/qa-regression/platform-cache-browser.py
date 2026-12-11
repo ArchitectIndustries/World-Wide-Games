@@ -249,7 +249,10 @@ def check_frontier(browser, mobile=False, fresh=True):
             assert saved()["moonDefeated"],saved()
             refuel();walk(0,13)
             expect(p.locator("#flight")).to_be_visible()
+        p.locator("#route-plan").select_option("rime");tick()
+        expect(p.locator("#course")).to_contain_text("Launch to Rime IX (6 fuel after return)")
         click("#rime")
+        expect(p.locator("#route-plan")).to_have_value("auto")
         expect(p.locator("#location")).to_contain_text("RIME IX")
         expect(p.locator("#thermal-status")).to_contain_text("THERMAL SHELTER")
         expect(p.locator("#thermal-status")).to_have_attribute("data-state","sheltered")
@@ -284,8 +287,44 @@ def check_frontier(browser, mobile=False, fresh=True):
         # the native picker itself is not physical-device tested.
         expect(p.locator("#route-plan")).to_have_value("auto")
         expect(p.locator("#vandal")).to_be_disabled()
-        p.locator("#route-plan").select_option("vandal")
-        tick()
+        if mobile:
+            p.locator("#route-plan").select_option("vandal")
+            tick()
+        else:
+            # Native keyboard navigation; selection must not steal focus.
+            prior=saved()["player"]
+            p.locator("#view").focus()
+            p.keyboard.press("Tab")
+            expect(p.locator("#pause")).to_be_focused()
+            p.keyboard.press("Tab")
+            expect(p.locator("#route-plan")).to_be_focused()
+            for key, value in [("End","vandal"),("Home","auto"),("ArrowDown","rime"),("ArrowDown","vandal")]:
+                p.keyboard.press(key)
+                tick()
+                expect(p.locator("#route-plan")).to_have_value(value)
+                expect(p.locator("#route-plan")).to_be_focused()
+            p.keyboard.press("Shift+Tab")
+            expect(p.locator("#pause")).to_be_focused()
+            p.keyboard.down("ArrowRight")
+            p.keyboard.down("d")
+            tick()
+            p.keyboard.up("ArrowRight")
+            tick()
+            p.keyboard.up("d")
+            tick(2)
+            click("#pause")
+            after=saved()["player"]
+            assert abs(after["x"]-prior["x"]-1.44)<.03 and abs(after["z"]-prior["z"])<.03,(prior,after)
+            pos[:]=[after["x"],after["z"]]
+            click("#continue")
+            print("PASS Space Pirate native Tab/arrow route revision and post-picker alias release",flush=True)
+            # A plan is intentionally session-only, even before a launch.
+            p.reload(wait_until="load")
+            click("#resume")
+            expect(p.locator("#route-plan")).to_have_value("auto")
+            pos[:]=[saved()["player"]["x"],saved()["player"]["z"]]
+            p.locator("#route-plan").select_option("vandal")
+            tick()
         expect(p.locator("#course")).to_contain_text("Refuel for Vandal Reach (12 more fuel)")
         assert saved()["fuel"]==6
         capture(p,"vandal-planned-refuel")
