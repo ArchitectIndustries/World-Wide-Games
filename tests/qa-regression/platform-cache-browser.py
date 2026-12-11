@@ -46,7 +46,7 @@ def load_fixture(page,phase):
       const m=await import('./model.js'),s=m.newGame();
       for(const n of m.AREAS.home.nodes){s.player={x:n.x,z:n.z};m.interact(s)}
       s.player={...m.AREAS.home.pad};m.interact(s);
-      if(phase==='moon'){
+      if(phase==='moon'||phase==='vandal'){
         m.interact(s);
         for(const k of ['cell','relay']){const n=m.AREAS.moon.nodes.find(n=>n.kind===k);s.player={x:n.x,z:n.z};m.interact(s)}
         s.player={x:s.enemy.x,z:s.enemy.z};m.fire(s);
@@ -54,6 +54,7 @@ def load_fixture(page,phase):
         m.fire(s);
         const n=m.AREAS.moon.nodes.find(n=>n.kind==='depot');s.player={x:n.x,z:n.z};m.interact(s);
         s.player={...m.AREAS.moon.pad};
+        if(phase==='vandal'){m.travel(s,'vandal');s.player={x:0,z:0};}
       }
       const c=m.checkpoint(s);if(!m.restore(c))throw Error('invalid fixture');return c;
     }""",phase)
@@ -135,7 +136,7 @@ def check_frontier(browser, mobile=False, fresh=True):
     viewport={"width":390,"height":844} if mobile else {"width":1000,"height":740}
     with browser.new_context(service_workers="block",viewport=viewport,
                              is_mobile=mobile,has_touch=mobile,device_scale_factor=1,
-                             reduced_motion="reduce") as ctx:
+                             reduced_motion="reduce" if mobile else "no-preference") as ctx:
         p=ctx.new_page()
         errors=[]
         p.on("pageerror",lambda e:errors.append(str(e)))
@@ -190,9 +191,14 @@ def check_frontier(browser, mobile=False, fresh=True):
                 pos[i]+=n*.72*(1 if delta>0 else -1)
         def use():
             action("#act","e")
-        def fire():
+        def fire(check=False):
             action("#fire","Space")
+            if check:
+                expect(p.locator("#combat-status")).to_contain_text("RECHARGING")
+                capture(p,"vandal-pulse-recharging")
             tick(5)
+            if check:
+                expect(p.locator("#combat-status")).to_contain_text("READY")
         def refuel():
             walk(8,-15);use()
             expect(p.locator("#fuel")).to_have_text("20 / 20")
@@ -275,9 +281,29 @@ def check_frontier(browser, mobile=False, fresh=True):
         expect(p.locator("#fuel")).to_have_text("6 / 20")
         refuel();flight("vandal")
         expect(p.locator("#location")).to_contain_text("VANDAL REACH")
+        expect(p.locator("#combat-status")).to_contain_text("DRONE 90/90")
+        expect(p.locator("#combat-status")).to_contain_text("OUT OF RANGE")
+        assert p.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")==mobile
+        if mobile and fresh:
+            for w,h in [(320,568),(844,390),(568,320),(390,844)]:
+                p.set_viewport_size({"width":w,"height":h})
+                tick()
+                geometry=p.evaluate("""() => {
+                  const r=s=>document.querySelector(s).getBoundingClientRect();
+                  const brief=r('.brief'),radar=r('.radar'),pad=r('.touch .pad'),actions=r('.touch .actions');
+                  return {briefBottom:brief.bottom,briefRight:brief.right,radarLeft:radar.left,
+                    padTop:pad.top,actionsTop:actions.top};
+                }""")
+                assert geometry["briefBottom"]<=min(geometry["padTop"],geometry["actionsTop"]),(w,h,geometry)
+                assert geometry["briefRight"]<=geometry["radarLeft"],(w,h,geometry)
+                print("PASS Space Pirate pulse HUD clearance",w,h,geometry,flush=True)
         walk(0,0)
-        for _ in range(3):fire()
+        expect(p.locator("#combat-status")).to_contain_text("READY")
+        fire(check=True)
+        expect(p.locator("#combat-status")).to_contain_text("DRONE 60/90")
+        for _ in range(2):fire()
         assert saved()["vandalDefeated"],saved()
+        expect(p.locator("#combat-status")).to_be_hidden()
         walk(9,-12)
         capture(p,"vandal-sealed")
         use()
@@ -313,6 +339,76 @@ def check_frontier(browser, mobile=False, fresh=True):
         assert not errors,errors
         print("PASS Space Pirate Rime claim/shelter, Vandal combat/cache, debrief/reload; "+("fresh touch expedition" if mobile and fresh else "moon-fixture touch" if mobile else "fresh keyboard expedition and independent alias inputs"),flush=True)
 
+
+# Same viewport and checkpoint, actual pulse button input and actual WebGL draw
+# calls. This short fixture supplements (does not replace) the fresh expeditions.
+def check_pulse_trace(browser):
+    from pathlib import Path
+    import hashlib
+    frames=Path(os.environ.get('TPC_SPACE_PIRATE_FRAMES','space-pirate-screenshots'))
+    frames.mkdir(parents=True,exist_ok=True)
+    for reduced in (False,True):
+        mode="reduced" if reduced else "normal"
+        with browser.new_context(service_workers="block",viewport={"width":390,"height":844},
+                                 is_mobile=True,has_touch=True,device_scale_factor=1,
+                                 reduced_motion="reduce" if reduced else "no-preference") as ctx:
+            p=ctx.new_page()
+            errors=[]
+            p.on("pageerror",lambda e:errors.append(str(e)))
+            p.add_init_script("""(() => {
+              let t=performance.now(),id=0;
+              const callbacks=new Map();
+              requestAnimationFrame=fn=>{callbacks.set(++id,fn);return id};
+              cancelAnimationFrame=id=>callbacks.delete(id);
+              let lineDraws=0;
+              for(const C of [window.WebGLRenderingContext,window.WebGL2RenderingContext]){
+                if(!C)continue;
+                for(const name of ['drawArrays','drawElements']){
+                  if(!Object.prototype.hasOwnProperty.call(C.prototype,name))continue;
+                  const original=C.prototype[name];
+                  C.prototype[name]=function(mode,...args){
+                    if(mode===this.LINES||mode===this.LINE_LOOP||mode===this.LINE_STRIP)lineDraws++;
+                    return original.call(this,mode,...args);
+                  };
+                }
+              }
+              window.traceFrames=n=>{const result=[];for(let i=0;i<n;i++){
+                lineDraws=0;t+=100;const frame=[...callbacks.values()];callbacks.clear();
+                frame.forEach(fn=>fn(t));result.push(lineDraws);
+              }return result};
+            })()""")
+            p.goto(GAME,wait_until="load")
+            expect(p.locator("#renderer")).to_have_text("WEBGL 3D",timeout=30000)
+            load_fixture(p,"vandal")
+            def tick(n=1):
+                return p.evaluate("n=>window.traceFrames(n)",n)
+            def capture(label):
+                path=frames/("pulse-390-"+mode+"-"+label+".png")
+                data=p.screenshot(path=str(path),animations="disabled")
+                print("Space Pirate matched pulse frame",path.name,hashlib.sha256(data).hexdigest(),flush=True)
+            assert tick(2)==[0,0]
+            expect(p.locator("#combat-status")).to_contain_text("DRONE 90/90")
+            expect(p.locator("#combat-status")).to_contain_text("READY")
+            for shot in range(3):
+                p.locator("#fire").tap()
+                during=tick()[0]
+                if shot<2:
+                    expect(p.locator("#combat-status")).to_contain_text("DRONE "+str(60-30*shot)+"/90")
+                    expect(p.locator("#combat-status")).to_contain_text("RECHARGING")
+                else:
+                    expect(p.locator("#combat-status")).to_be_hidden()
+                    expect(p.locator("#notice")).to_contain_text("Drone disabled")
+                    assert p.evaluate("key=>JSON.parse(localStorage.getItem(key)).vandalDefeated",KEY)
+                if shot in (0,2):capture("first-hit" if shot==0 else "finishing-hit")
+                assert (during==0 if reduced else during>0),(mode,shot,during)
+                expired=tick()[0]
+                assert expired==0,(mode,shot,expired)
+                if shot in (0,2):capture("first-expired" if shot==0 else "finishing-expired")
+                assert tick(3)==[0,0,0]
+                if shot<2:expect(p.locator("#combat-status")).to_contain_text("READY")
+                print("PASS Space Pirate actual GL line draw and expiry",mode,shot+1,during,expired,flush=True)
+            assert not errors,errors
+
 if __name__=="__main__":
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True,executable_path=os.getenv("CHROME_BIN"),args=["--enable-unsafe-swiftshader","--use-angle=swiftshader"])
@@ -321,4 +417,5 @@ if __name__=="__main__":
         check_frontier(browser)
         check_frontier(browser, mobile=True, fresh=False)
         check_frontier(browser, mobile=True, fresh=True)
+        check_pulse_trace(browser)
         browser.close()
