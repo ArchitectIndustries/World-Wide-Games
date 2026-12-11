@@ -45,7 +45,7 @@ const dirs={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left'
 function axis(){const all=new Set([...Array.from(keys,code=>dirs[code]),...pointer.values()]);return [(all.has('right')?1:0)-(all.has('left')?1:0),(all.has('down')?1:0)-(all.has('up')?1:0)]}
 document.addEventListener('keydown',e=>{
  if(!active)return;
- if(e.target instanceof HTMLSelectElement)return;
+ if(e.target?.tagName==='SELECT')return;
  if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();if(!e.repeat)setPause(!paused);return}
  if(paused)return;
  if(dirs[e.code]){e.preventDefault();if(!e.repeat||keys.has(e.code))keys.add(e.code);return}
@@ -63,7 +63,6 @@ $('route-plan').addEventListener('change',()=>{
  const id=$('route-plan').value;
  plannedRoute=Object.hasOwn(ROUTES,id)?id:null;
  clear();
- world.canvas.focus();
 });
 $('rime').onclick=()=>jumpTo('rime');$('vandal').onclick=()=>jumpTo('vandal');$('reload').onclick=()=>location.reload();
 $('start').onclick=()=>{if(saved&&!confirm('Start a new expedition and replace your local save?'))return;start(false)};$('resume').onclick=()=>start(true);$('resume').hidden=!saved;
