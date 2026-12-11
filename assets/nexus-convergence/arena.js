@@ -571,7 +571,7 @@ function start() {
   const views = s.fighters.map((f, i) => new FighterView(f.char, i));
   const props = new Map(), frags = new Map(), shots = new Map();
   game = {s, mode, views, props, frags, shots, brains: [createBrain(0, level, seed + 1), createBrain(1, level, seed + 2)], acc: 0, last: performance.now(), paused: false,
-    reduced: $('motion').value === 'reduced', shake: 0, camTarget: new THREE.Vector3(0, 1, 0), camPos: camera.position.clone(), inputs: [], frameTimes: [], hitbox: false, cine: 0};
+    reduced: $('motion').value === 'reduced', shake: 0, camTarget: new THREE.Vector3(0, 1, 0), camPos: camera.position.clone(), inputs: [], frameTimes: [], perfFrames: 0, hitbox: false, cine: 0};
   window.__nexusArena = game;
   $('game').hidden = false;
   canvas.focus({preventScroll:true});
@@ -850,7 +850,9 @@ function loop(now) {
   updateHud(g);
   updateHitboxes(g);
   renderer.render(scene, camera);
-  if (g.frameTimes.length % 30 === 0) {
+  // Keep refresh cadence independent of the bounded rolling sample window.
+  g.perfFrames = (g.perfFrames + 1) % 30;
+  if (g.perfFrames === 0) {
     const avg = g.frameTimes.reduce((a, b) => a + b, 0) / g.frameTimes.length;
     g.fps = 1000 / avg;
     $('perf').textContent = `${g.fps.toFixed(0)} fps · ${renderer.info.render.calls} draws · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris`;

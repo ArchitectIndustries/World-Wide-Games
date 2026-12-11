@@ -324,3 +324,35 @@ test('Archive coffer portable GLB has three original materials and no required d
   assert.deepEqual(json.extensionsRequired??[],[]);
   assert.ok(glb.length<64*1024);
 });
+
+
+test('performance HUD refresh stays at 30-frame intervals after the rolling window fills', () => {
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(root, 'assets/nexus-convergence/arena.js'), 'utf8');
+  const loopStart = source.indexOf('function loop(now) {');
+  const loopEnd = source.indexOf('\nfunction resize()', loopStart);
+  assert.ok(loopStart >= 0 && loopEnd > loopStart, 'actual arena loop is present');
+  assert.match(source, /frameTimes: \[\], perfFrames: 0/, 'new matches reset the refresh counter');
+  let frame = 0, rendered = 0, stepped = 0;
+  const refreshed = [];
+  const game = {last: 0, acc: 0, paused: false, frameTimes: [], perfFrames: 0, s: {}};
+  const noop = () => {};
+  const ctx = {game, TICK: 60, inputsFor: () => [], encodeInput: noop, step: () => stepped++,
+    handleEvents: noop, syncWorld: noop, syncArchiveCue: noop, syncArchiveDrone: noop,
+    updateFx: noop, updateCamera: noop, updateHud: noop, updateHitboxes: noop,
+    scene: {}, camera: {}, renderer: {render: () => rendered++, info: {render: {calls: 1, triangles: 1000}}},
+    $: (id) => { assert.equal(id, 'perf'); return {set textContent(value) { assert.match(value, /fps/); refreshed.push(frame); }}; }};
+  vm.createContext(ctx);
+  vm.runInContext(source.slice(loopStart, loopEnd), ctx);
+  for (frame = 1; frame <= 600; frame++) {
+    game.paused = frame > 300 && frame <= 330;
+    ctx.loop(frame * 1000 / 60);
+    assert.ok(game.frameTimes.length <= 120);
+  }
+  assert.deepEqual(refreshed, Array.from({length: 20}, (_, i) => (i + 1) * 30));
+  assert.equal(rendered, 600, 'render cadence unchanged');
+  assert.ok(stepped >= 569 && stepped <= 570, 'simulation steps unaffected by display throttling');
+  assert.equal(game.frameTimes.length, 120);
+  assert.equal(game.perfFrames, 0);
+});
