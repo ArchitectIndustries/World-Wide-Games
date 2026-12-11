@@ -15,3 +15,37 @@
 
 /* Flight planning remains inside the existing landing-pad panel. */
 .route-plan{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}.route-plan select{min-width:0;max-width:100%;font:600 .68rem/1.2 system-ui;color:#e9f4ff;background:#152a36;border:1px solid #557c8b;border-radius:4px;padding:4px 5px}.route-plan select:focus-visible{outline:2px solid #8df3ee;outline-offset:2px}
+
+/* Keep the unlocked landing-pad planner clear of the scanner and touch targets.
+   Portrait stacks the two launch buttons above the controls; short landscape
+   places the planner in the gap between the two touch clusters. */
+@media(pointer:coarse) and (orientation:portrait){
+ .flight{bottom:152px;padding:6px;width:min(350px,90%)}
+ .flight div{gap:4px;margin-top:4px;flex-wrap:nowrap}
+ .flight button{min-height:42px;flex:1;padding:4px;font-size:.65rem;letter-spacing:0}
+ .route-plan{gap:3px;flex-direction:column}.route-plan select{min-height:32px;width:100%}
+ #world:has(.flight:not([hidden])) .bottom{bottom:4px;padding:5px}
+ #world:has(.flight:not([hidden])) .bottom div{font-size:.75rem}
+ #world:has(.flight:not([hidden])) .brief{width:calc(100% - 128px);padding:6px}
+ #world:has(.flight:not([hidden])) .brief h2{margin:3px 0 4px;line-height:1.2}
+ #world:has(.flight:not([hidden])) .vitals{grid-template-columns:minmax(72px,auto) minmax(20px,1fr);align-items:center;gap:4px}
+ #world:has(.flight:not([hidden])) .brief p,#world:has(.flight:not([hidden])) #inventory{margin-bottom:4px;line-height:1.2}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:480px){
+ #world:has(.flight:not([hidden])) .brief{top:48px;left:8px;width:calc(100% - 128px);padding:6px;display:grid;grid-template-columns:1.1fr 1fr;grid-template-areas:"label vitals" "objective vitals" "course notice" "inventory inventory";gap:3px 8px;align-items:start}
+ #world:has(.flight:not([hidden])) .brief>small{grid-area:label}
+ #world:has(.flight:not([hidden])) #objective{grid-area:objective;font-size:.72rem;line-height:1.2;margin:0}
+ #world:has(.flight:not([hidden])) #course{grid-area:course}
+ #world:has(.flight:not([hidden])) #notice{grid-area:notice}
+ #world:has(.flight:not([hidden])) #inventory{grid-area:inventory;font-size:.60rem}
+ #world:has(.flight:not([hidden])) .brief p,#world:has(.flight:not([hidden])) #inventory{margin:0;line-height:1.2}
+ #world:has(.flight:not([hidden])) .vitals{grid-area:vitals;grid-template-columns:minmax(65px,auto) minmax(20px,1fr)}
+ #world:has(.flight:not([hidden])) .radar{top:48px;right:7px;padding:5px}
+ #world:has(.flight:not([hidden])) .radar canvas{width:80px;height:80px}
+ #world:has(.flight:not([hidden])) .radar small{display:none}
+ .flight{bottom:55px;left:156px;right:120px;transform:none;width:auto;max-width:350px;margin:auto;padding:6px}
+ .flight div{gap:4px;margin-top:4px;flex-wrap:nowrap}
+ .flight button{min-height:42px;flex:1;padding:4px;font-size:.65rem;letter-spacing:0}
+ .route-plan{gap:3px;flex-direction:column}.route-plan select{min-height:32px;width:100%}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:360px){.flight{bottom:48px}}
