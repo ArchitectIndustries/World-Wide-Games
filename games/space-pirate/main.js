@@ -3,20 +3,22 @@ import {fixedClock,safeSave,safeLoad,distance} from '../../assets/wwg-world-core
 import {AREAS,ROUTES,RECIPE,REACH,STARTER_FUEL,FUEL_CAP,newGame,restore,checkpoint,available,nearby,prompt,objective,missionSummary,missionTarget,missionCourse,THERMAL_RADIUS,thermalShelters,thermalStatus,pulseStatus,interact,travel,fire,step} from './model.js';
 const $=id=>document.getElementById(id),KEY='tpc:space-pirate:0.1';
 let storage=null;try{storage=localStorage}catch{}
-let state=newGame(),saved=restore(safeLoad(storage,KEY)),world,active=false,paused=false,last=0,drawTime=0,lastNotice='',lastView='',keys=new Set(),pointer=new Map();
+let state=newGame(),saved=restore(safeLoad(storage,KEY)),world,active=false,paused=false,last=0,drawTime=0,lastNotice='',lastView='',keys=new Set(),pointer=new Map(),plannedRoute=null;
 const clock=fixedClock(),map=$('map').getContext('2d'),motion=new URLSearchParams(location.search).get('motion')==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COLORS={ore:'#ed994e',alloy:'#9bc1db',crystal:'#a695ff',fuel:'#78f19c',cell:'#6de8fb',relay:'#66dfef',depot:'#f4b85c',survey:'#b5e5ff',claim:'#8ef4c3',vault:'#f8ad75'};
 function save(){saved=restore(checkpoint(state));const ok=safeSave(storage,KEY,checkpoint(state));$('saveNote').textContent=ok?'Checkpoint saved on this device.':'Browser save unavailable; progress is session-only.';return ok}
 function clear(){keys.clear();pointer.clear();clock.reset()}
 function setPause(v){if(!active)return;paused=v;clear();$('paused').hidden=!v;if(v){save();$('continue').focus()}else world.canvas.focus()}
 function title(){save();active=false;paused=false;clear();$('paused').hidden=true;$('menu').hidden=false;$('resume').hidden=!saved;$('start').focus()}
+function resetPlan(){plannedRoute=null;$('route-plan').value='auto'}
 function start(useSave){
+  resetPlan();
   state=useSave&&saved?restore(checkpoint(saved)):newGame();
   if(!state)state=newGame();active=true;paused=false;clear();$('menu').hidden=true;$('paused').hidden=true;save();lastNotice='';lastView='';world.canvas.focus();
 }
 function act(){if(!active||paused)return;const old=JSON.stringify(checkpoint(state));interact(state);if(old!==JSON.stringify(checkpoint(state)))save()}
 function shoot(){if(!active||paused)return;const old=JSON.stringify(checkpoint(state));fire(state);if(old!==JSON.stringify(checkpoint(state)))save()}
-function jumpTo(id){if(!active||paused)return;const old=JSON.stringify(checkpoint(state));travel(state,id);if(old!==JSON.stringify(checkpoint(state)))save();world.canvas.focus()}
+function jumpTo(id){if(!active||paused)return;const old=JSON.stringify(checkpoint(state));travel(state,id);if(state.area!=='moon')resetPlan();if(old!==JSON.stringify(checkpoint(state)))save();world.canvas.focus()}
 function updateThermal(el,reading){
  el.hidden=!reading;
  el.textContent=reading;
@@ -24,7 +26,7 @@ function updateThermal(el,reading){
 }
 function update(){
  const loc=AREAS[state.area],fuelCap=state.area==='home'?STARTER_FUEL:FUEL_CAP;
- const target=missionTarget(state),course=missionCourse(state,target),thermal=thermalStatus(state),combat=pulseStatus(state);
+ const target=missionTarget(state,plannedRoute),course=missionCourse(state,target),thermal=thermalStatus(state),combat=pulseStatus(state);
  const info=JSON.stringify([course,state.area,Math.ceil(state.health),state.fuel,state.inventory,state.ship,objective(state),prompt(state),missionSummary(state),thermal,combat]);
  if(info!==lastView){lastView=info;$('location').textContent=loc.name.toUpperCase()+' / SOLO';$('objective').textContent=objective(state);$('course').textContent=course;$('prompt').textContent=prompt(state);$('inventory').textContent=state.area==='home'&&state.ship?'SHIP ASSEMBLED · COLLECT STARTER FUEL':state.area==='home'?'ORE '+state.inventory.ore+'/'+RECIPE.ore+'  ·  ALLOY '+state.inventory.alloy+'/'+RECIPE.alloy+'  ·  CRYSTAL '+state.inventory.crystal+'/'+RECIPE.crystal:missionSummary(state)+' · LOCAL ONLY';updateThermal($('thermal-status'),thermal);$('combat-status').hidden=!combat;$('combat-status').textContent=combat;$('health').textContent=Math.ceil(state.health)+'%';$('healthbar').value=state.health;$('fuel').textContent=state.fuel+' / '+fuelCap;$('fuelbar').max=fuelCap;$('fuelbar').value=state.fuel}
  if(state.notice!==lastNotice){lastNotice=state.notice;$('notice').textContent=state.notice}
@@ -43,6 +45,7 @@ const dirs={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left'
 function axis(){const all=new Set([...Array.from(keys,code=>dirs[code]),...pointer.values()]);return [(all.has('right')?1:0)-(all.has('left')?1:0),(all.has('down')?1:0)-(all.has('up')?1:0)]}
 document.addEventListener('keydown',e=>{
  if(!active)return;
+ if(e.target instanceof HTMLSelectElement)return;
  if(e.code==='KeyP'||e.code==='Escape'){e.preventDefault();if(!e.repeat)setPause(!paused);return}
  if(paused)return;
  if(dirs[e.code]){e.preventDefault();if(!e.repeat||keys.has(e.code))keys.add(e.code);return}
@@ -55,6 +58,13 @@ for(const b of document.querySelectorAll('[data-dir]')){
  for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,e=>pointer.delete(e.pointerId));
 }
 $('act').onclick=act;$('fire').onclick=shoot;$('pause').onclick=()=>setPause(!paused);$('continue').onclick=()=>setPause(false);$('reset').onclick=title;
+$('route-plan').addEventListener('focus',clear);
+$('route-plan').addEventListener('change',()=>{
+ const id=$('route-plan').value;
+ plannedRoute=Object.hasOwn(ROUTES,id)?id:null;
+ clear();
+ world.canvas.focus();
+});
 $('rime').onclick=()=>jumpTo('rime');$('vandal').onclick=()=>jumpTo('vandal');$('reload').onclick=()=>location.reload();
 $('start').onclick=()=>{if(saved&&!confirm('Start a new expedition and replace your local save?'))return;start(false)};$('resume').onclick=()=>start(true);$('resume').hidden=!saved;
 $('saveNote').textContent=saved?'Saved local expedition available.':'Progress saves at actions and pauses, on this device.';
