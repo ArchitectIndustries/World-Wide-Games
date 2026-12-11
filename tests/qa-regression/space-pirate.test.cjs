@@ -221,3 +221,30 @@ test('pulse computer is read-only and hit trace is transient, including finishin
  assert.equal(s.area,'moon');assert.equal(s.pulseFx,null);assert.equal(m.pulseStatus(s),'');
  assert.equal(m.newGame().pulseFx,null);
 });
+
+test('explicit frontier flight plans guide fuel and destination without changing authority or checkpoints',async()=>{
+ const m=await model,s=launch(m);
+ assert.equal(m.missionTarget(s,'vandal').label,'Power cell');
+ unlock(m,s);near(s,m.AREAS.moon.pad);
+ for(const id of ['rime','vandal']){
+  const route=m.ROUTES[id],required=2*route.cost;
+  for(let fuel=0;fuel<=20;fuel++){
+   s.fuel=fuel;const before=JSON.stringify(s);
+   const q=m.missionTarget(s,id);
+   assert.equal(q.action,fuel<required?'interact':'travel');
+   assert.equal(q.label,fuel<required?'Refuel for '+route.label+' ('+(required-fuel)+' more fuel)':'Launch to '+route.label+' ('+(fuel-required)+' fuel after return)');
+   assert.equal(JSON.stringify(s),before);
+   const clone=m.restore(m.checkpoint(s));assert.ok(clone);
+   m.travel(clone,id);
+   assert.equal(clone.area,fuel<required?'moon':id);
+   assert.equal(clone.fuel,fuel<required?fuel:fuel-route.cost);
+  }
+ }
+ s.fuel=14;
+ assert.equal(m.missionTarget(s,'auto').action,'travel');
+ assert.equal(m.missionTarget(s,'vandal').label,'Refuel for Vandal Reach (4 more fuel)');
+ assert.deepEqual(m.missionTarget(s,'__proto__'),m.missionTarget(s));
+ s.surveyed=s.claimed=s.vandalDefeated=s.raided=true;
+ assert.equal(m.missionTarget(s,'rime').label,'Expedition debrief');
+ s.debriefed=true;assert.equal(m.missionTarget(s,'rime').action,'travel');
+});
