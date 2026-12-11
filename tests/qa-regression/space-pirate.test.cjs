@@ -183,7 +183,8 @@ test('physical movement aliases and repeat events retain independent ownership',
  assert.ok(first>=0&&last>first);
  const handlers={},keys=new Set(),pointers=new Map();
  const axis=new Function('document','keys','pointer','active','paused','HTMLButtonElement',src.slice(first,last)+';return axis')({addEventListener:(k,v)=>handlers[k]=v},keys,pointers,true,false,function(){});
- const event=(code,repeat=false)=>({code,repeat,preventDefault(){},target:null});
+ let prevented=0;
+ const event=(code,repeat=false,target=null)=>({code,repeat,preventDefault(){prevented++},target});
  const down=(code,repeat=false)=>handlers.keydown(event(code,repeat)),up=code=>handlers.keyup(event(code));
  for(const [a,b,dir] of [['ArrowRight','KeyD',[1,0]],['ArrowLeft','KeyA',[-1,0]],['ArrowUp','KeyW',[0,-1]],['ArrowDown','KeyS',[0,1]]]){
    for(const [one,two] of [[a,b],[b,a]]){down(one);down(two);up(one);assert.deepEqual(axis(),dir);up(two);assert.deepEqual(axis(),[0,0]);}
@@ -192,6 +193,19 @@ test('physical movement aliases and repeat events retain independent ownership',
  up('KeyW');down('KeyW');assert.deepEqual(axis(),[0,-1]);up('KeyW');
  pointers.set(7,'right');down('KeyD');up('KeyD');assert.deepEqual(axis(),[1,0]);pointers.clear();
  down('KeyA');down('ArrowRight');assert.deepEqual(axis(),[0,0]);up('KeyA');assert.deepEqual(axis(),[1,0]);up('ArrowRight');assert.deepEqual(axis(),[0,0]);
+ const nativeSelect={tagName:'SELECT'},previous=prevented;
+ for(const code of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyD','Space','Enter','KeyE','KeyP','Escape']){
+   handlers.keydown(event(code,false,nativeSelect));assert.deepEqual(axis(),[0,0]);
+ }
+ assert.equal(prevented,previous,'picker keys must reach native control');
+ down('KeyD');handlers.keyup(event('KeyD',false,nativeSelect));assert.deepEqual(axis(),[0,0]);
+ const changeStart=src.indexOf("$('route-plan').addEventListener('change',");
+ const changeEnd=src.indexOf("\n$('rime').onclick",changeStart);
+ assert.ok(changeStart>=0&&changeEnd>changeStart);
+ const plan={value:'vandal'},hooks={};let resets=0,focuses=0;
+ const readPlan=new Function('$','ROUTES','clear','world','let plannedRoute=null;'+src.slice(changeStart,changeEnd)+';return ()=>plannedRoute')(()=>({get value(){return plan.value},addEventListener:(k,v)=>hooks[k]=v}),{rime:{},vandal:{}},()=>resets++,{canvas:{focus:()=>focuses++}});
+ hooks.change();assert.equal(readPlan(),'vandal');assert.equal(resets,1);assert.equal(focuses,0,'selection must not steal focus');
+ plan.value='rime';hooks.change();assert.equal(readPlan(),'rime');assert.equal(focuses,0);
 });
 
 test('pulse computer is read-only and hit trace is transient, including finishing shots',async()=>{
