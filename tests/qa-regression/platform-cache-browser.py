@@ -279,7 +279,35 @@ def check_frontier(browser, mobile=False, fresh=True):
             expect(p.locator("#health")).to_have_text("100%")
         return_moon()
         expect(p.locator("#fuel")).to_have_text("6 / 20")
-        refuel();flight("vandal")
+        # Deliberately plan the next destination before leaving the landing pad.
+        # This is actual browser select/change, followed by normal movement and input;
+        # the native picker itself is not physical-device tested.
+        expect(p.locator("#route-plan")).to_have_value("auto")
+        expect(p.locator("#vandal")).to_be_disabled()
+        p.locator("#route-plan").select_option("vandal")
+        tick()
+        expect(p.locator("#course")).to_contain_text("Refuel for Vandal Reach (12 more fuel)")
+        assert saved()["fuel"]==6
+        capture(p,"vandal-planned-refuel")
+        if mobile and fresh:
+            for w,h in [(320,568),(390,844),(844,390),(568,320)]:
+                p.set_viewport_size({"width":w,"height":h});tick()
+                geometry=p.evaluate("""() => {
+                  const r=s=>document.querySelector(s).getBoundingClientRect();
+                  const f=r('#flight'),s=r('#route-plan'),pad=r('.touch .pad'),actions=r('.touch .actions');
+                  return {left:f.left,right:f.right,top:f.top,bottom:f.bottom,
+                    selectWidth:s.width,padTop:pad.top,actionsTop:actions.top};
+                }""")
+                assert geometry["left"]>=0 and geometry["right"]<=w+1 and geometry["top"]>=0,(w,h,geometry)
+                assert geometry["selectWidth"]>0 and geometry["bottom"]<=min(geometry["padTop"],geometry["actionsTop"])+2,(w,h,geometry)
+                capture(p,"route-plan-"+str(w)+"x"+str(h))
+                print("PASS Space Pirate flight planner control clearance",w,h,geometry,flush=True)
+            p.set_viewport_size(viewport);tick()
+        refuel()
+        expect(p.locator("#course")).to_contain_text("Launch to Vandal Reach (2 fuel after return)")
+        flight("vandal")
+        expect(p.locator("#route-plan")).to_have_value("auto")
+        print("PASS Space Pirate planned Vandal route: 6 fuel -> depot -> 20 -> launch, plan reset",label,flush=True)
         expect(p.locator("#location")).to_contain_text("VANDAL REACH")
         expect(p.locator("#combat-status")).to_contain_text("DRONE 90/90")
         expect(p.locator("#combat-status")).to_contain_text("OUT OF RANGE")
