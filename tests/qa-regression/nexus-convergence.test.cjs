@@ -356,3 +356,29 @@ test('performance HUD refresh stays at 30-frame intervals after the rolling wind
   assert.equal(game.frameTimes.length, 120);
   assert.equal(game.perfFrames, 0);
 });
+
+test('Archive reduced motion keeps natural Resonance visuals still without changing other fragments', () => {
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(root, 'assets/nexus-convergence/arena.js'), 'utf8');
+  const first = source.indexOf('  // fragments\n');
+  const last = source.indexOf('  // projectiles\n', first);
+  assert.ok(first >= 0 && last > first);
+  const block = new vm.Script(source.slice(first, last));
+  for (const isArchive of [false, true]) for (const reduced of [false, true]) for (const value of [20, 34]) {
+    const q = {id: 7, x: 3, y: 0.9, z: -4, value};
+    const m = {position: {set(...v) { this.v = v; }}, rotation: {}};
+    const g = {reduced, frags: new Map([[q.id, m]])};
+    const s = {fragments: [q]};
+    const ctx = vm.createContext({s, g, isArchive, time: 0, scene: {remove() { throw Error('unexpected remove'); }}});
+    const before = JSON.stringify(s);
+    for (const time of [0.5, 1.75, 4.1]) {
+      ctx.time = time;
+      block.runInContext(ctx);
+      const still = isArchive && reduced && value === 34;
+      assert.deepEqual(m.position.v, [q.x, q.y + (still ? 0 : 0.12 * Math.sin(time * 3 + q.id)), q.z]);
+      assert.equal(m.rotation.y, still ? q.id : time * 2 + q.id);
+      assert.equal(JSON.stringify(s), before, 'render must not mutate simulation state');
+    }
+  }
+});
