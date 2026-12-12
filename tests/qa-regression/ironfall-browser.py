@@ -227,6 +227,65 @@ if (location.pathname.endsWith('/games/ironfall-frontier/index.html')) {
 """
 
 
+def keyboard_alias_ownership(browser):
+    """Native Chromium events, deterministic frame clock, visible Haven distances."""
+    context = browser.new_context(viewport={"width": 780, "height": 560}, reduced_motion="reduce",
+                                  service_workers="block")
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script(FRAME_CLOCK)
+    def step(n):
+        page.evaluate("(n)=>playFrames(n)", n)
+    def distance():
+        return int(re.search(r"Foundry (\d+)m", page.locator("#hud").inner_text()).group(1))
+    try:
+        page.goto(URL)
+        page.locator("#start").click()
+        step(1)
+        assert "HAVEN OUTPOST" in page.locator("#hud").inner_text()
+        page.keyboard.down("w")
+        page.keyboard.down("ArrowUp")
+        step(8)
+        before = distance()
+        page.keyboard.up("w")
+        step(12)
+        after = distance()
+        assert before - after >= 2, (before, after, "ArrowUp must survive W release")
+        page.keyboard.up("ArrowUp")
+        step(12)
+        assert distance() == after
+        page.keyboard.down("ArrowDown")
+        page.keyboard.down("s")
+        step(8)
+        before = distance()
+        page.keyboard.up("ArrowDown")
+        step(12)
+        after = distance()
+        assert after - before >= 2, (before, after, "S must survive ArrowDown release")
+        page.keyboard.up("s")
+        step(12)
+        assert distance() == after
+        page.keyboard.down("w")
+        page.keyboard.press("Escape")
+        assert page.locator("#heading").inner_text() == "Haven paused"
+        page.keyboard.press("Escape")
+        step(1)
+        before = distance()
+        page.keyboard.down("w")  # repeated held physical key after reset
+        step(12)
+        assert distance() == before, "stale repeat must not restart movement"
+        page.keyboard.up("w")
+        page.keyboard.down("w")
+        step(12)
+        page.keyboard.up("w")
+        assert before - distance() >= 2
+        assert not errors, errors
+        print("PASS Ironfall native keyboard alias ownership, neutral release and pause/rearm", flush=True)
+    finally:
+        context.close()
+
+
 def catalog_extraction(browser, region):
     """Existing profile makes Ashwood available. Every objective uses normal keyboard input."""
     context = browser.new_context(viewport={"width": 780, "height": 560}, reduced_motion="reduce",
@@ -431,10 +490,13 @@ with sync_playwright() as p:
     )
     try:
         if len(sys.argv) > 1:
+            if 'foundry' in sys.argv[1:]:
+                keyboard_alias_ownership(browser)
             for mission in sys.argv[1:]:
                 assert mission in ("foundry", "ashwood")
                 catalog_extraction(browser, mission)
             sys.exit(0)
+        keyboard_alias_ownership(browser)
         run(browser, False)
         run(browser, True)
         faction_fixture(browser,'restore','relay','Relay resonator',100)
