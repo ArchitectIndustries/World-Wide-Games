@@ -183,7 +183,8 @@ test('physical movement aliases and repeat events retain independent ownership',
  assert.ok(first>=0&&last>first);
  const handlers={},keys=new Set(),pointers=new Map();
  const axis=new Function('document','keys','pointer','active','paused','HTMLButtonElement',src.slice(first,last)+';return axis')({addEventListener:(k,v)=>handlers[k]=v},keys,pointers,true,false,function(){});
- const event=(code,repeat=false)=>({code,repeat,preventDefault(){},target:null});
+ let prevented=0;
+ const event=(code,repeat=false,target=null)=>({code,repeat,preventDefault(){prevented++},target});
  const down=(code,repeat=false)=>handlers.keydown(event(code,repeat)),up=code=>handlers.keyup(event(code));
  for(const [a,b,dir] of [['ArrowRight','KeyD',[1,0]],['ArrowLeft','KeyA',[-1,0]],['ArrowUp','KeyW',[0,-1]],['ArrowDown','KeyS',[0,1]]]){
    for(const [one,two] of [[a,b],[b,a]]){down(one);down(two);up(one);assert.deepEqual(axis(),dir);up(two);assert.deepEqual(axis(),[0,0]);}
@@ -192,6 +193,19 @@ test('physical movement aliases and repeat events retain independent ownership',
  up('KeyW');down('KeyW');assert.deepEqual(axis(),[0,-1]);up('KeyW');
  pointers.set(7,'right');down('KeyD');up('KeyD');assert.deepEqual(axis(),[1,0]);pointers.clear();
  down('KeyA');down('ArrowRight');assert.deepEqual(axis(),[0,0]);up('KeyA');assert.deepEqual(axis(),[1,0]);up('ArrowRight');assert.deepEqual(axis(),[0,0]);
+ const nativeSelect={tagName:'SELECT'},previous=prevented;
+ for(const code of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyD','Space','Enter','KeyE','KeyP','Escape']){
+   handlers.keydown(event(code,false,nativeSelect));assert.deepEqual(axis(),[0,0]);
+ }
+ assert.equal(prevented,previous,'picker keys must reach native control');
+ down('KeyD');handlers.keyup(event('KeyD',false,nativeSelect));assert.deepEqual(axis(),[0,0]);
+ const changeStart=src.indexOf("$('route-plan').addEventListener('change',");
+ const changeEnd=src.indexOf("\n$('rime').onclick",changeStart);
+ assert.ok(changeStart>=0&&changeEnd>changeStart);
+ const plan={value:'vandal'},hooks={};let resets=0,focuses=0;
+ const readPlan=new Function('$','ROUTES','clear','world','let plannedRoute=null;'+src.slice(changeStart,changeEnd)+';return ()=>plannedRoute')(()=>({get value(){return plan.value},addEventListener:(k,v)=>hooks[k]=v}),{rime:{},vandal:{}},()=>resets++,{canvas:{focus:()=>focuses++}});
+ hooks.change();assert.equal(readPlan(),'vandal');assert.equal(resets,1);assert.equal(focuses,0,'selection must not steal focus');
+ plan.value='rime';hooks.change();assert.equal(readPlan(),'rime');assert.equal(focuses,0);
 });
 
 test('pulse computer is read-only and hit trace is transient, including finishing shots',async()=>{
@@ -220,4 +234,31 @@ test('pulse computer is read-only and hit trace is transient, including finishin
  near(s,s.enemy);m.fire(s);assert.ok(s.pulseFx);near(s,m.AREAS.vandal.pad);m.interact(s);
  assert.equal(s.area,'moon');assert.equal(s.pulseFx,null);assert.equal(m.pulseStatus(s),'');
  assert.equal(m.newGame().pulseFx,null);
+});
+
+test('explicit frontier flight plans guide fuel and destination without changing authority or checkpoints',async()=>{
+ const m=await model,s=launch(m);
+ assert.equal(m.missionTarget(s,'vandal').label,'Power cell');
+ unlock(m,s);near(s,m.AREAS.moon.pad);
+ for(const id of ['rime','vandal']){
+  const route=m.ROUTES[id],required=2*route.cost;
+  for(let fuel=0;fuel<=20;fuel++){
+   s.fuel=fuel;const before=JSON.stringify(s);
+   const q=m.missionTarget(s,id);
+   assert.equal(q.action,fuel<required?'interact':'travel');
+   assert.equal(q.label,fuel<required?'Refuel for '+route.label+' ('+(required-fuel)+' more fuel)':'Launch to '+route.label+' ('+(fuel-required)+' fuel after return)');
+   assert.equal(JSON.stringify(s),before);
+   const clone=m.restore(m.checkpoint(s));assert.ok(clone);
+   m.travel(clone,id);
+   assert.equal(clone.area,fuel<required?'moon':id);
+   assert.equal(clone.fuel,fuel<required?fuel:fuel-route.cost);
+  }
+ }
+ s.fuel=14;
+ assert.equal(m.missionTarget(s,'auto').action,'travel');
+ assert.equal(m.missionTarget(s,'vandal').label,'Refuel for Vandal Reach (4 more fuel)');
+ assert.deepEqual(m.missionTarget(s,'__proto__'),m.missionTarget(s));
+ s.surveyed=s.claimed=s.vandalDefeated=s.raided=true;
+ assert.equal(m.missionTarget(s,'rime').label,'Expedition debrief');
+ s.debriefed=true;assert.equal(m.missionTarget(s,'rime').action,'travel');
 });

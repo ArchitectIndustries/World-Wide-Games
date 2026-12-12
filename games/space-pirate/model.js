@@ -56,7 +56,7 @@ export function nearby(s){
 }
 // The field scanner highlights one actionable mission site; it does not choose a
 // frontier destination, collect resources, change the save or move the player.
-export function missionTarget(s){
+export function missionTarget(s,plannedRoute=null){
  const a=AREAS[s.area],site=kind=>a.nodes.find(n=>n.kind===kind);
  const mark=(p,label,action='interact')=>p?{x:p.x,z:p.z,label,action}:null;
  if(s.area==='home'){
@@ -72,6 +72,13 @@ export function missionTarget(s){
   if(!s.relay)return mark(site('relay'),'Power relay');
   if(!s.moonDefeated)return mark(s.enemy,'Security drone','pulse');
   if(!s.refueled||s.claimed&&s.raided&&!s.debriefed)return mark(site('depot'),s.refueled?'Expedition debrief':'Fuel depot');
+  // An explicit, session-only plan is a scanner preference, not travel authority.
+  // The existing moon power, combat, refueling and final debrief take precedence.
+  if(Object.hasOwn(ROUTES,plannedRoute)){
+   const route=ROUTES[plannedRoute],required=2*route.cost;
+   if(s.fuel<required)return mark(site('depot'),'Refuel for '+route.label+' ('+(required-s.fuel)+' more fuel)');
+   return mark(a.pad,'Launch to '+route.label+' ('+(s.fuel-required)+' fuel after return)','travel');
+  }
   const remaining=Object.entries(ROUTES).filter(([id])=>id==='rime'?!s.claimed:!s.raided);
   const routes=remaining.length?remaining:Object.entries(ROUTES);
   if(!routes.some(([,route])=>s.fuel>=2*route.cost))return mark(site('depot'),'Fuel depot');

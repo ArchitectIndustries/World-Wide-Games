@@ -123,10 +123,10 @@ def check_ui(browser):
 # Fresh keyboard/touch runs and a separate moon checkpoint recovery run use
 # genuine browser inputs and the real game/render/save code.
 # A bounded synthetic RAF clock removes dependence on software GPU throughput.
-def check_frontier(browser, mobile=False, fresh=True):
+def check_frontier(browser, mobile=False, fresh=True, vandal_first=False):
     import hashlib
     from pathlib import Path
-    label = 'touch-fresh' if mobile and fresh else 'touch-moon' if mobile else 'keyboard-fresh'
+    label = 'keyboard-vandal-first' if vandal_first else 'touch-fresh' if mobile and fresh else 'touch-moon' if mobile else 'keyboard-fresh'
     frames = Path(os.environ.get('TPC_SPACE_PIRATE_FRAMES','space-pirate-screenshots'))
     frames.mkdir(parents=True, exist_ok=True)
     def capture(p, name):
@@ -210,8 +210,36 @@ def check_frontier(browser, mobile=False, fresh=True):
             walk(0,13);use();pos[:]=[0,13]
             expect(p.locator("#location")).to_contain_text("SELENE")
             expect(p.locator("#thermal-status")).to_be_hidden()
+        def check_plan_layout():
+            # A horizontal gap is just as safe as a vertical gap in short landscape;
+            # require clearance from every neighbouring panel and both touch clusters.
+            for w,h in [(320,568),(390,844),(844,390),(568,320)]:
+                p.set_viewport_size({"width":w,"height":h});tick()
+                expect(p.locator("#flight")).to_be_visible()
+                geometry=p.evaluate("""() => {
+                  const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();
+                    return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};
+                  return Object.fromEntries(['#flight','#route-plan','#rime','#vandal','.brief','.radar','.touch .pad','.touch .actions','.bottom'].map(s=>[s,rect(s)]));
+                }""")
+                capture(p,"route-plan-"+str(w)+"x"+str(h))
+                def gap(a,b):
+                    return max(b["left"]-a["right"],a["left"]-b["right"],b["top"]-a["bottom"],a["top"]-b["bottom"])
+                panels=['#flight','.brief','.radar','.touch .pad','.touch .actions','.bottom']
+                for i,a in enumerate(panels):
+                    r=geometry[a]
+                    assert r["left"]>=-1 and r["top"]>=-1 and r["right"]<=w+1 and r["bottom"]<=h+1,(w,h,a,geometry)
+                    for other in panels[i+1:]:
+                        assert gap(r,geometry[other])>=4,(w,h,a,other,geometry)
+                assert geometry["#route-plan"]["width"]>0 and geometry["#route-plan"]["height"]>=32,(w,h,geometry)
+                for button in ("#rime","#vandal"):
+                    assert geometry[button]["height"]>=42,(w,h,button,geometry)
+                print("PASS Space Pirate flight planner two-dimensional panel clearance",w,h,geometry,flush=True)
+            p.set_viewport_size(viewport);tick()
         tick(2)
         assert p.locator("#menu").is_hidden()
+        if mobile and not fresh:
+            p.locator("#route-plan").select_option("vandal");tick()
+            check_plan_layout()
         if fresh: capture(p, "kestrel-start")
         if not mobile:
             # Both physical bindings must remain independently held.
@@ -249,7 +277,29 @@ def check_frontier(browser, mobile=False, fresh=True):
             assert saved()["moonDefeated"],saved()
             refuel();walk(0,13)
             expect(p.locator("#flight")).to_be_visible()
+        if vandal_first:
+            assert fresh and not mobile
+            p.locator("#route-plan").select_option("vandal");tick()
+            expect(p.locator("#course")).to_contain_text("Launch to Vandal Reach (2 fuel after return)")
+            flight("vandal")
+            expect(p.locator("#route-plan")).to_have_value("auto")
+            expect(p.locator("#location")).to_contain_text("VANDAL REACH")
+            walk(0,0)
+            for _ in range(3):fire()
+            assert saved()["vandalDefeated"],saved()
+            walk(9,-12);use()
+            assert saved()["raided"] and not saved()["claimed"]
+            return_moon()
+            expect(p.locator("#fuel")).to_have_text("2 / 20")
+            expect(p.locator("#rime")).to_be_disabled()
+            p.locator("#route-plan").select_option("rime");tick()
+            expect(p.locator("#course")).to_contain_text("Refuel for Rime IX (12 more fuel)")
+            refuel();walk(0,13)
+            expect(p.locator("#flight")).to_be_visible()
+        p.locator("#route-plan").select_option("rime");tick()
+        expect(p.locator("#course")).to_contain_text("Launch to Rime IX (6 fuel after return)")
         click("#rime")
+        expect(p.locator("#route-plan")).to_have_value("auto")
         expect(p.locator("#location")).to_contain_text("RIME IX")
         expect(p.locator("#thermal-status")).to_contain_text("THERMAL SHELTER")
         expect(p.locator("#thermal-status")).to_have_attribute("data-state","sheltered")
@@ -279,39 +329,98 @@ def check_frontier(browser, mobile=False, fresh=True):
             expect(p.locator("#health")).to_have_text("100%")
         return_moon()
         expect(p.locator("#fuel")).to_have_text("6 / 20")
-        refuel();flight("vandal")
-        expect(p.locator("#location")).to_contain_text("VANDAL REACH")
-        expect(p.locator("#combat-status")).to_contain_text("DRONE 90/90")
-        expect(p.locator("#combat-status")).to_contain_text("OUT OF RANGE")
-        assert p.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")==mobile
-        if mobile and fresh:
-            for w,h in [(320,568),(844,390),(568,320),(390,844)]:
-                p.set_viewport_size({"width":w,"height":h})
+        if vandal_first:
+            # Mandatory report wins over an explicit plan even when fuel is low.
+            p.locator("#route-plan").select_option("vandal");tick()
+            expect(p.locator("#course")).to_contain_text("Expedition debrief")
+            expect(p.locator("#vandal")).to_be_disabled()
+            print("PASS Space Pirate fresh Vandal-first route: 20 -> 2, refuel -> 20, Rime return -> 6; debrief precedence",flush=True)
+        else:
+            # Deliberately plan the next destination before leaving the landing pad.
+            # This is actual browser select/change, followed by normal movement and input;
+            # the native picker itself is not physical-device tested.
+            expect(p.locator("#route-plan")).to_have_value("auto")
+            expect(p.locator("#vandal")).to_be_disabled()
+            if mobile:
+                p.locator("#route-plan").select_option("vandal")
                 tick()
-                geometry=p.evaluate("""() => {
-                  const r=s=>document.querySelector(s).getBoundingClientRect();
-                  const brief=r('.brief'),radar=r('.radar'),pad=r('.touch .pad'),actions=r('.touch .actions');
-                  return {briefBottom:brief.bottom,briefRight:brief.right,radarLeft:radar.left,
-                    padTop:pad.top,actionsTop:actions.top};
-                }""")
-                assert geometry["briefBottom"]<=min(geometry["padTop"],geometry["actionsTop"]),(w,h,geometry)
-                assert geometry["briefRight"]<=geometry["radarLeft"],(w,h,geometry)
-                print("PASS Space Pirate pulse HUD clearance",w,h,geometry,flush=True)
-        walk(0,0)
-        expect(p.locator("#combat-status")).to_contain_text("READY")
-        fire(check=True)
-        expect(p.locator("#combat-status")).to_contain_text("DRONE 60/90")
-        for _ in range(2):fire()
-        assert saved()["vandalDefeated"],saved()
-        expect(p.locator("#combat-status")).to_be_hidden()
-        walk(9,-12)
-        capture(p,"vandal-sealed")
-        use()
-        assert saved()["raided"]
-        tick(8)
-        capture(p,"vandal-recovered")
-        return_moon()
-        expect(p.locator("#fuel")).to_have_text("2 / 20")
+            else:
+                # Native keyboard navigation; selection must not steal focus.
+                prior=saved()["player"]
+                p.locator("#view").focus()
+                p.keyboard.press("Tab")
+                expect(p.locator("#pause")).to_be_focused()
+                p.keyboard.press("Tab")
+                expect(p.locator("#route-plan")).to_be_focused()
+                for key, value in [("End","vandal"),("Home","auto"),("ArrowDown","rime"),("ArrowDown","vandal")]:
+                    p.keyboard.press(key)
+                    tick()
+                    expect(p.locator("#route-plan")).to_have_value(value)
+                    expect(p.locator("#route-plan")).to_be_focused()
+                p.keyboard.press("Shift+Tab")
+                expect(p.locator("#pause")).to_be_focused()
+                p.keyboard.down("ArrowRight")
+                p.keyboard.down("d")
+                tick()
+                p.keyboard.up("ArrowRight")
+                tick()
+                p.keyboard.up("d")
+                tick(2)
+                click("#pause")
+                after=saved()["player"]
+                assert abs(after["x"]-prior["x"]-1.44)<.03 and abs(after["z"]-prior["z"])<.03,(prior,after)
+                pos[:]=[after["x"],after["z"]]
+                click("#continue")
+                print("PASS Space Pirate native Tab/arrow route revision and post-picker alias release",flush=True)
+                # A plan is intentionally session-only, even before a launch.
+                p.reload(wait_until="load")
+                click("#resume")
+                expect(p.locator("#route-plan")).to_have_value("auto")
+                pos[:]=[saved()["player"]["x"],saved()["player"]["z"]]
+                p.locator("#route-plan").select_option("vandal")
+                tick()
+            expect(p.locator("#course")).to_contain_text("Refuel for Vandal Reach (12 more fuel)")
+            assert saved()["fuel"]==6
+            capture(p,"vandal-planned-refuel")
+            if mobile and fresh:
+                check_plan_layout()
+            refuel()
+            expect(p.locator("#course")).to_contain_text("Launch to Vandal Reach (2 fuel after return)")
+            flight("vandal")
+            expect(p.locator("#route-plan")).to_have_value("auto")
+            print("PASS Space Pirate planned Vandal route: 6 fuel -> depot -> 20 -> launch, plan reset",label,flush=True)
+            expect(p.locator("#location")).to_contain_text("VANDAL REACH")
+            expect(p.locator("#combat-status")).to_contain_text("DRONE 90/90")
+            expect(p.locator("#combat-status")).to_contain_text("OUT OF RANGE")
+            assert p.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")==mobile
+            if mobile and fresh:
+                for w,h in [(320,568),(844,390),(568,320),(390,844)]:
+                    p.set_viewport_size({"width":w,"height":h})
+                    tick()
+                    geometry=p.evaluate("""() => {
+                      const r=s=>document.querySelector(s).getBoundingClientRect();
+                      const brief=r('.brief'),radar=r('.radar'),pad=r('.touch .pad'),actions=r('.touch .actions');
+                      return {briefBottom:brief.bottom,briefRight:brief.right,radarLeft:radar.left,
+                        padTop:pad.top,actionsTop:actions.top};
+                    }""")
+                    assert geometry["briefBottom"]<=min(geometry["padTop"],geometry["actionsTop"]),(w,h,geometry)
+                    assert geometry["briefRight"]<=geometry["radarLeft"],(w,h,geometry)
+                    print("PASS Space Pirate pulse HUD clearance",w,h,geometry,flush=True)
+            walk(0,0)
+            expect(p.locator("#combat-status")).to_contain_text("READY")
+            fire(check=True)
+            expect(p.locator("#combat-status")).to_contain_text("DRONE 60/90")
+            for _ in range(2):fire()
+            assert saved()["vandalDefeated"],saved()
+            expect(p.locator("#combat-status")).to_be_hidden()
+            walk(9,-12)
+            capture(p,"vandal-sealed")
+            use()
+            assert saved()["raided"]
+            tick(8)
+            capture(p,"vandal-recovered")
+            return_moon()
+            expect(p.locator("#fuel")).to_have_text("2 / 20")
         refuel()
         assert saved()["debriefed"]
         expect(p.locator("#objective")).to_contain_text("Expedition complete")
@@ -320,6 +429,7 @@ def check_frontier(browser, mobile=False, fresh=True):
         click("#resume")
         expect(p.locator("#objective")).to_contain_text("Expedition complete")
         assert saved()["claimed"] and saved()["raided"] and saved()["debriefed"]
+        expect(p.locator("#route-plan")).to_have_value("auto")
         capture(p,"debrief-reloaded")
         pos[:]=[saved()["player"]["x"],saved()["player"]["z"]]
         flight("vandal")
@@ -417,5 +527,6 @@ if __name__=="__main__":
         check_frontier(browser)
         check_frontier(browser, mobile=True, fresh=False)
         check_frontier(browser, mobile=True, fresh=True)
+        check_frontier(browser, vandal_first=True)
         check_pulse_trace(browser)
         browser.close()
