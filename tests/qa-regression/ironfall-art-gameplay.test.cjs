@@ -12,18 +12,18 @@ const ashwoodSource=fs.readFileSync(path.join(base,'ashwood.js'),'utf8');
 // This mock verifies geometry and simulation wiring, not GPU compilation or browser visuals.
 function mockStorage(){const data=new Map();return {getItem:k=>data.has(k)?data.get(k):null,setItem:(k,v)=>data.set(k,v)};}
 function harness({haven=false,storage=mockStorage()}={}){
-  const events=[];
+  const events=[],listeners=new Map();
   const win={localStorage:storage,location:{origin:"https://games.example"},parent:{postMessage:(message,origin)=>events.push({message,origin})}};new Function('window',art)(win);new Function('window',progression)(win);new Function('window',audioSource)(win);new Function('window',ashwoodSource)(win);new Function('window',navigationSource)(win);
   const calls={draw:0,invalid:0};
   const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,getAttribLocation:(_,name)=>name==='a'?0:1,getUniformLocation:(_,name)=>name,drawArrays:(_,__,count)=>{calls.draw++;if(!(count>0&&count%3===0))calls.invalid++;},uniform3fv:(_,v)=>{if(v.length!==3||!v.every(Number.isFinite))calls.invalid++;},uniform1f:(_,v)=>{if(!Number.isFinite(v))calls.invalid++;}},{get:(o,k)=>k in o?o[k]:typeof k==='string'&&k===k.toUpperCase()?1:()=>({})});
   const elems={};const el=id=>elems[id]??={hidden:false,textContent:'',focus(){},addEventListener(){},clientWidth:1280,clientHeight:720,getContext:()=>gl};
   const doc={getElementById:el,querySelectorAll:()=>[],addEventListener(){},hidden:false};
   // Expose private state only inside the test copy, never in the public runtime.
-  const instrumented=game.replace(/\}\)\(\);\s*$/,'window.testAPI={reset,play,tick,pulse,render,free,routeTo,clearLine,cameraDistance,keys,interact,missionStage,panel,enterHaven,startExpedition,purchase,kitAction,profileStore,get kitStats(){return kitStats},settle,workshop,guide,departure,ashwoodDeparture,ashwood,get stationOnline(){return stationOnline},get cacheClaimed(){return cacheClaimed},evade,sweepHits,sentinelStatus,get evadeTime(){return evadeTime},get evadeCooldown(){return evadeCooldown},surveyor,chooseAccord,accordAvailable,accordHistory,get accordChoice(){return accordChoice},get region(){return region},get maxHealth(){return maxHealth},get energy(){return energy},get expeditionId(){return expeditionId},get gateLift(){return gateLift},get scrap(){return scrap},get scrapCount(){return scrapCount},get player(){return player},get drones(){return drones},get cores(){return cores},get mode(){return mode},get health(){return health},get stamina(){return stamina},get gait(){return gait}};})();');
+  const instrumented=game.replace(/\}\)\(\);\s*$/,'window.testAPI={reset,play,tick,pulse,render,free,routeTo,clearLine,cameraDistance,keys:{add:k=>keys.set(k,k),delete:k=>keys.delete(k),clear:()=>keys.clear()},held,interact,missionStage,panel,enterHaven,startExpedition,purchase,kitAction,profileStore,get kitStats(){return kitStats},settle,workshop,guide,departure,ashwoodDeparture,ashwood,get stationOnline(){return stationOnline},get cacheClaimed(){return cacheClaimed},evade,sweepHits,sentinelStatus,get evadeTime(){return evadeTime},get evadeCooldown(){return evadeCooldown},surveyor,chooseAccord,accordAvailable,accordHistory,get accordChoice(){return accordChoice},get region(){return region},get maxHealth(){return maxHealth},get energy(){return energy},get expeditionId(){return expeditionId},get gateLift(){return gateLift},get scrap(){return scrap},get scrapCount(){return scrapCount},get player(){return player},get drones(){return drones},get cores(){return cores},get mode(){return mode},get health(){return health},get stamina(){return stamina},get gait(){return gait}};})();');
   assert.notEqual(instrumented,game);
-  new Function('window','document','matchMedia','addEventListener','requestAnimationFrame','cancelAnimationFrame','devicePixelRatio',instrumented)(win,doc,()=>({matches:false}),()=>{},()=>1,()=>{},1);
+  new Function('window','document','matchMedia','addEventListener','requestAnimationFrame','cancelAnimationFrame','devicePixelRatio',instrumented)(win,doc,()=>({matches:false}),(name,fn)=>listeners.set(name,fn),()=>1,()=>{},1);
   if(!haven)assert.equal(win.testAPI.startExpedition(),true);
-  return {events,api:win.testAPI,meshes:win.IronfallArt.meshes,calls,progression:win.IronfallProgression,audioFactory:win.IronfallAudio,storage};
+  return {events,listeners,api:win.testAPI,meshes:win.IronfallArt.meshes,calls,progression:win.IronfallProgression,audioFactory:win.IronfallAudio,storage};
 }
 test('every mesh has finite positions and unit normals',()=>{const {meshes}=harness();assert.equal(Object.keys(meshes).length,5);for(const v of Object.values(meshes)){assert.equal(v.length%18,0);assert.ok(v.length>0);for(let i=0;i<v.length;i+=6){assert.ok(v.slice(i,i+6).every(Number.isFinite));assert.ok(Math.abs(Math.hypot(v[i+3],v[i+4],v[i+5])-1)<1e-5);}}});
 test('mock renderer receives finite uniforms and valid geometry counts',()=>{const {api,calls}=harness();api.play();api.render();assert.ok(calls.draw>100);assert.equal(calls.invalid,0);});
@@ -31,6 +31,30 @@ test('every initial core and enemy spawn is clear',()=>{const {api}=harness();as
 function openGate(api){api.player.x=api.panel.x;api.player.z=api.panel.z;assert.equal(api.interact(),true);for(let i=0;i<15;i++)api.tick(.05);assert.equal(api.gateLift,1);}
 test('all core routes are reachable after repair',()=>{const {api}=harness();api.play();openGate(api);assert.ok(api.cores.every(p=>api.routeTo(api.player,p).length>0));});
 test('Sentinel is mechanically distinct',()=>{const {api}=harness();assert.equal(api.drones.find(d=>d.kind==='sentinel').hp,4);assert.ok(api.drones.filter(d=>d.kind==='tracker').every(d=>d.hp===2));});
+test('native keyboard aliases retain independent ownership and stale repeats do not rearm',()=>{
+  const {api,listeners}=harness({haven:true});api.enterHaven();
+  const emit=(type,key,code,repeat=false)=>listeners.get(type)({key,code,repeat,preventDefault(){}});
+  for(const [letter,code,arrow] of [['w','KeyW','ArrowUp'],['a','KeyA','ArrowLeft'],['s','KeyS','ArrowDown'],['d','KeyD','ArrowRight']]){
+    for(const order of [[letter,code,arrow,arrow],[arrow,arrow,letter,code]]){
+      const [first,firstCode,second,secondCode]=order;
+      emit('keydown',first,firstCode);emit('keydown',second,secondCode);
+      assert.ok(api.held(letter));emit('keyup',first,firstCode);
+      assert.ok(api.held(letter),'releasing '+first+' must preserve '+second);
+      emit('keyup',second,secondCode);assert.equal(api.held(letter),false);
+    }
+  }
+  const before=api.player.z;
+  emit('keydown','w','KeyW');emit('keydown','ArrowUp','ArrowUp');emit('keyup','w','KeyW');api.tick(.05);
+  assert.ok(api.player.z<before,'held arrow must move player after W release');
+  emit('keyup','ArrowUp','ArrowUp');const stopped=api.player.z;api.tick(.05);assert.equal(api.player.z,stopped);
+  emit('keydown','Shift','ShiftLeft');emit('keydown','Shift','ShiftRight');emit('keyup','Shift','ShiftLeft');
+  assert.ok(api.held('shift'));emit('keyup','Shift','ShiftRight');assert.equal(api.held('shift'),false);
+  emit('keydown','W','KeyW');emit('keyup','w','KeyW');assert.equal(api.held('w'),false);
+  emit('keydown','w','KeyW');api.play();assert.equal(api.held('w'),false);
+  emit('keydown','w','KeyW',true);assert.equal(api.held('w'),false);
+  emit('keyup','w','KeyW');emit('keydown','w','KeyW');assert.ok(api.held('w'));emit('keyup','w','KeyW');
+  emit('keydown','w','KeyW');listeners.get('blur')();assert.equal(api.held('w'),false);
+});
 test('sprint advances player and consumes stamina',()=>{const {api}=harness();api.play();api.keys.add('w');api.keys.add('shift');for(let i=0;i<15;i++)api.tick(.05);assert.ok(api.stamina<100&&api.player.z<12&&api.gait>.5);});
 test('idle animation settles when movement stops',()=>{const {api}=harness();api.play();api.keys.add('w');for(let i=0;i<15;i++)api.tick(.05);api.keys.clear();for(let i=0;i<20;i++)api.tick(.05);assert.ok(api.gait<.01);});
 test('collecting all cores then extracting wins',()=>{const {api}=harness();api.play();openGate(api);for(const d of api.drones)d.hp=0;for(const c of api.cores){api.player.x=c.x;api.player.z=c.z;api.tick(.01);}api.player.x=0;api.player.z=14;api.tick(.01);assert.equal(api.mode,'won');assert.equal(api.profileStore.snapshot().salvage,3);assert.equal(api.profileStore.snapshot().expeditions,1);});
