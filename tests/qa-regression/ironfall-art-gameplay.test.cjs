@@ -50,6 +50,12 @@ test('native keyboard aliases retain independent ownership and stale repeats do 
   emit('keydown','Shift','ShiftLeft');emit('keydown','Shift','ShiftRight');emit('keyup','Shift','ShiftLeft');
   assert.ok(api.held('shift'));emit('keyup','Shift','ShiftRight');assert.equal(api.held('shift'),false);
   emit('keydown','W','KeyW');emit('keyup','w','KeyW');assert.equal(api.held('w'),false);
+  for(const fallback of ['', 'Unidentified']){
+    emit('keydown','W',fallback);emit('keydown','ArrowUp',fallback);emit('keyup','w',fallback);
+    assert.ok(api.held('w'),'legacy key identity must normalize case and preserve aliases');
+    emit('keyup','ArrowUp',fallback);assert.equal(api.held('w'),false);
+    emit('keydown','W',fallback);emit('keyup','w',fallback);assert.equal(api.held('w'),false);
+  }
   emit('keydown','w','KeyW');api.play();assert.equal(api.held('w'),false);
   emit('keydown','w','KeyW',true);assert.equal(api.held('w'),false);
   emit('keyup','w','KeyW');emit('keydown','w','KeyW');assert.ok(api.held('w'));emit('keyup','w','KeyW');
