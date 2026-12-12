@@ -361,6 +361,8 @@ def catalog_extraction(browser, region):
                 if "DISABLE SENTINEL" not in hud():
                     break
                 assert "SWEEP · LEAVE MARKED SECTOR" in hud(), hud()
+                if i == 0:
+                    capture("foundry-sentinel-windup")
                 move("s", 16)
                 step(6)
                 move("w", 16)

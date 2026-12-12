@@ -7,7 +7,18 @@ function mesh(tris){const out=[];for(const [a,b,c] of tris){const u=b.map((v,i)=
 function lathe(profile,sides){const t=[];const p=(r,y,i)=>[r*Math.cos(i*T/sides),y,r*Math.sin(i*T/sides)];for(let k=0;k<profile.length-1;k++){const [y,r]=profile[k],[Y,R]=profile[k+1];for(let i=0;i<sides;i++){const a=p(r,y,i),b=p(r,y,i+1),c=p(R,Y,i+1),d=p(R,Y,i);t.push([a,d,c],[a,c,b]);}}return mesh(t);}
 const v=[[-.5,-.5,-.5],[.5,-.5,-.5],[.5,.5,-.5],[-.5,.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]];
 const tri=[0,2,1,0,3,2,4,5,6,4,6,7,0,5,4,0,1,5,3,7,6,3,6,2,0,4,7,0,7,3,1,2,6,1,6,5];
-const meshes={box:mesh(Array.from({length:12},(_,i)=>tri.slice(i*3,i*3+3).map(j=>v[j]))),
+function sweepOutline(halfAngle){
+  const segments=32;
+  const point=(i,r)=>{const a=(2*i/segments-1)*halfAngle;return [Math.sin(a)*r,0,Math.cos(a)*r];};
+  const triangles=[];
+  for(let i=0;i<segments;i++){
+    const a=point(i,1),b=point(i+1,1),c=point(i+1,.96),d=point(i,.96);
+    triangles.push([a,b,c],[a,c,d]);
+  }
+  return mesh(triangles);
+}
+const sweepHalfAngle=Math.PI/3;
+const meshes={...root.IronfallSentinelMeshes,sweepOutline:sweepOutline(sweepHalfAngle),box:mesh(Array.from({length:12},(_,i)=>tri.slice(i*3,i*3+3).map(j=>v[j]))),
 armor:lathe([[-.5,0],[-.5,.30],[-.34,.49],[.32,.48],[.5,.31],[.5,0]],8),
 cylinder:lathe([[-.5,0],[-.5,.5],[.5,.5],[.5,0]],12),
 orb:lathe([[-.5,0],[-.43,.25],[-.25,.43],[0,.5],[.25,.43],[.43,.25],[.5,0]],12),
@@ -28,13 +39,30 @@ part('armor',side*.18,.29,-sw*.15,.24,.39,.26,dark,sw*.33);
 part('armor',side*.18,.11,-sw*.12+.10,.29,.19,.44,steel);}
 if(p.kit==='relay'){for(const side of [-1,1]){part('cylinder',side*.25,1.38,-.40,.16,.62,.17,[.20,.45,.54]);part('box',side*.25,1.57,-.49,.10,.16,.04,[.32,.96,1],0,.9);}part('orb',0,1.37,-.48,.25,.25,.15,[.33,.9,1],0,.85);}else if(p.kit==='guild'){for(const side of [-1,1]){part('armor',side*.30,1.10,-.30,.22,.48,.25,[.80,.43,.17]);part('box',side*.30,1.04,-.45,.16,.17,.06,[1,.70,.26],0,.7);}}if(p.pulse>0){part('cylinder',.43,1.05,.32,.15,.17,.15,glow,Math.PI/2,.9);}
 }
-function machine(draw,d,time){const heavy=d.kind==='sentinel',scale=heavy?1.3:1,eye=d.windup>0?[1,.63,.08]:d.alert>0?[1,.17,.06]:[.18,.7,1];const bob=d.moving?.04*Math.sin(time*5+d.phase):0;
+function machine(draw,d,time,reduced=false){const heavy=d.kind==='sentinel',scale=heavy?1.3:1,eye=d.windup>0?[1,.63,.08]:d.alert>0?[1,.17,.06]:[.18,.7,1];const bob=d.moving?.04*Math.sin(time*5+d.phase):0;
 const part=(m,x,y,z,w,h,dep,col,tilt=0,em=0)=>{const cy=Math.cos(d.heading),sy=Math.sin(d.heading);draw(m,d.x+scale*(x*cy+z*sy),scale*y+bob,d.z+scale*(z*cy-x*sy),scale*w,scale*h,scale*dep,col,d.heading,tilt,em);};
-part('armor',0,.83,0,.86,.58,.98,rust);part('armor',0,1.11,0,.75,.23,.83,steel);
+part(heavy?'sentinelChassis':'armor',0,.83,0,heavy?1.22:.86,heavy?.78:.58,heavy?1.18:.98,rust);part('armor',0,1.11,0,.75,.23,.83,steel);
 part('armor',0,.96,.54,.62,.35,.34,dark);part('orb',0,.98,.71,.24,.21,.18,eye,0,.9);
 for(const side of [-1,1]){part('cylinder',side*.49,.71,0,.23,.26,.23,brass);
 for(const fore of [-1,1]){const gait=Math.sin(d.phase+time*7+side*fore*1.8)*(d.moving?.16:0);part('armor',side*.65,.49,fore*.34+gait,.19,.55,.23,steel,fore*.18);part('armor',side*.69,.15,fore*.37+gait,.29,.18,.33,dark);}}
-if(heavy){const open=d.recover>0&&d.exposed;for(const side of [-1,1]){part('armor',side*(open?.47:.29),1.22,0,.39,.29,.77,steel,open?side*.35:0);part('box',side*.43,.94,-.33,.09,.15,.42,brass);}part('armor',0,1.38,-.06,.55,open?.16:.30,.64,open?glow:steel,0,open?.8:0);part('cylinder',0,1.38,.47,.19,.68,.19,dark,Math.PI/2);part('box',0,1.24,-.5,.30,.08,.05,eye,0,.8);}
+if(heavy){
+  const open=d.recover>0&&d.exposed;
+  const charge=d.windup>0?1-d.windup:0;
+  for(const side of [-1,1]){
+    part('armor',side*(open?.56:.27),1.24+charge*.13,0,.42,.28,.82,
+      charge>0?[.88,.42,.13]:steel,open?side*.44:-charge*.38,charge*.55);
+    part('box',side*.43,.94,-.33,.09,.15,.42,brass);
+  }
+  const angle=d.windup>0
+    ? d.attackYaw-sweepHalfAngle
+    : d.recover>0 ? d.attackYaw+sweepHalfAngle*Math.min(1,d.recover*4) : d.heading;
+  const reach=d.windup>0||d.recover>0?.78:.47;
+  draw('sentinelActuator',d.x+Math.sin(angle)*reach,1.19,d.z+Math.cos(angle)*reach,
+    1,.8,d.windup>0?1.35:1,charge>0?brass:steel,angle,reduced?0:-charge*.24,charge*.65);
+  part('orb',0,1.34,.12,.31,.24,.37,open?glow:dark,0,open?.95:0);
+  part('cylinder',0,1.38,.47,.19,.68,.19,dark,Math.PI/2);
+  part('box',0,1.24,-.5,.30,.08,.05,eye,0,.8);
+}
 }
 function foundry(draw,walls){for(const [x,z,w,d] of walls){draw('box',x,1.6,z,w,3.2,d,steel);
 // Weathered cladding, rooftop stacks and braced machinery within original footprints.
@@ -62,5 +90,5 @@ draw('box',0,2.45,departure.z,4.5,.42,.48,rust);draw('box',0,.06,departure.z,3.3
 draw('box',workshop.x,.08,workshop.z,2.3,.16,2.3,teal);draw('box',workshop.x,.74,workshop.z-1,.95,.8,.45,steel);draw('box',workshop.x,1.2,workshop.z-1,1.22,.12,.66,brass);draw('armor',workshop.x,1.44,workshop.z-1,.38,.44,.4,glow,0,0,.75);
 draw('box',guide.x,.06,guide.z,1.7,.12,1.7,sand);person(draw,{x:guide.x,z:guide.z,heading:0,phase:0,gait:0,lean:0,pulse:0});draw('orb',guide.x,2.33,guide.z,.2,.2,.2,amber,0,0,.9);
 }
-root.IronfallArt=Object.freeze({meshes,person,machine,foundry,haven});
+root.IronfallArt=Object.freeze({meshes,person,machine,foundry,haven,sweepHalfAngle});
 })(typeof window==='object'?window:globalThis);
