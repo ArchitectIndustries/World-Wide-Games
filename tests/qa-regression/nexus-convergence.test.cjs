@@ -364,7 +364,8 @@ test('Archive reduced motion keeps natural Resonance visuals still without chang
   const first = source.indexOf('  // fragments\n');
   const last = source.indexOf('  // projectiles\n', first);
   assert.ok(first >= 0 && last > first);
-  const block = new vm.Script(source.slice(first, last));
+  // syncWorld runs inside a function scope each frame; mirror that lexical scope here.
+  const block = new vm.Script('{\n' + source.slice(first, last) + '\n}');
   for (const isArchive of [false, true]) for (const reduced of [false, true]) for (const value of [20, 34]) {
     const q = {id: 7, x: 3, y: 0.9, z: -4, value};
     const m = {position: {set(...v) { this.v = v; }}, rotation: {}};
