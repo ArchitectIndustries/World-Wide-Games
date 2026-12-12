@@ -689,8 +689,11 @@ function syncWorld(g, dt, time) {
       m.add(glow);
       g.frags.set(q.id, m); scene.add(m);
     }
-    m.position.set(q.x, q.y + 0.12 * Math.sin(time * 3 + q.id), q.z);
-    m.rotation.y = time * 2 + q.id;
+    // Keep naturally spawned Archive relics still in reduced-motion mode.
+    // The simulation's position remains authoritative; dropped shards stay unchanged.
+    const still = isArchive && g.reduced && q.value === 34;
+    m.position.set(q.x, q.y + (still ? 0 : 0.12 * Math.sin(time * 3 + q.id)), q.z);
+    m.rotation.y = still ? q.id : time * 2 + q.id;
   }
   for (const [id, m] of g.frags) if (!live.has(id)) { scene.remove(m); g.frags.delete(id); }
   // projectiles
