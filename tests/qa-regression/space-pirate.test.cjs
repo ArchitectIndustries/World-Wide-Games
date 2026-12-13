@@ -262,3 +262,38 @@ test('explicit frontier flight plans guide fuel and destination without changing
  assert.equal(m.missionTarget(s,'rime').label,'Expedition debrief');
  s.debriefed=true;assert.equal(m.missionTarget(s,'rime').action,'travel');
 });
+
+test('Selene refinery PC2 portable geometry preserves closed parts, orientation and landmark footprint',async()=>{
+ const {REFINERY_PARTS,refineryTriangles}=await import(pathToFileURL(path.join(root,'games/space-pirate/refinery-geometry.js')).href);
+ assert.equal(REFINERY_PARTS.length,4);
+ const expected=[['Refinery_Graphite_Chassis',112,196],['Refinery_Pressure_Vessels',152,280],['Refinery_Amber_Bands',136,228],['Refinery_Service_Indicators',96,152]];
+ let triangles=0,min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+ for(const [i,p] of REFINERY_PARTS.entries()){
+  assert.equal(p.name,expected[i][0]);assert.equal(p.vertices.length,expected[i][1]);
+  const edge=new Map();
+  for(const f of p.faces){
+   assert.ok(f.length>=3);assert.equal(new Set(f).size,f.length);
+   for(let j=0;j<f.length;j++){
+    const a=f[j],b=f[(j+1)%f.length];assert.ok(Number.isInteger(a)&&a>=0&&a<p.vertices.length);
+    const k=Math.min(a,b)+':'+Math.max(a,b),e=edge.get(k)||[0,0];e[0]++;e[1]+=a<b?1:-1;edge.set(k,e);
+   }
+  }
+  for(const e of edge.values())assert.deepEqual(e,[2,0]);
+  const v=refineryTriangles(p);assert.equal(v.length/9,expected[i][2]);triangles+=v.length/9;
+  let volume=0;
+  for(let j=0;j<v.length;j+=3)for(let k=0;k<3;k++){
+   assert.ok(Number.isFinite(v[j+k]));min[k]=Math.min(min[k],v[j+k]);max[k]=Math.max(max[k],v[j+k]);
+  }
+  for(let j=0;j<v.length;j+=9){
+   const [ax,ay,az,bx,by,bz,cx,cy,cz]=v.slice(j,j+9);
+   const nx=(by-ay)*(cz-az)-(bz-az)*(cy-ay),ny=(bz-az)*(cx-ax)-(bx-ax)*(cz-az),nz=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+   assert.ok(Math.hypot(nx,ny,nz)>1e-10);
+   volume+=(ax*(by*cz-bz*cy)+ay*(bz*cx-bx*cz)+az*(bx*cy-by*cx))/6;
+  }
+  assert.ok(volume>0);assert.ok(p.color.every(x=>x>=0&&x<=1));assert.ok(p.metalness>=0&&p.metalness<=1&&p.roughness>=0&&p.roughness<=1);
+ }
+ assert.equal(triangles,856);
+ assert.ok(min[0]>=-1.2&&max[0]<=1.2&&Math.abs(min[1])<1e-8&&max[1]<=2&&min[2]>=-2.25&&max[2]<=.6);
+ const m=await model,depots=Object.entries(m.AREAS).flatMap(([area,a])=>a.nodes.filter(n=>n.kind==='depot').map(n=>({area,x:n.x,z:n.z})));
+ assert.deepEqual(depots,[{area:'moon',x:8,z:-15}]);
+});
