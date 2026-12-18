@@ -23,7 +23,23 @@
         <div class="roster" data-slot="0" role="radiogroup" aria-label="Player 1 fighter"></div>
       </div>
       <div class="center">
-        <div class="stage-card"><img src="../../assets/nexus-convergence/renders/arcane-sanctum.jpg" alt="" width="480" height="270"><b>ARCANE SANCTUM</b><small>Floating ruins · Ley Springs · Rune crates · Arcane urns</small></div>
+        <div class="stage-card stage-card--sanctum"><img src="../../assets/nexus-convergence/renders/arcane-sanctum.jpg" alt="" width="480" height="270"><b>ARCANE SANCTUM</b><small>Floating ruins · Ley Springs · Rune crates · Arcane urns</small></div>
+        <div class="stage-card stage-card--archive">
+          <svg viewBox="0 0 480 270" width="480" height="270" aria-hidden="true" focusable="false">
+            <defs><radialGradient id="archive-card-glow"><stop stop-color="#39404d"/><stop offset="1" stop-color="#14131f"/></radialGradient></defs>
+            <path fill="url(#archive-card-glow)" d="M0 0h480v270H0z"/>
+            <g fill="none" stroke="#7e7895" stroke-width="2" opacity=".55">
+              <path d="M84 33v109l41 41h230l41-41V33M105 36v98l32 32h206l32-32V36"/>
+              <path d="M126 47h40m148 0h40M126 70h40m148 0h40M126 93h40m148 0h40M141 131l29-20m169 20-29-20"/>
+              <path d="M182 160h116m-96 9h76m-54 9h32"/>
+            </g>
+            <ellipse cx="240" cy="122" rx="66" ry="22" fill="#e9af6430" stroke="#f6ca88" stroke-width="2" stroke-dasharray="5 5"/>
+            <path d="m195 65 45-22 45 22-45 21Z" fill="#313644" stroke="#e0c197" stroke-width="2"/>
+            <circle cx="240" cy="67" r="7" fill="#ffd89a"/>
+            <path d="m234 79-14 39h40l-14-39Z" fill="#ffc77b3d"/>
+          </svg>
+          <b>THE ARCHIVE</b><small>Sentinel hazard · Dodge the marked circle</small>
+        </div>
         <label>Mode<select id="mode"><option value="cpu">Arena Duel vs CPU</option><option value="local">Local 2-player</option><option value="training">Training Grounds</option><option value="demo">CPU vs CPU showcase</option></select></label>
         <label>CPU level<select id="level"><option value="rookie">Rookie</option><option value="standard" selected>Standard</option><option value="master">Master</option></select></label>
         <label>Quality<select id="quality"><option value="high">High (shadows)</option><option value="low">Low (mobile)</option></select></label>
