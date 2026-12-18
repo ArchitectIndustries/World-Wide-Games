@@ -2,6 +2,7 @@
 import {THREE,createRenderer} from '../../assets/wwg-three-scene.js';
 import {seeded} from '../../assets/wwg-world-core.js';
 import {AREAS,available,LIMIT,THERMAL_RADIUS} from './model.js';
+import {REFINERY_PARTS,refineryTriangles} from './refinery-geometry.js';
 const PALETTES={
  home:{sky:0x4d6a76,ground:0x876b50,high:0xc2a473,low:0x544f48,rock:0x585255,sun:0xffdfad},
  moon:{sky:0x080e20,ground:0x696b7e,high:0xa5a9bf,low:0x393e53,rock:0x4c5367,sun:0xd7e7ff},
@@ -72,9 +73,17 @@ export function createWorld(canvas){
   if(vault){/* cache geometry already built */}
   else if(['ore','crystal','alloy','fuel'].includes(n.kind)){
    for(let i=0;i<3;i++){const part=mesh(g,new THREE.ConeGeometry(.25+i*.10,.65+i*.20,5),m,(i-1)*.35,.35+i*.10,(i%2)*.25);part.rotation.z=(i-1)*.22}
+  }else if(n.kind==='depot'){
+   // PC2-authored portable art variant. Keep marker, node origin and model authority.
+   for(const part of REFINERY_PARTS){
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(refineryTriangles(part),3));
+    geometry.computeVertexNormals();
+    const material=mat(new THREE.Color(...part.color),{metalness:part.metalness,roughness:part.roughness});
+    const component=mesh(g,geometry,material);component.name=part.name;
+   }
   }else{
    box(g,1.2,.35,1.2,dark,0,.18,0);box(g,.62,.94,.58,m,0,.75,0);box(g,.7,.12,.7,dark,0,1.27,0);
-   if(n.kind==='depot'){box(g,2.4,1.75,1.8,dark,0,.88,-1.35);box(g,1.9,.12,1.45,m,0,1.8,-1.35)}
    if(n.kind==='relay'||n.kind==='claim'){box(g,.11,1.55,.11,dark,0,1.8,0);mesh(g,new THREE.OctahedronGeometry(.30),m,0,2.58,0)}
   }
   const beacon=mesh(g,new THREE.OctahedronGeometry(.18),m,0,2.9,0);nodes.set(n.id,{g,beacon,ring,n,vault});
