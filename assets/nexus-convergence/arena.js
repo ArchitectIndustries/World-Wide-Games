@@ -33,6 +33,7 @@ if (isArchive) {
 }
 
 // ------------------------------------------------------------------ fighter select
+let starting = false;
 function renderSlot(i) {
   const c = FIGHTERS[picks[i]];
   $('portrait' + i).src = BASE + 'renders/' + c.id + '-portrait.webp';
@@ -48,7 +49,7 @@ for (const el of document.querySelectorAll('.roster')) {
     const c = FIGHTERS[id], b = document.createElement('button');
     b.type = 'button'; b.dataset.id = id; b.setAttribute('role', 'radio');
     b.innerHTML = `<b>${c.name}</b><small>${c.title.toUpperCase()}</small>`;
-    b.onclick = () => { picks[i] = id; renderSlot(i); loadAll().catch(() => {}); };
+    b.onclick = () => { if (starting || game) return; picks[i] = id; renderSlot(i); loadAll().catch(() => {}); };
     el.append(b);
   }
   renderSlot(i);
@@ -113,27 +114,38 @@ const assets = {};
 const loadGLB = (name) => new Promise((res, rej) => loader.load(BASE + name, res, undefined, rej));
 // The arena loads once; fighter models (about 3 MB each) load only when picked.
 const pending = {};
-let arenaReady = null;
+let loadRevision = 0;
 function loadAsset(k, file) {
   if (assets[k]) return Promise.resolve(assets[k]);
   return (pending[k] ||= loadGLB(file).then((g) => {
-    assets[k] = g;
     if (FIGHTERS[k]) tameEmissive(g.scene, 0.4);
+    assets[k] = g;
     return g;
   }).catch(err => { if (k !== 'archiveDrone' && k !== 'archiveCoffer') throw err; return null; }).finally(() => { delete pending[k]; }));
 }
-function loadAll() {
-  const want = [...(isArchive?[['archiveCoffer','archive-coffer.glb']]:[]), ...(isArchive?(useArchiveDrone?[['archiveDrone','archive-drone.glb']]:[]):[['arena','arcane-sanctum.glb']]), ['props','sanctum-props.glb'], ...[...new Set(picks)].map(id => [id,FIGHTERS[id].model])];
+async function loadAll(roster = picks) {
+  const revision = ++loadRevision;
+  const want = [...(isArchive?[['archiveCoffer','archive-coffer.glb']]:[]), ...(isArchive?(useArchiveDrone?[['archiveDrone','archive-drone.glb']]:[]):[['arena','arcane-sanctum.glb']]), ['props','sanctum-props.glb'], ...[...new Set(roster)].map(id => [id,FIGHTERS[id].model])];
   const missing = want.filter(([k]) => !assets[k]);
-  if (!missing.length) return arenaReady || Promise.resolve();
   let done = 0;
-  $('loadStatus').textContent = 'Loading arena assets…';
-  const all = Promise.all(missing.map(([k, file]) => loadAsset(k, file).then(() => {
-    done++;
-    $('loadStatus').textContent = `Loading arena assets… ${done}/${missing.length}`;
-  })));
-  arenaReady = all.then(() => { if (!arenaRoot) setupArena(); $('loadStatus').textContent = 'Ready.'; });
-  return arenaReady;
+  try {
+    if (missing.length) {
+      $('loadStatus').textContent = 'Loading arena assets…';
+      await Promise.all(missing.map(([k, file]) => loadAsset(k, file).then(() => {
+        done++;
+        if (revision === loadRevision) $('loadStatus').textContent = `Loading arena assets… ${done}/${missing.length}`;
+      })));
+    }
+    if (!arenaRoot) setupArena();
+    if (revision === loadRevision) $('loadStatus').textContent = 'Ready.';
+  } catch (err) {
+    if (revision === loadRevision) {
+      // A rejected batch can still have successful sibling loads in flight.
+      ++loadRevision;
+      $('loadStatus').textContent = 'Could not load the arena assets.';
+    }
+    throw err;
+  }
 }
 
 let archiveDrone=null, archiveDroneBeam=null;
@@ -302,6 +314,8 @@ class FighterView {
     this.ring.position.y = 0.03;
     this.root.add(this.ring);
     this.shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false}));
+  }
+  attach() {
     scene.add(this.shadowBlob);
     scene.add(this.root);
   }
@@ -338,7 +352,14 @@ class FighterView {
     this.shadowBlob.position.set(f.x, g + 0.02, f.z);
     this.shadowBlob.material.opacity = 0.35 / (1 + (f.y - g) * 0.6);
   }
-  dispose() { scene.remove(this.root); scene.remove(this.shadowBlob); this.mixer.stopAllAction(); }
+  dispose() {
+    scene.remove(this.root);
+    scene.remove(this.shadowBlob);
+    this.mixer.stopAllAction();
+    this.mixer.uncacheRoot(this.root);
+    // Fighter GLB geometry/materials are shared; these two effects are per-view.
+    for (const mesh of [this.ring, this.shadowBlob]) { mesh.geometry.dispose(); mesh.material.dispose(); }
+  }
 }
 function groundBelow(f) {
   let g = 0;
@@ -558,7 +579,7 @@ function setupTouch() {
 
 // ------------------------------------------------------------------ game session
 let game = null;
-function start() {
+function start(roster) {
   if(game) return;
   resetInputs();
   const mode = $('mode').value, level = $('level').value;
@@ -567,11 +588,20 @@ function start() {
   key.castShadow = quality === 'high';
   renderer.setPixelRatio(quality === 'high' ? Math.min(devicePixelRatio, 2) : 1);
   const seed = +(params.get('seed') || (Date.now() % 100000));
-  const s = createMatch({p1: picks[0], p2: picks[1], seed, layout:stage, training: mode === 'training'});
-  const views = s.fighters.map((f, i) => new FighterView(f.char, i));
-  const props = new Map(), frags = new Map(), shots = new Map();
-  game = {s, mode, views, props, frags, shots, brains: [createBrain(0, level, seed + 1), createBrain(1, level, seed + 2)], acc: 0, last: performance.now(), paused: false,
-    reduced: $('motion').value === 'reduced', shake: 0, camTarget: new THREE.Vector3(0, 1, 0), camPos: camera.position.clone(), inputs: [], frameTimes: [], perfFrames: 0, hitbox: false, cine: 0};
+  const s = createMatch({p1: roster[0], p2: roster[1], seed, layout:stage, training: mode === 'training'});
+  if (s.fighters.some(f => !assets[f.char]?.scene)) throw new Error('Selected fighter assets are not ready.');
+  const views = [];
+  try {
+    s.fighters.forEach((f, i) => views.push(new FighterView(f.char, i)));
+    const props = new Map(), frags = new Map(), shots = new Map();
+    const session = {s, mode, views, props, frags, shots, brains: [createBrain(0, level, seed + 1), createBrain(1, level, seed + 2)], acc: 0, last: performance.now(), paused: false,
+      reduced: $('motion').value === 'reduced', shake: 0, camTarget: new THREE.Vector3(0, 1, 0), camPos: camera.position.clone(), inputs: [], frameTimes: [], perfFrames: 0, hitbox: false, cine: 0};
+    views.forEach(v => v.attach());
+    game = session;
+  } catch (e) {
+    views.forEach(v => v.dispose());
+    throw e;
+  }
   window.__nexusArena = game;
   $('game').hidden = false;
   canvas.focus({preventScroll:true});
@@ -867,22 +897,36 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-$('start').onclick = async () => {
-  if(game||$('start').disabled)return;
-  $('start').disabled = true;
-  try { audio(true); await loadAll(); start(); }
-  catch (e) { console.error(e); $('loadStatus').textContent = 'Could not load the arena assets. Check your connection and try again.'; }
-  finally { $('start').disabled = false; if(!game)$('start').focus({preventScroll:true}); }
-};
+async function beginMatch(withAudio) {
+  if (game || starting || $('start').disabled) return;
+  const roster = [...picks];
+  const controls = [$('start'), ...document.querySelectorAll('.roster button:not(:disabled)')];
+  starting = true;
+  controls.forEach(control => { control.disabled = true; });
+  try {
+    if (withAudio) audio(true);
+    await loadAll(roster);
+    start(roster);
+  } catch (e) {
+    if (game) stop();
+    console.error(e);
+    $('loadStatus').textContent = 'Could not start the arena. Please try again.';
+  } finally {
+    starting = false;
+    controls.forEach(control => { control.disabled = false; });
+    if (!game) $('start').focus({preventScroll:true});
+  }
+}
+$('start').onclick = () => beginMatch(true);
 $('padMapping').onchange=resetInputs;
 $('pauseBtn').onclick = togglePause;
 $('resumeBtn').onclick = togglePause;
 for (const id of ['quitBtn', 'quit2', 'quit3']) $(id).onclick = stop;
-$('rematch').onclick = () => { audio(true); stop(); start(); };
+$('rematch').onclick = () => { stop(); return beginMatch(true); };
 $('muteBtn').onclick = () => { muted = !muted; $('muteBtn').textContent = muted ? 'Sound off' : 'Sound on'; $('muteBtn').setAttribute('aria-pressed', String(muted)); };
 $('hitboxBtn').onclick = () => { if (game) { game.hitbox = !game.hitbox; $('hitboxBtn').setAttribute('aria-pressed', String(game.hitbox)); if(!game.paused)canvas.focus({preventScroll:true}); } };
 canvas.addEventListener('pointerdown',()=>canvas.focus({preventScroll:true}));
 setupTouch();
 requestAnimationFrame(controllerLoop);
-loadAll().catch((e) => { console.error(e); $('loadStatus').textContent = 'Could not load the arena assets.'; });
-if (params.get('autostart')) loadAll().then(start).catch(()=>{});
+if (params.get('autostart')) void beginMatch(false);
+else loadAll().catch(e => console.error(e));
