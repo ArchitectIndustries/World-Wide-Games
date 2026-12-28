@@ -38,6 +38,11 @@ function bounds(player, r) {
     y2: player === 0 ? RINK.bottom - r : RINK.middle - r - 16 };
 }
 
+function canReachPuck(state, index) {
+  const p = state.puck, pad = state.paddles[index], b = bounds(index, pad.r);
+  return Math.hypot(p.x - clamp(p.x, b.x1, b.x2), p.y - clamp(p.y, b.y1, b.y2)) < pad.r + p.r;
+}
+
 function movePaddle(state, index, input, dt, speed) {
   const pad = state.paddles[index], box = bounds(index, pad.r);
   let tx = pad.x, ty = pad.y;
@@ -69,6 +74,12 @@ function aiInput(state, dt) {
   if (cornerPocket && Math.hypot(p.vx, p.vy) < 220) {
     ai.clock = 0;
     return { x: p.x < W / 2 ? 208 : W - 208, y: 178 };
+  }
+  // The defensive lane leaves slow, CPU-reachable midfield pucks untouched.
+  if (p.y >= RINK.middle - 24 && p.y < RINK.middle &&
+      Math.hypot(p.vx, p.vy) < 8 && canReachPuck(state, 1) && !canReachPuck(state, 0)) {
+    ai.clock = 0;
+    return { x: p.x, y: p.y };
   }
   ai.clock -= dt;
   if (ai.clock <= 0) {
@@ -120,11 +131,11 @@ function releaseTrappedCorner(state, dt) {
 }
 
 // Legal striker centers stop 47 units from midfield; combined radii are 45.
-// A stationary puck in the resulting four-unit dead strip needs a neutral release.
+// Side rails widen the unreachable strip. Use actual striker reach for recovery.
 function releaseTrappedCenter(state, dt) {
   const p = state.puck, ai = state.ai;
-  const gap = bounds(0,state.paddles[0].r).y1 - state.paddles[0].r - p.r - RINK.middle;
-  if (Math.abs(p.y-RINK.middle) >= gap || Math.hypot(p.vx,p.vy) >= 8) {
+  if (Math.abs(p.y-RINK.middle) >= 10 || canReachPuck(state, 0) ||
+      canReachPuck(state, 1) || Math.hypot(p.vx,p.vy) >= 8) {
     ai.centerDwell = 0; return;
   }
   ai.centerDwell += dt;
