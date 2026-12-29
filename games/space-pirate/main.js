@@ -74,4 +74,4 @@ function frame(now){
  if(now-drawTime>=((world.mode==='software'||motion)?1000/30:1000/60)){drawTime=now;world.render(state,paused||motion?0:dt,motion);update()}
  requestAnimationFrame(frame);
 }
-try{world=createWorld($('view'));$('renderer').textContent=world.mode==='software'?'3D SOFTWARE MODE':'WEBGL 3D';world.render(state,0);update();requestAnimationFrame(frame)}catch(e){$('menu').hidden=true;$('error').hidden=false;$('errorText').textContent='The 3D renderer could not initialize. Try a browser with WebGL support.';console.error(e)}
+try{world=createWorld($('view'),{lighting:new URLSearchParams(location.search).get('lighting')});$('renderer').textContent=world.mode==='software'?'3D SOFTWARE MODE':'WEBGL 3D';world.render(state,0);update();requestAnimationFrame(frame)}catch(e){$('menu').hidden=true;$('error').hidden=false;$('errorText').textContent='The 3D renderer could not initialize. Try a browser with WebGL support.';console.error(e)}
