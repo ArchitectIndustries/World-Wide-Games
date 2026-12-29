@@ -1,20 +1,21 @@
 import {createWorld} from './scene.js';
+import {renderPacer} from './render-pacer.js';
 import {fixedClock,safeSave,safeLoad,distance} from '../../assets/wwg-world-core.js';
 import {AREAS,ROUTES,RECIPE,REACH,STARTER_FUEL,FUEL_CAP,newGame,restore,checkpoint,available,nearby,prompt,objective,missionSummary,missionTarget,missionCourse,THERMAL_RADIUS,thermalShelters,thermalStatus,pulseStatus,interact,travel,fire,step} from './model.js';
 const $=id=>document.getElementById(id),KEY='tpc:space-pirate:0.1';
 let storage=null;try{storage=localStorage}catch{}
-let state=newGame(),saved=restore(safeLoad(storage,KEY)),world,active=false,paused=false,last=0,drawTime=0,lastNotice='',lastView='',keys=new Set(),pointer=new Map(),plannedRoute=null;
-const clock=fixedClock(),map=$('map').getContext('2d'),motion=new URLSearchParams(location.search).get('motion')==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+let state=newGame(),saved=restore(safeLoad(storage,KEY)),world,active=false,paused=false,last=0,lastNotice='',lastView='',keys=new Set(),pointer=new Map(),plannedRoute=null;
+const clock=fixedClock(),pacer=renderPacer(),map=$('map').getContext('2d'),motion=new URLSearchParams(location.search).get('motion')==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COLORS={ore:'#ed994e',alloy:'#9bc1db',crystal:'#a695ff',fuel:'#78f19c',cell:'#6de8fb',relay:'#66dfef',depot:'#f4b85c',survey:'#b5e5ff',claim:'#8ef4c3',vault:'#f8ad75'};
 function save(){saved=restore(checkpoint(state));const ok=safeSave(storage,KEY,checkpoint(state));$('saveNote').textContent=ok?'Checkpoint saved on this device.':'Browser save unavailable; progress is session-only.';return ok}
 function clear(){keys.clear();pointer.clear();clock.reset()}
-function setPause(v){if(!active)return;paused=v;clear();$('paused').hidden=!v;if(v){save();$('continue').focus()}else world.canvas.focus()}
-function title(){save();active=false;paused=false;clear();$('paused').hidden=true;$('menu').hidden=false;$('resume').hidden=!saved;$('start').focus()}
+function setPause(v){if(!active)return;paused=v;clear();pacer.reset();$('paused').hidden=!v;if(v){save();$('continue').focus()}else world.canvas.focus()}
+function title(){save();active=false;paused=false;clear();pacer.reset();$('paused').hidden=true;$('menu').hidden=false;$('resume').hidden=!saved;$('start').focus()}
 function resetPlan(){plannedRoute=null;$('route-plan').value='auto'}
 function start(useSave){
   resetPlan();
   state=useSave&&saved?restore(checkpoint(saved)):newGame();
-  if(!state)state=newGame();active=true;paused=false;clear();$('menu').hidden=true;$('paused').hidden=true;save();lastNotice='';lastView='';world.canvas.focus();
+  if(!state)state=newGame();active=true;paused=false;clear();pacer.reset();$('menu').hidden=true;$('paused').hidden=true;save();lastNotice='';lastView='';world.canvas.focus();
 }
 function act(){if(!active||paused)return;const old=JSON.stringify(checkpoint(state));interact(state);if(old!==JSON.stringify(checkpoint(state)))save()}
 function shoot(){if(!active||paused)return;const old=JSON.stringify(checkpoint(state));fire(state);if(old!==JSON.stringify(checkpoint(state)))save()}
@@ -67,11 +68,12 @@ $('route-plan').addEventListener('change',()=>{
 $('rime').onclick=()=>jumpTo('rime');$('vandal').onclick=()=>jumpTo('vandal');$('reload').onclick=()=>location.reload();
 $('start').onclick=()=>{if(saved&&!confirm('Start a new expedition and replace your local save?'))return;start(false)};$('resume').onclick=()=>start(true);$('resume').hidden=!saved;
 $('saveNote').textContent=saved?'Saved local expedition available.':'Progress saves at actions and pauses, on this device.';
-window.addEventListener('blur',()=>{if(active&&!paused)setPause(true)});document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!paused)setPause(true);last=0});window.addEventListener('pagehide',()=>{if(active)save();clear()});
+window.addEventListener('blur',()=>{if(active&&!paused)setPause(true)});document.addEventListener('visibilitychange',()=>{if(document.hidden&&active&&!paused)setPause(true);last=0;pacer.reset()});window.addEventListener('pagehide',()=>{if(active)save();clear()});
 function frame(now){
  const dt=last?Math.min(.1,(now-last)/1000):0;last=now;
  if(active&&!paused){const [x,z]=axis();clock.advance(dt,t=>{if(step(state,t,x,z)==='recovered')save()})}
- if(now-drawTime>=((world.mode==='software'||motion)?1000/30:1000/60)){drawTime=now;world.render(state,paused||motion?0:dt,motion);update()}
+ const visualDt=pacer.tick(now,world.mode==='software'||motion?30:60);
+ if(visualDt!==null){world.render(state,paused||motion?0:visualDt,motion);update()}
  requestAnimationFrame(frame);
 }
 try{world=createWorld($('view'));$('renderer').textContent=world.mode==='software'?'3D SOFTWARE MODE':'WEBGL 3D';world.render(state,0);update();requestAnimationFrame(frame)}catch(e){$('menu').hidden=true;$('error').hidden=false;$('errorText').textContent='The 3D renderer could not initialize. Try a browser with WebGL support.';console.error(e)}
