@@ -524,6 +524,54 @@ def iron_meridian(page, mobile):
     page.locator('#restart').click()
     hidden(page, '#overlay')
     expect(page.locator('#sentinels')).to_have_text('Sentinels 2')
+    if not mobile:
+        # Mock the browser Gamepad API, not physical controller hardware.
+        page.add_init_script("""() => {
+            window.qaPad = {connected: true, axes: [0,0,0,0], pressed: []};
+            Object.defineProperty(navigator, 'getGamepads', {configurable:true, value:()=> {
+               const p = window.qaPad; return p.connected ? [{index:0, axes:p.axes,
+                  buttons:Array.from({length:16},(_,i)=>({pressed:p.pressed.includes(i),value:p.pressed.includes(i)?1:0}))}] : [];
+            }});
+        }""")
+        page.reload(wait_until='load')
+        expect(page.locator('#start')).to_be_visible()
+        page.wait_for_timeout(150)
+        def pad(pressed, axes=None, connected=True):
+            page.evaluate("p => Object.assign(window.qaPad,p)", {"pressed":pressed,"axes":axes or [0,0,0,0],"connected":connected})
+            page.wait_for_timeout(130)
+        pad([0])
+        hidden(page,'#overlay')
+        pad([])
+        x = float(page.locator('#field').get_attribute('data-player-x'))
+        pad([], [1,0,0,0])
+        page.wait_for_function("x => Number(document.querySelector('#field').dataset.playerX) > x+8", arg=x)
+        pad([])
+        pad([3])
+        expect(page.locator('#status')).to_contain_text('hold')
+        pad([])
+        pad([9])
+        expect(page.locator('#resume')).to_be_visible()
+        # Holding Start must not immediately re-confirm the resume button.
+        page.wait_for_timeout(180)
+        expect(page.locator('#resume')).to_be_visible()
+        pad([])
+        pad([15])
+        expect(page.locator('#restart')).to_be_focused()
+        pad([])
+        pad([14])
+        expect(page.locator('#resume')).to_be_focused()
+        pad([])
+        pad([0])
+        hidden(page,'#overlay')
+        pad([])
+        pad([],connected=False)
+        expect(page.locator('#resume')).to_be_visible()
+        pad([0],connected=True)
+        expect(page.locator('#resume')).to_be_visible()
+        pad([])
+        pad([0])
+        hidden(page,'#overlay')
+        pad([])
 
 
 def game_paths(game):

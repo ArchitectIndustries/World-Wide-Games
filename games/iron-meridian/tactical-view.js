@@ -1,6 +1,6 @@
 import {W,H,CORE,COVER,LEVELS,setup,step,command,reinforce,upgrade} from './tactical-engine.js';
-const $=id=>document.getElementById(id),cv=$('field'),ctx=cv.getContext('2d'),keys=new Set(),touch=new Map(),q=new URLSearchParams(location.search);let s=setup(),running=false,paused=false,manual=false,aim=null,heldPointer=null,last=performance.now(),lag=0,prevPhase='battle',prevPad={};
-function clear(){keys.clear();touch.clear();heldPointer=null;lag=0;}
+const $=id=>document.getElementById(id),cv=$('field'),ctx=cv.getContext('2d'),keys=new Set(),touch=new Map(),q=new URLSearchParams(location.search);let s=setup(),running=false,paused=false,manual=false,aim=null,heldPointer=null,last=performance.now(),lag=0,prevPhase='battle',prevPad={},padArmed=false,padConnected=false,padIndex=null;
+function clear(){keys.clear();touch.clear();heldPointer=null;lag=0;padArmed=false;}
 function show(title,detail,buttons){$('heading').textContent=title;$('detail').textContent=detail;let c=$('choices');c.replaceChildren();for(const [label,fn,id] of buttons){let b=document.createElement('button');b.textContent=label;b.className='primary';if(id)b.id=id;b.addEventListener('click',fn);c.append(b)}$('overlay').hidden=false;c.firstChild?.focus()}
 function begin(){s=setup();running=true;paused=false;prevPhase='battle';clear();$('pause').textContent='Pause';$('overlay').hidden=true;cv.focus()}
 $('start').onclick=begin;
@@ -10,13 +10,40 @@ function onCommand(order){if(running&&!paused)command(s,order,s.player.x,s.playe
 document.querySelectorAll('[data-order]').forEach(b=>b.onclick=()=>onCommand(b.dataset.order));
 $('build').onclick=()=>{if(running&&!paused)reinforce(s)};
 $('aim').onclick=()=>{manual=!manual;$('aim').textContent=manual?'Aim: pointer':'Aim: assisted';cv.focus()};
-function keydown(e){const allowed=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight','KeyE','KeyF','KeyG','KeyH','KeyP'];if(!allowed.includes(e.code)||!running||s.phase!=='battle')return;if(!paused&&document.activeElement?.tagName==='BUTTON'&&e.code==='Space')return;e.preventDefault();if(!e.repeat){if(e.code==='KeyP'){togglePause();return}if(!paused){if(e.code==='KeyE')reinforce(s);if(e.code==='KeyF')onCommand('follow');if(e.code==='KeyG')onCommand('defend');if(e.code==='KeyH')onCommand('hold')}}if(!paused)keys.add(e.code)}
+function keydown(e){const allowed=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight','KeyE','KeyF','KeyG','KeyH','KeyP'];if(!allowed.includes(e.code)||!running||s.phase!=='battle')return;if(document.activeElement?.tagName==='BUTTON'&&e.code==='Space')return;e.preventDefault();if(!e.repeat){if(e.code==='KeyP'){togglePause();return}if(!paused){if(e.code==='KeyE')reinforce(s);if(e.code==='KeyF')onCommand('follow');if(e.code==='KeyG')onCommand('defend');if(e.code==='KeyH')onCommand('hold')}}if(!paused)keys.add(e.code)}
 addEventListener('keydown',keydown);addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{clear();if(running&&!paused&&s.phase==='battle')togglePause()});document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();if(running&&!paused&&s.phase==='battle')togglePause()}});
 function pointer(e){const r=cv.getBoundingClientRect();aim={x:(e.clientX-r.x)*W/r.width,y:(e.clientY-r.y)*H/r.height}}
 cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.pointerId===heldPointer)pointer(e)});cv.addEventListener('pointerdown',e=>{if(!running||paused||s.phase!=='battle')return;cv.focus();pointer(e);heldPointer=e.pointerId;cv.setPointerCapture(e.pointerId)});for(const k of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(k,e=>{if(e.pointerId===heldPointer)heldPointer=null});
 document.querySelectorAll('[data-key]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();if(!running||paused||s.phase!=='battle')return;b.setPointerCapture(e.pointerId);touch.set(e.pointerId,b.dataset.key)});for(const k of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(k,e=>touch.delete(e.pointerId))});
 const on=(...args)=>args.some(k=>keys.has(k)||[...touch.values()].includes(k));
-function padInput(){const pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean);if(!pad){prevPad={};return {x:0,y:0,fire:false,dash:false}}const a=pad.axes||[],b=pad.buttons||[],axis=n=>Math.abs(a[n]||0)>.18?a[n]:0,button=n=>!!b[n]?.pressed,edge=n=>button(n)&&!prevPad[n];if(edge(9)&&running&&s.phase==='battle')togglePause();if(!paused&&running&&s.phase==='battle'){if(edge(2))reinforce(s);if(edge(4))onCommand('follow');if(edge(5))onCommand('defend');}prevPad=Object.fromEntries(b.map((x,i)=>[i,x.pressed]));let ax=axis(2),ay=axis(3);return{x:axis(0)+Number(button(15))-Number(button(14)),y:axis(1)+Number(button(13))-Number(button(12)),fire:button(7)||button(0),dash:button(1),aim:ax||ay?{x:s.player.x+ax*150,y:s.player.y+ay*150}:null}}
+function padInput(){
+ const blank={x:0,y:0,fire:false,dash:false};let pads;
+ try{pads=Array.from(navigator.getGamepads?.()||[])}catch{pads=[]}
+ const pad=pads.find(p=>p&&p.index===padIndex)||pads.find(Boolean);
+ if(!pad){
+  if(padConnected){padConnected=false;padIndex=null;padArmed=false;prevPad={};if(running&&!paused&&s.phase==='battle')togglePause()}
+  return blank;
+ }
+ if(!padConnected||padIndex!==pad.index){if(padConnected&&running&&!paused&&s.phase==='battle')togglePause();padConnected=true;padIndex=pad.index;padArmed=false;prevPad={}}
+ const a=pad.axes||[],b=pad.buttons||[],axis=n=>Math.abs(a[n]||0)>.2?a[n]:0,button=n=>!!b[n]?.pressed;
+ const nav={left:button(14)||axis(0)<-.55,up:button(12)||axis(1)<-.55,right:button(15)||axis(0)>.55,down:button(13)||axis(1)>.55};
+ const current={...Object.fromEntries(b.map((x,i)=>[i,!!x.pressed])),...nav},edge=n=>!!current[n]&&!prevPad[n];
+ const neutral=!b.some(x=>x.pressed||x.value>.2)&&!a.some(x=>Math.abs(x)>.2);
+ if(!padArmed){prevPad=current;if(neutral)padArmed=true;return blank}
+ if(!$('overlay').hidden){
+   const options=Array.from($('choices').querySelectorAll('button:not(:disabled)'));
+   if(options.length){let i=options.indexOf(document.activeElement);if(i<0)i=0;
+     if(edge('left')||edge('up')){i=(i+options.length-1)%options.length;options[i].focus()}
+     else if(edge('right')||edge('down')){i=(i+1)%options.length;options[i].focus()}
+     else if(edge(0)||edge(9)){prevPad=current;options[i].click();padArmed=false;return blank}
+   }
+   prevPad=current;return blank;
+ }
+ if(edge(9)&&running&&s.phase==='battle'){togglePause();prevPad=current;return blank}
+ if(!paused&&running&&s.phase==='battle'){if(edge(2))reinforce(s);if(edge(4))onCommand('follow');if(edge(5))onCommand('defend');if(edge(3))onCommand('hold')}
+ prevPad=current;let ax=axis(2),ay=axis(3);
+ return{x:axis(0)+Number(button(15))-Number(button(14)),y:axis(1)+Number(button(13))-Number(button(12)),fire:button(7)||button(0),dash:button(1),aim:ax||ay?{x:s.player.x+ax*150,y:s.player.y+ay*150}:null}
+}
 function input(pad){return{x:Number(on('ArrowRight','KeyD'))-Number(on('ArrowLeft','KeyA'))+pad.x,y:Number(on('ArrowDown','KeyS'))-Number(on('ArrowUp','KeyW'))+pad.y,fire:on('Space')||heldPointer!==null||pad.fire,dash:on('ShiftLeft','ShiftRight')||pad.dash,aim:pad.aim||(manual||heldPointer!==null?aim:null)}}
 function hud(){cv.dataset.playerX=s.player.x.toFixed(2);cv.dataset.playerY=s.player.y.toFixed(2);cv.dataset.phase=s.phase;let l=LEVELS[s.level];$('wave').textContent=(s.level+1)+'/3 · '+l.name;$('suit').textContent='Suit '+Math.ceil(s.player.hp)+'%';$('relay').textContent='Relay '+Math.ceil(s.relay)+'%';$('scrap').textContent='Scrap '+Math.floor(s.scrap);$('sentinels').textContent='Sentinels '+s.allies.length;$('hostiles').textContent='Hostiles '+s.kills+'/'+l.count;$('status').textContent=s.message+' · Score '+s.score;$('build').disabled=paused||s.phase!=='battle'||s.scrap<35||s.allies.length>=s.level+4;}
 function path(points,fill,stroke){ctx.beginPath();for(const [i,p] of points.entries())i?ctx.lineTo(...p):ctx.moveTo(...p);ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.6;ctx.stroke()}}
