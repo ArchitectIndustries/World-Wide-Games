@@ -488,10 +488,50 @@ def nexus(page, mobile):
 
 
 
+def iron_meridian(page, mobile):
+    # Enter the new mode from the existing game rather than bypassing its menu.
+    page.get_by_role('link', name='Sentinel Command preview').click()
+    expect(page.locator('#start')).to_be_visible()
+    page.locator('#start').click()
+    hidden(page, '#overlay')
+    expect(page.locator('#sentinels')).to_have_text('Sentinels 2')
+    x = float(page.locator('#field').get_attribute('data-player-x'))
+    if mobile:
+        btn = page.locator('[data-key="ArrowRight"]')
+        expect(btn).to_be_visible()
+        box = btn.bounding_box()
+        page.mouse.move(box['x']+box['width']/2, box['y']+box['height']/2)
+        page.mouse.down()
+    else:
+        page.keyboard.down('ArrowRight')
+    try:
+        page.wait_for_function("x => Number(document.querySelector('#field').dataset.playerX) > x+8", arg=x)
+    finally:
+        if mobile: page.mouse.up()
+        else: page.keyboard.up('ArrowRight')
+    page.locator('[data-order="follow"]').click()
+    expect(page.locator('#status')).to_contain_text('follow')
+    page.locator('#build').click()
+    expect(page.locator('#sentinels')).to_have_text('Sentinels 3')
+    page.locator('#pause').click()
+    expect(page.locator('#resume')).to_be_visible()
+    before = page.locator('#field').get_attribute('data-player-x')
+    page.wait_for_timeout(150)
+    assert page.locator('#field').get_attribute('data-player-x') == before
+    page.locator('#resume').click()
+    hidden(page, '#overlay')
+    page.locator('#pause').click()
+    page.locator('#restart').click()
+    hidden(page, '#overlay')
+    expect(page.locator('#sentinels')).to_have_text('Sentinels 2')
+
+
 def game_paths(game):
     prefix = f'games/{game}/'
     names = ['index.html', 'game.js', 'engine.js', 'style.css'] if game == 'aurora-hockey' else ['index.html']
     paths = [prefix+name for name in names]
+    if game == 'iron-meridian':
+        paths.extend(prefix + name for name in ['tactical.html','tactical-engine.js','tactical-view.js'])
     if game == 'orbit-breaker':
         paths.append('assets/wwg-input.js')
     if game == 'nexus-fighters':
@@ -548,7 +588,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--base', required=True)
     parser.add_argument('--chrome', default=os.getenv('CHROME_BIN'))
-    parser.add_argument('--game', choices=['lattice-armada', 'astral-menagerie', 'orbit-breaker', 'aurora-hockey', 'nexus-fighters'])
+    parser.add_argument('--game', choices=['lattice-armada', 'astral-menagerie', 'orbit-breaker', 'aurora-hockey', 'nexus-fighters', 'iron-meridian'])
     parser.add_argument('--candidate-checks', action='store_true')
     parser.add_argument('--expected-root', type=Path)
     parser.add_argument('--expected-commit')
@@ -557,7 +597,7 @@ def main():
         parser.error('--expected-commit requires --expected-root')
     if args.candidate_checks and args.game not in ('lattice-armada', 'astral-menagerie', 'aurora-hockey', 'orbit-breaker'):
         parser.error('--candidate-checks requires a supported repair game')
-    games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit), ('aurora-hockey', aurora), ('nexus-fighters', nexus)]
+    games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit), ('aurora-hockey', aurora), ('nexus-fighters', nexus), ('iron-meridian', iron_meridian)]
     if args.game:
         games = [(game, play) for game, play in games if game == args.game]
     failures = []
