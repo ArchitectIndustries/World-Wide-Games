@@ -526,13 +526,13 @@ def iron_meridian(page, mobile):
     expect(page.locator('#sentinels')).to_have_text('Sentinels 2')
     if not mobile:
         # Mock the browser Gamepad API, not physical controller hardware.
-        page.add_init_script("""() => {
+        page.add_init_script("""(() => {
             window.qaPad = {connected: true, axes: [0,0,0,0], pressed: []};
             Object.defineProperty(navigator, 'getGamepads', {configurable:true, value:()=> {
                const p = window.qaPad; return p.connected ? [{index:0, axes:p.axes,
                   buttons:Array.from({length:16},(_,i)=>({pressed:p.pressed.includes(i),value:p.pressed.includes(i)?1:0}))}] : [];
             }});
-        }""")
+        })();""")
         page.reload(wait_until='load')
         expect(page.locator('#start')).to_be_visible()
         page.wait_for_timeout(150)
