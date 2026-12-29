@@ -5,3 +5,13 @@ test('no movement on invalid swaps, no wrap or diagonal',()=>{const s=P.start(4)
 test('match intersections count once',()=>{const b=Array(64).fill(-1);for(const i of [10,17,18,19,26])b[i]=3;assert.deepEqual(P.matches(b),[10,17,18,19,26])});
 test('150 seeded boards and complete campaigns always settle and retain a legal move',()=>{let wins=0,cascades=0;for(let i=0;i<150;i++){const s=P.start(i);assert.deepEqual(s,P.start(i));for(let j=0;j<24&&s.mode==='playing';j++){assert.deepEqual(P.matches(s.board),[]);const pair=P.pair(s.board);assert.ok(pair);const moves=s.moves,score=s.score,r=P.swap(s,...pair);assert.equal(r.valid,true);assert.equal(s.moves,moves-1);assert.equal(s.score,score+r.points);assert.ok(r.points>=30);assert.ok(s.board.every(v=>v>=0&&v<P.C));assert.deepEqual(P.matches(s.board),[]);cascades+=r.chain>1}assert.notEqual(s.mode,'playing');wins+=s.mode==='won';const stop=JSON.stringify(s);assert.equal(P.swap(s,0,1).valid,false);assert.equal(JSON.stringify(s),stop)}assert.ok(wins>0&&wins<150);assert.ok(cascades>0)});
 test('all classic names are distinct new catalog entries',()=>{const fs=require('node:fs'),vm=require('node:vm'),ctx={window:{},document:{getElementById:()=>null}};for(const f of ['js/games.js','js/event-rules.js','js/arcade-expansion.js'])vm.runInNewContext(fs.readFileSync(f,'utf8'),ctx);const g=ctx.window.WWG_GAMES;assert.equal(g.length,new Set(g.map(v=>v.id)).size);for(const id of ['kestrel-passage','prism-exchange']){assert.ok(g.some(v=>v.id===id));const game=g.find(v=>v.id===id);assert.ok(fs.existsSync(game.path));assert.ok(fs.existsSync(game.cover));assert.ok(game.gamepad)}assert.ok(ctx.window.WWG_EVENT_RULES.isCompletion('prism-exchange','prism-restored'));assert.ok(!ctx.window.WWG_EVENT_RULES.isCompletion('kestrel-passage','flight-ended'))});
+
+test('hint maximizes visible clears without changing board, RNG, scoring or moves',()=>{
+ const s=P.start(1),before=JSON.stringify(s),first=P.pair(s.board);
+ const count=pair=>{const copy=s.board.slice();[copy[pair[0]],copy[pair[1]]]=[copy[pair[1]],copy[pair[0]]];return P.matches(copy).length};
+ assert.deepEqual(first,[1,2]);assert.equal(count(first),3);
+ const hint=P.bestHint(Object.freeze(s.board.slice()));assert.deepEqual(hint,[44,52]);assert.equal(count(hint),8);
+ assert.equal(JSON.stringify(s),before);assert.deepEqual(P.pair(s.board),first);
+ assert.equal(P.bestHint(Array.from({length:64},(_,i)=>(Math.floor(i/8)*2+i%8)%6)),null);
+ for(let seed=0;seed<40;seed++){const st=P.start(seed),original=JSON.stringify(st),h=P.bestHint(st.board);assert.ok(h&&P.adjacent(...h));assert.equal(JSON.stringify(st),original);assert.ok(P.swap(st,...h).valid)}
+});

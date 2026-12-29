@@ -43,10 +43,21 @@ def prism(page,mobile):
     expect(cells.nth(0)).to_have_attribute('aria-pressed','true')
     activate(cells.nth(0),mobile)
     expect(cells.nth(0)).to_have_attribute('aria-pressed','false')
-    activate(game.locator('#hint'),mobile)
+    if mobile:
+        game.locator('#hint').tap()
+    else:
+        game.locator('#hint').focus()
+        page.keyboard.press('Space')
+        expect(game.locator('#hint')).to_be_focused()
+    expect(game.locator('#moves')).to_have_text('24')
+    expect(game.locator('#score')).to_have_text('0')
     hinted=game.locator('.gem[data-hint="true"]')
     expect(hinted).to_have_count(2)
     indices=hinted.evaluate_all('els => els.map(el=>Number(el.dataset.index))')
+    for i in indices:
+        label=cells.nth(i).get_attribute('aria-label')
+        assert label.endswith(', suggested move')
+        expect(game.locator('#status')).to_contain_text(label.removesuffix(', suggested move'))
     activate(cells.nth(indices[0]),mobile)
     activate(cells.nth(indices[1]),mobile)
     expect(game.locator('#moves')).to_have_text('23')
