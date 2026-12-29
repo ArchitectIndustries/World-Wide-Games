@@ -11,11 +11,19 @@ const PALETTES={
 };
 const COLORS={ore:0xed994e,alloy:0x9bc1db,crystal:0xa695ff,fuel:0x78f19c,cell:0x6de8fb,relay:0x66dfef,depot:0xf4b85c,survey:0xb5e5ff,claim:0x8ef4c3,vault:0xf8ad75};
 const height=(x,z)=>.16*Math.sin(x*.24)*Math.cos(z*.19);
-export function createWorld(canvas){
- const renderer=createRenderer(canvas,{maxTriangles:9000}),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(48,1,.1,180);
+export function createWorld(canvas,{lighting='classic',forceSoftware=false}={}){
+ const renderer=createRenderer(canvas,{maxTriangles:9000,forceSoftware}),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(48,1,.1,180);
+ // Opt-in comparison: original lighting and software fallback stay unchanged.
+ const enhanced=lighting==='enhanced'&&renderer.mode==='webgl2';
  renderer.shadowMap.enabled=false;
  let area='',ground,player,ship,enemy,pulseBeam,thermalBeacon=null,nodes=new Map(),timer=0,renderWidth=0,renderHeight=0;const root=new THREE.Group();scene.add(root);
  const light=new THREE.HemisphereLight(0xd5edff,0x444257,2.3),sun=new THREE.DirectionalLight(0xffffff,3.1);sun.position.set(-20,30,14);scene.add(light,sun);
+ if(enhanced){
+  // A single bounded sun pass, not an unbounded terrain-wide shadow.
+  Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:1,far:85});
+  sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.bias=-.0002;sun.shadow.normalBias=.035;
+ }
  const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.78,metalness:.12,flatShading:true,...extra});
  function mesh(parent,geometry,material,x=0,y=0,z=0){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);parent.add(m);return m}
  const box=(p,w,h,d,m,x=0,y=0,z=0)=>mesh(p,new THREE.BoxGeometry(w,h,d),m,x,y,z);
@@ -89,10 +97,14 @@ export function createWorld(canvas){
   const beacon=mesh(g,new THREE.OctahedronGeometry(.18),m,0,2.9,0);nodes.set(n.id,{g,beacon,ring,n,vault});
  }
  function rebuild(s){
-  disposeWorld();thermalBeacon=null;area=s.area;const p=PALETTES[area];scene.background=new THREE.Color(p.sky);scene.fog=new THREE.Fog(p.sky,35,84);sun.color.setHex(p.sun);
+  disposeWorld();thermalBeacon=null;area=s.area;
+  const cast=enhanced&&area==='moon';
+  renderer.shadowMap.enabled=cast;sun.castShadow=cast;
+  if(!cast&&sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
+  const p=PALETTES[area];scene.background=new THREE.Color(p.sky);scene.fog=new THREE.Fog(p.sky,35,84);sun.color.setHex(p.sun);
   const terrain=new THREE.PlaneGeometry(100,100,24,24);terrain.rotateX(-Math.PI/2);const pos=terrain.attributes.position,colors=[],base=new THREE.Color(p.ground),hi=new THREE.Color(p.high),lo=new THREE.Color(p.low);
   for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,height(x,z));const t=.5+.5*Math.sin(x*.22+Math.sin(z*.13)*2)*Math.cos(z*.26),c=base.clone().lerp(t>.5?hi:lo,Math.abs(t-.5)*.55);colors.push(c.r,c.g,c.b)}
-  terrain.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();ground=mesh(root,terrain,mat(0xffffff,{vertexColors:true}));
+  terrain.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));terrain.computeVertexNormals();ground=mesh(root,terrain,mat(0xffffff,{vertexColors:true}));ground.receiveShadow=cast;
   const random=seeded(5432+['home','moon','rime','vandal'].indexOf(area)*731),rock=mat(p.rock);
   for(let i=0;i<45;i++){const x=(random()-.5)*85,z=(random()-.5)*85;if(Math.abs(x)<LIMIT+1&&Math.abs(z)<LIMIT+1)continue;const a=.6+random()*2.5;const r=mesh(root,new THREE.DodecahedronGeometry(a,0),rock,x,a*.35,z);r.scale.set(1+random(),.5+random(),1);r.rotation.y=random()*6}
   const pad=AREAS[area].pad,g=group(root,pad.x,.02,pad.z),deck=mat(0x334753,{metalness:.32}),trim=mat(0x85e2d9,{emissive:0x216e6f,emissiveIntensity:.75});
@@ -110,6 +122,12 @@ export function createWorld(canvas){
    shelter(pad);thermalBeacon=shelter(AREAS.rime.nodes.find(n=>n.kind==='survey'));
   }
   player=makePlayer();enemy=makeDrone();enemy.visible=false;
+  if(cast){
+   // Only the ship, player and authored refinery cast onto the lunar ground.
+   for(const g of [ship,player])g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+   const depot=[...nodes.values()].find(({n})=>n.kind==='depot');
+   depot?.g.traverse(o=>{if(o.isMesh&&o.name)o.castShadow=true});
+  }
   const beamGeo=new THREE.BufferGeometry();
   beamGeo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,0,0],3));
   pulseBeam=new THREE.Line(beamGeo,new THREE.LineBasicMaterial({color:0x8df5ff}));
@@ -139,5 +157,7 @@ export function createWorld(canvas){
   if(renderWidth!==w||renderHeight!==h){renderWidth=w;renderHeight=h;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}
   renderer.render(scene,camera);
  }
- return {render,mode:renderer.mode,canvas:renderer.domElement};
+ function diagnostics(){return {mode:renderer.mode,lighting:renderer.shadowMap.enabled?'enhanced':'classic',width:renderer.domElement.width,height:renderer.domElement.height,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,shadowMap:!!sun.shadow.map,geometries:renderer.info.memory?.geometries??null};}
+ function dispose(){disposeWorld();if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}renderer.dispose?.();}
+ return {render,mode:renderer.mode,canvas:renderer.domElement,diagnostics,dispose};
 }
