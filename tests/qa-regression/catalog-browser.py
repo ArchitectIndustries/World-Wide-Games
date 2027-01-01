@@ -488,10 +488,75 @@ def nexus(page, mobile):
 
 
 
+def space_pirate_lighting(page, mobile):
+    expect(page.locator('#renderer')).to_contain_text('3D', timeout=10000)
+    page.locator('#start').click()
+    expect(page.locator('#menu')).to_be_hidden()
+    # Isolated render-only comparison: no state injection into the game or saves.
+    # Two fixed cameras; sample immediately after render, before GL buffer clear.
+    if mobile:
+        return
+    report = page.evaluate("""async () => {
+      const {createWorld}=await import('/games/space-pirate/scene.js');
+      const {newGame,AREAS}=await import('/games/space-pirate/model.js');
+      const capture=document.createElement('canvas'),ctx=capture.getContext('2d',{willReadFrequently:true});
+      const mk=(lighting,forceSoftware=false)=>{
+        const c=document.createElement('canvas');
+        Object.assign(c.style,{position:'fixed',left:'0',top:'0',width:'480px',height:'300px',pointerEvents:'none',zIndex:'-100'});
+        document.body.append(c);
+        return createWorld(c,{lighting,forceSoftware});
+      };
+      const a=mk('classic'),b=mk('enhanced'),lo=mk('enhanced',true);
+      const worlds=[a,b,lo];
+      const state=(area,x,z)=>({...newGame(),area,ship:true,cell:true,relay:true,moonDefeated:true,refueled:true,player:{x,z}});
+      function pixels(w,s){
+        w.render(s,0);
+        const c=w.canvas;capture.width=c.width;capture.height=c.height;
+        ctx.drawImage(c,0,0);return ctx.getImageData(0,0,c.width,c.height).data;
+      }
+      function sample(w,s){
+        for(let i=0;i<3;i++)w.render(s,0);
+        const times=[];
+        for(let i=0;i<9;i++){const t=performance.now();w.render(s,0);const gl=w.mode==='webgl2'?w.canvas.getContext('webgl2'):null;gl?.finish();times.push(performance.now()-t);}
+        times.sort((a,b)=>a-b);
+        return {...w.diagnostics(),medianMs:times[4],p95Ms:times[8]};
+      }
+      const diffs=[];
+      try{
+        for(const pos of [[0,13],[8,-8]]){
+          const s=state('moon',...pos);
+          const pa=pixels(a,s),pb=pixels(b,s);
+          let changed=0,darkened=0;
+          for(let i=0;i<pa.length;i+=4){const d=pa[i]+pa[i+1]+pa[i+2]-pb[i]-pb[i+1]-pb[i+2];if(Math.abs(d)>12)changed++;if(d>12)darkened++;}
+          diffs.push({pos,changed,darkened,classic:sample(a,s),enhanced:sample(b,s)});
+        }
+        lo.render(state('moon',8,-8),0);
+        const low=lo.diagnostics(),transition=[];
+        for(const area of ['home','moon','rime','moon','home','moon']){
+          const p=AREAS[area].spawn;b.render(state(area,p.x,p.z),0);
+          transition.push({area,...b.diagnostics()});
+        }
+        return {diffs,low,transition};
+      }finally{for(const w of worlds){w.dispose();w.canvas.remove();}}
+    }""")
+    assert report['low']['mode'] == 'software' and report['low']['lighting'] == 'classic' and not report['low']['shadowMap']
+    for x in report['diffs']:
+        c, e = x['classic'], x['enhanced']
+        assert c['width'] == e['width'] and c['height'] == e['height'], f'Unmatched resolution: {x}'
+        if e['mode'] == 'webgl2':
+            assert e['lighting'] == 'enhanced' and e['shadowMap'] and not c['shadowMap'], x
+            assert x['darkened'] > 10, f'Missing visible shadow: {x}'
+    for x in report['transition']:
+        assert x['shadowMap'] == (x['area'] == 'moon' and x['mode'] == 'webgl2'), x
+    print('SPACE PIRATE LIGHTING A/B (synthetic fixed scene; GPU type unqualified):', report, flush=True)
+
+
 def game_paths(game):
     prefix = f'games/{game}/'
     names = ['index.html', 'game.js', 'engine.js', 'style.css'] if game == 'aurora-hockey' else ['index.html']
     paths = [prefix+name for name in names]
+    if game == 'space-pirate':
+        paths.extend(prefix+name for name in ['scene.js','main.js','model.js','refinery-geometry.js','style.css'])
     if game == 'orbit-breaker':
         paths.append('assets/wwg-input.js')
     if game == 'nexus-fighters':
@@ -548,7 +613,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--base', required=True)
     parser.add_argument('--chrome', default=os.getenv('CHROME_BIN'))
-    parser.add_argument('--game', choices=['lattice-armada', 'astral-menagerie', 'orbit-breaker', 'aurora-hockey', 'nexus-fighters'])
+    parser.add_argument('--game', choices=['lattice-armada', 'astral-menagerie', 'orbit-breaker', 'aurora-hockey', 'nexus-fighters', 'space-pirate'])
     parser.add_argument('--candidate-checks', action='store_true')
     parser.add_argument('--expected-root', type=Path)
     parser.add_argument('--expected-commit')
@@ -557,7 +622,7 @@ def main():
         parser.error('--expected-commit requires --expected-root')
     if args.candidate_checks and args.game not in ('lattice-armada', 'astral-menagerie', 'aurora-hockey', 'orbit-breaker'):
         parser.error('--candidate-checks requires a supported repair game')
-    games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit), ('aurora-hockey', aurora), ('nexus-fighters', nexus)]
+    games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit), ('aurora-hockey', aurora), ('nexus-fighters', nexus), ('space-pirate', space_pirate_lighting)]
     if args.game:
         games = [(game, play) for game, play in games if game == args.game]
     failures = []
