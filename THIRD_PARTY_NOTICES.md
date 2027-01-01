@@ -111,3 +111,9 @@ Original Neon Serpent controller slot repair. Phaser 3.90.0 MIT modules studied 
 - Three.js r187 (`three@0.187.0`), by the Three.js authors, MIT. Local distribution, retained license and original upstream file hashes are in `assets/vendor/three-r187/`. Source: https://github.com/mrdoob/three.js/releases/tag/r187.
 - Poly Haven Forest Ground 01 and Mossy Rock by Rob Tuytel, CC0-1.0. Six unmodified 1K material images are in `assets/materials/`. Exact source URLs, byte sizes and SHA-256 hashes are recorded in `assets/materials/PROVENANCE.md`. License: https://polyhaven.com/license.
 - The scene adapter, software renderer, original game geometry, environments, gameplay and interfaces in this release are Architect Industries work. These additions do not include retail game assets.
+
+## Cyber Wars 0.67 remastered scene
+
+- Human Base Meshes v1.4.1, Blender Studio and community contributors (Julien Kaspar, Dan Ulrich, Paul Kotelevets, Tonatiuh de San Julian), CC0. Starting anatomy for the player, steward and archivist; clothing, hair, rigs, textures and animation are original.
+- Poly Haven (https://polyhaven.com/license), CC0. Surfaces: mossy_rock, rock_pitted_mossy, bark_brown_02, bark_willow_02, wood_table_worn, rusty_metal_04, forest_leaves_03, brown_mud_leaves_01, forrest_ground_01, stone_tiles_03, ganges_river_pebbles, rough_linen, brown_leather, reed_roof_03, moss_wood. Plants and rocks: fern_02, anthurium_botany_01, calathea_orbifolia_01, rock_moss_set_01. All are regraded, repacked or reduced.
+- meshoptimizer decoder by Arseny Kapoulkine, MIT, as distributed in `three@0.187.0`.

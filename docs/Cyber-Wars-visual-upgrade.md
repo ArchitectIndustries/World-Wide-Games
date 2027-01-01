@@ -1,3 +1,47 @@
+# Cyber Wars 0.67: Living Canopy
+
+Prepared January 1, 2027. The 0.66 record is retained below as release history.
+
+## What changed
+
+Viridia is drawn by a new WebGL 2 scene (`viridia-scene.js`, `viridia-shading.js`) using Blender
+models and physically based materials. It has sun and shadow, a shadow-aware sky and fog, ambient
+occlusion, bloom, light shafts, wet ground in rain, flowing water, wind in the foliage and animated,
+skinned characters. Gameplay code is unchanged: the scene receives one read-only snapshot per frame.
+Collision, economy, study, Pilot license, missions, checkpoint bytes and network authority are untouched.
+
+The 0.66 renderer stays in the build. It shows while the new files load, and it takes over when WebGL 2
+or a graphics card is missing, the browser asks to save data, a file fails, the graphics context is lost,
+or the scene runs under 20 frames per second at its lowest detail. The Field Guide has a Graphics choice
+(Automatic, Remastered, Classic) that applies at once and is stored separately from saves in
+`wwg:cyber-wars:graphics`. `?gfx=low|medium|high|classic` forces a mode for testing.
+
+## Assets
+
+Sources are in `art/cyber-wars/` (Blender 4.2.3 scripts and packing tools). Files are streamed, not
+precached. Total 16.3 MB. Character maps are 1536 x 1536; surfaces are 512 to 1024.
+
+| File | Contents | Triangles | Size | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `kit.glb` | 39 architecture and prop pieces | 180,101 | 3.18 MB | `4f48fcd7da45399b6cd1205a1c8c1dce2ac5da61359bd0ebbc0c7931104314c5` |
+| `plants.glb` | trees, vines, grass, understory, rocks | see file | 0.38 MB | `3e16beb042362f48f1629354a62b883123cfb6ce91d27de34d5fcbabf420ef77` |
+| `player.glb` | field runner and first-person arms | 28,517 | 1.16 MB | `c9c57f0083edc7f6da29f3b687239c1ef438ca9c3d386ff3692024bbd007bcbc` |
+| `steward.glb` | Viridian steward | 27,395 | 1.16 MB | `82b280749c11f506f0b6b526f11c82944c9e04e21b02f2420213d27d1c9f8913` |
+| `archivist.glb` | archivist | 23,663 | 1.06 MB | `e146b455ceba0dba4be7a6233aeb6c456065bf6c70307d06cbe0978cf67bdc10` |
+| `warden.glb` | Relic Warden | 29,999 | 1.25 MB | `14e09de0e4d2927e242c009ee1d09a200633ca7a32b6e9da7165b63d9d4e51bb` |
+| `sentinel.glb` | sentry drone | 15,000 | 0.75 MB | `365ee933f81bda69f4ee86ea87cdec3ba8ea006746d2bb1d53d259007a96bda1` |
+| `grazer.glb` | grazer | 7,550 | 0.51 MB | `6cdebcb0ddddf2dd722d9b436986f796ac4feac35eddddfb32a9c23906404d3d` |
+
+Starting materials from others are CC0 and listed in `THIRD_PARTY_NOTICES.md`. No private Core text or
+new canon is included.
+
+## Limits of the evidence
+
+Screens were checked in Chromium with a software renderer. That shows what is drawn, not how fast. No
+frame rate has been measured on a real graphics card, phone or tablet. At medium detail views draw
+about 1.2 to 2.3 million triangles in 160 to 390 calls, shadows included; high detail reached 2.4 million in about 420 calls. Physical controllers were not tested.
+Only Viridia exists; this is not the full seven-world game.
+
 # Cyber Wars 0.66 — Canopy Archive and district feedback
 
 Prepared November 26, 2026, against the published World Wide Games v498 source

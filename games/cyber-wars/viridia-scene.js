@@ -5,6 +5,7 @@
  * player's Classic setting) index.html keeps drawing with the classic renderer. */
 import * as THREE from 'three';
 import {GLTFLoader} from '../../assets/vendor/three-r187/examples/jsm/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from '../../assets/vendor/three-r187/examples/jsm/libs/meshopt_decoder.module.js';
 import {clone as cloneRig} from '../../assets/vendor/three-r187/examples/jsm/utils/SkeletonUtils.js';
 import {shared,extend,createSky,Pipeline} from './viridia-shading.js';
 
@@ -267,20 +268,24 @@ class World{
 /* --------------------------------------------------------------- renderer */
 class Viridia{
  constructor(){this.ready=false;this.failed=null;this.tier=2;this.actors=new Map();this.stats={fps:0,tier:'',calls:0,triangles:0};this.slow=0;this.acc=0;this.n=0;this.phase=-9;this.frameNo=0;}
- reject(why){this.failed=why;this.ready=false;if(this.canvas)this.canvas.style.display='none';return false;}
+ reject(why){this.failed=why;this.ready=false;this.describe();if(this.canvas)this.canvas.style.display='none';return false;}
+ describe(){
+  const n=document.querySelector('#graphicsStatus');if(!n)return;const why={'classic selected':'Classic graphics are selected.','data saver':'Classic graphics, because this device asks sites to save data.','no WebGL2':'Classic graphics, because this browser has no WebGL 2.','software GPU':'Classic graphics, because this browser is not using a graphics card.','frame rate':'Classic graphics, because the remastered scene ran too slowly here.','load failed':'Classic graphics, because the remastered files could not be loaded.','context lost':'Classic graphics, because the graphics device was reset.'};
+  n.textContent=this.pref==='classic'?why['classic selected']:this.ready?'Remastered graphics, '+(this.stats.tier||TIERS[this.tier].name)+' detail.':this.failed?why[this.failed]||'Classic graphics, because the remastered scene stopped.':'Loading remastered graphics. Classic graphics show until they are ready.';
+ }
  async start(){
   const q=new URLSearchParams(location.search),force=q.get('gfx');let pref=null;try{pref=localStorage.getItem(PREF);}catch{}
   this.pref=pref||'auto';if(force==='classic'||!force&&pref==='classic')return this.reject('classic selected');
-  if(!force&&navigator.connection?.saveData)return this.reject('data saver');
+  const insist=force||pref==='remastered';if(!insist&&navigator.connection?.saveData)return this.reject('data saver');
   const canvas=this.canvas=document.createElement('canvas');canvas.id='viridiaScene';canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none';
   const ctx=canvas.getContext('webgl2',{antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance'});if(!ctx)return this.reject('no WebGL2');
   const ext=ctx.getExtension('WEBGL_debug_renderer_info'),gpu=String(ctx.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:ctx.RENDERER));
-  if(!force&&/swiftshader|llvmpipe|software|basic render/i.test(gpu))return this.reject('software GPU');
+  if(!insist&&/swiftshader|llvmpipe|software|basic render/i.test(gpu))return this.reject('software GPU');
   const r=this.r=new THREE.WebGLRenderer({canvas,context:ctx,antialias:false});r.outputColorSpace=THREE.LinearSRGBColorSpace;r.toneMapping=THREE.NoToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;r.shadowMap.autoUpdate=false;r.info.autoReset=false;r.setClearColor(0,1);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.reject('context lost');});
   const coarse=matchMedia('(pointer: coarse)').matches;this.tier=['low','medium','high'].indexOf(force);this.locked=this.tier>=0;if(this.tier<0)this.tier=coarse||innerWidth<=900?0:/intel|mali|adreno|apple gpu|powervr/i.test(gpu)?1:2;
   this.max=coarse?1:2;document.querySelector('#c')?.after(canvas);
-  const gl=new GLTFLoader(),tl=new THREE.TextureLoader(),wait=[],cache={},load=n=>cache[n]||=(()=>{let t;wait.push(new Promise((ok,no)=>{t=tl.load(BASE+n+'.webp',ok,undefined,()=>no(new Error(n)));}));return t;})();
+  const gl=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),tl=new THREE.TextureLoader(),wait=[],cache={},load=n=>cache[n]||=(()=>{let t;wait.push(new Promise((ok,no)=>{t=tl.load(BASE+n+'.webp',ok,undefined,()=>no(new Error(n)));}));return t;})();
   const glb=n=>gl.loadAsync(BASE+n+'.glb'),models=Promise.all(['kit','plants','player','steward','archivist','sentinel','warden','grazer'].map(glb));
   // every texture shares one decoded image between materials with different repeats
   const names=['stone','carved','bark','bark2','planks','metal','litter','mud','grass','path','pebble','linen','leather','thatch','moss','fern','anthurium','calathea','rock'];for(const n of names){load(n+'_c');load(n+'_n');}load('leaves');
@@ -290,7 +295,7 @@ class Viridia{
   this.R={mats,tex,lib:library(kit,mats,{RootVault:{Bark:'Giant'}}),plants:library(plants,mats)};this.G={player,steward,archivist,sentinel,warden,grazer};
   this.pipe=new Pipeline(r);this.cam=new THREE.PerspectiveCamera(180/2.75,1,.07,1400);this.pm=new THREE.PMREMGenerator(r);this.envScene=new THREE.Scene();this.envSky=createSky();this.envSky.u.uGround.value=1;this.envSky.u.uDisc.value=0;this.envScene.add(this.envSky.mesh);this.envSky.mesh.scale.setScalar(50);
   this.arms=new THREE.Group();this.makeArms();
-  this.ready=true;return true;
+  this.ready=true;this.describe();return true;
  }
  makeArms(curl=-.55){this.arms.clear();this.armR=viewArm(this.G.player,'R',curl);this.armL=viewArm(this.G.player,'L',curl);this.arms.add(this.armR,this.armL);}
  resize(){
@@ -331,7 +336,7 @@ class Viridia{
   for(const e of f.enemies){if(e.dead)continue;
    if(e.warden){const a=this.actor('warden',()=>new Actor(G.warden,scene,{scale:1.5}));a.at(e.x,0,e.z,e.yaw,dt);const near=Math.hypot(e.x-f.player.x,e.z-f.player.z)<20,cool=e.cool??1;if(a.busy>0)a.busy-=dt;else if(cool>(a.cool??cool)+.2&&near){a.busy=.9;a.once('Attack');}else a.play(a.v>.25?'Walk':'Idle',.3,clamp(a.v/1.6,.6,1.7));a.cool=cool;a.mix.update(dt);
     if(a.glow.core){a.glow.core.emissiveIntensity=3.2+Math.sin(f.time*3)*.9+(1-e.hp/e.max)*3;a.glow.core.emissive.setRGB(1,lerp(.20,.52,e.hp/e.max),.10);}}
-   else{const a=this.actor('sentry:'+e.id,()=>new Actor(G.sentinel,scene,{scale:1.05,start:'Patrol'}));a.at(e.x,f.sentryY(e),e.z,e.yaw,dt);const off=e.disabledFor>0,alert=!off&&(e.alert>0||e.pursuit||Math.hypot(e.x-f.player.x,e.z-f.player.z)<13);a.play(off?'Jammed':alert?'Alert':'Patrol',.35);a.mix.update(dt);
+   else{const a=this.actor('sentry:'+e.id,()=>new Actor(G.sentinel,scene,{scale:1.05,start:'Patrol'}));const off=e.disabledFor>0;a.lift=lerp(a.lift??1.3,off?1.02:1.3,1-Math.exp(-dt*5));a.at(e.x,a.lift+(f.reduced||off?0:Math.sin(f.time*1.7+e.id*2)*.07),e.z,e.yaw,dt);const alert=!off&&(e.alert>0||e.pursuit||Math.hypot(e.x-f.player.x,e.z-f.player.z)<13);a.play(off?'Jammed':alert?'Alert':'Patrol',.35);a.mix.update(dt);
     if(a.glow.core){a.glow.core.emissive.setRGB(1,alert?.16:.50,alert?.06:.14);a.glow.core.emissiveIntensity=off?.25:alert?5:3;}if(a.glow.jam)a.glow.jam.emissiveIntensity=off?4:1.1;}}
   for(const a0 of f.fauna){if(a0.dead||far(a0.x,a0.z))continue;const a=this.actor('fauna:'+a0.id,()=>{const q=new Actor(G.grazer,scene,{scale:.92+(a0.id%4)*.05});q.mix.setTime(a0.id*1.7);return q;});a.at(a0.x,-.55*(Math.abs(a0.x)>9&&a0.z>5&&a0.z<13?1:0),a0.z,a0.yaw,dt);const v=a.v;a.play(a0.sheltered?'Rest':v>2.2?'Run':v>.18?'Walk':(Math.floor(f.time/9+a0.id*.37)%3?'Graze':'Idle'),.45,v>2.2?clamp(v/3.6,.7,1.5):v>.18?clamp(v/1.05,.5,1.8):1);a.mix.update(f.reduced?dt*.5:dt);}
   for(const [id,a] of this.actors)if(a.seen!==this.frameNo){a.root.visible=false;a.px=null;if(this.frameNo-a.seen>1800){a.dispose();this.actors.delete(id);}}
@@ -387,7 +392,7 @@ class Viridia{
   if(this.armR.userData.glow)this.armR.userData.glow.emissiveIntensity=2.2+this.kick*8+f.aegis*6;
  }
  frame(f){
-  if(!this.ready)return false;const now=performance.now(),raw=(now-(this.last||now))/1000,dt=Math.min(.05,Math.max(0,f.paused?0:raw));this.last=now;this.frameNo++;
+  if(!this.ready||this.pref==='classic'&&!this.locked)return false;const now=performance.now(),raw=(now-(this.last||now))/1000,dt=Math.min(.05,Math.max(0,f.paused?0:raw));this.last=now;this.frameNo++;
   try{
    if(!this.world||this.world.w.key!==f.world.key){for(const a of this.actors.values())a.dispose();this.actors.clear();this.world&&this.free();this.world=new World(this.R,f.world);this.sized=-1;this.phase=-9;this.nearLamps=null;}
    this.resize();const T=TIERS[this.tier],c=this.cam,W=this.world;this.canvas.style.display='block';
@@ -406,9 +411,19 @@ class Viridia{
  adapt(raw,paused){
   if(paused||document.hidden||raw>.5||raw<=0){this.acc=this.n=0;return;}this.acc+=raw;this.n++;if(this.acc<1.5)return;
   const fps=this.n/this.acc;this.stats.fps=Math.round(fps);this.acc=this.n=0;this.windows=(this.windows||0)+1;if(this.locked||this.windows<3)return;
-  if(fps<38){if(++this.slow>=2){this.slow=0;this.windows=0;if(this.tier>0)this.tier--;else if(fps<20)this.reject('frame rate');}}else this.slow=0;
+  if(fps<38){if(++this.slow>=2){this.slow=0;this.windows=0;if(this.tier>0)this.tier--;else if(fps<20&&this.pref!=='remastered')this.reject('frame rate');this.describe();}}else this.slow=0;
  }
- setPreference(v){try{localStorage.setItem(PREF,v);}catch{}this.pref=v;}
+ begin(){this.failed=null;this.describe();return this.started=this.start().catch(e=>{console.warn('Viridia scene unavailable; using the classic renderer.',e);return this.reject('load failed');});}
+ // Applies at once, so nobody has to reload and lose unsaved progress.
+ setPreference(v){
+  if(!['auto','remastered','classic'].includes(v))return;try{localStorage.setItem(PREF,v);}catch{}this.pref=v;this.locked=false;
+  if(v==='classic'){if(this.canvas)this.canvas.style.display='none';}
+  else if(!this.ready&&this.failed&&!this.r)this.begin();
+  else if(!this.ready&&this.G&&this.failed==='frame rate'){this.failed=null;this.ready=true;this.windows=this.slow=0;}
+  this.describe();
+ }
 }
 const scene=new Viridia();window.CWViridiaScene=scene;
-scene.started=scene.start().catch(e=>{console.warn('Viridia scene unavailable; using the classic renderer.',e);return scene.reject('load failed');});
+scene.begin();
+const choice=document.querySelector('#graphicsChoice');
+if(choice){choice.value=['remastered','classic'].includes(scene.pref)?scene.pref:'auto';choice.addEventListener('change',()=>scene.setPreference(choice.value));}

@@ -89,7 +89,7 @@ export function createSky(){
 }
 
 const QUAD='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const pass=(frag,uniforms,defines)=>new THREE.ShaderMaterial({vertexShader:QUAD,fragmentShader:'varying vec2 vUv;\n'+frag,uniforms,defines,depthTest:false,depthWrite:false});
+const pass=(frag,uniforms,defines)=>new THREE.ShaderMaterial({vertexShader:QUAD,fragmentShader:'varying vec2 vUv;\n'+frag,uniforms,...(defines?{defines}:{}),depthTest:false,depthWrite:false});
 export class Pipeline{
  constructor(renderer){
   this.r=renderer;this.q=new THREE.Mesh(new THREE.PlaneGeometry(2,2));this.q.frustumCulled=false;this.cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);this.sc=new THREE.Scene();this.sc.add(this.q);

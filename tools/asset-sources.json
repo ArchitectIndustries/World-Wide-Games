@@ -78,6 +78,12 @@
           "output": "assets/vendor/three-r187/examples/jsm/utils/SkeletonUtils.js",
           "bytes": 11535,
           "sha256": "b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f"
+        },
+        {
+          "entry": "package/examples/jsm/libs/meshopt_decoder.module.js",
+          "output": "assets/vendor/three-r187/examples/jsm/libs/meshopt_decoder.module.js",
+          "bytes": 29256,
+          "sha256": "d428e73a000057c6c94bfcedc3412d0c2dc14ca8800e88553aab05113ad2bf19"
         }
       ]
     }

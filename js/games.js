@@ -812,8 +812,8 @@ window.WWG_GAMES.forEach(game => {
     "Survival"
   ],
   "added": "2026-10-08",
-  "updated": "2026-11-26",
-  "version": "0.66",
+  "updated": "2027-01-01",
+  "version": "0.67",
   "featured": true,
   "basePopularity": 980,
   "cover": "covers/cyber-wars.svg",

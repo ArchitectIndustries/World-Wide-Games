@@ -16,7 +16,7 @@ test('all 106 registrations and recovered tracks have executable files and cover
   assert.equal(release.catalogCount,106);
   for(const game of games){assert.ok(fs.statSync(path.join(dist,game.path)).size>1000,game.id);assert.ok(fs.statSync(path.join(dist,game.cover)).size>0,game.id)}
   assert.equal(games.find(g=>g.id==='aegis-verge').version,'3.1');
-  assert.equal(games.find(g=>g.id==='cyber-wars').version,'0.66');
+  assert.equal(games.find(g=>g.id==='cyber-wars').version,'0.67');
   assert.equal(games.find(g=>g.id==='solstice-wilds').version,'1.1');
   for(const id of ['solstice-wilds','aegis-verge','cyber-wars'])assert.equal(games.find(g=>g.id===id).presentation,'world');
   assert.equal(games.find(g=>g.id==='mosaic-memory').version,'1.1');
