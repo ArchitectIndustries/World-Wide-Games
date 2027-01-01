@@ -31,7 +31,7 @@
   </div>
   <div class="panel summary" id="summary"></div>
 </div>
-<script src="../../assets/wwg-input.js"></script>
+<script src="../../assets/wwg-pointer-focus.js"></script><script src="../../assets/wwg-input.js"></script>
 <script>
 const $=s=>document.querySelector(s),GRID=$('#grid'),LOG=$('#log'),IN=window.WWGInput||{is:(e,a,x=[])=>({up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown'],left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],primary:['Space'],secondary:['KeyE']}[a]||[]).concat(x).includes(e.code)};
 const qp=new URLSearchParams(location.search),muted=qp.get('muted')==='1',volume=Math.max(0,Math.min(1,Number(qp.get('volume')??.7)));let audio=null;function tone(freq,dur=.055,vol=.025){if(muted||volume<=0)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.value=freq;g.gain.value=vol*volume;o.connect(g).connect(audio.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+dur);o.stop(audio.currentTime+dur)}catch{}}

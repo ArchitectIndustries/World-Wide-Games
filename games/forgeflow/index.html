@@ -31,7 +31,7 @@
 <p>Route 12 ores through either glowing orange processor and then into the reactor on the far right before the 80-second active shift ends. A grey ore must be refined before arriving. Routing loops and scrap raise heat; at 100% heat the shift ends.</p>
 <p>Arrow keys or WASD move the yellow selection. Space or Enter rotates the selected arrow. Touch: use ◀ ▲ ▼ ▶ and ROT. A gamepad D-pad or left stick selects, A rotates, Start pauses. P pauses, R resets.</p>
 <p>The canvas and the two rows of touch controls are kept separate on compact landscapes. Help pauses an active shift; after closing, choose Resume. Current status: <span id="helpStatus"></span></p>
-<form method="dialog"><button id="closeHelp" value="close">Close Help</button></form></dialog><script>
+<form method="dialog"><button id="closeHelp" value="close">Close Help</button></form></dialog><script src="../../assets/wwg-pointer-focus.js"></script><script>
 const C=document.getElementById('c'),X=C.getContext('2d'),VW=960,VH=540;let dpr=1,sc=1,ox=0,oy=0;function resize(){dpr=Math.min(2,devicePixelRatio||1);C.width=innerWidth*dpr;C.height=innerHeight*dpr;
  if(innerWidth<=740&&innerHeight<=380){
   // Frame only the actual factory, not its large decorative 960x540 margins.
