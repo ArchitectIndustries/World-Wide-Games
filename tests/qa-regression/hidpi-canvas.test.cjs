@@ -4,7 +4,7 @@
 // game sees: same width/height, same coordinates, same picture after a resize.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),test=require('node:test'),vm=require('node:vm');
 const root=path.resolve(__dirname,'..','..'),source=fs.readFileSync(path.join(root,'assets/wwg-hidpi.js'),'utf8');
-const games=['ashen-covenant','astral-menagerie','blast-borough','chronofold-courier','fluxward-conclave','frostline-rescue','hushwave-operator','ironlight-breach','kiteglass-drift','neon-serpent','neon-stack','polyforge-studio','pulse-maze','rift-relay','rune-depths','steel-rebellion','stormwake-rescue','strata-cipher','vanta-frontline','vector-shatter','velocity-wilds','verdant-echoes'];
+const games=['ashen-covenant','astral-menagerie','blast-borough','chronofold-courier','echofall-caverns','fluxward-conclave','frostline-rescue','hushwave-operator','ironlight-breach','kiteglass-drift','neon-serpent','neon-stack','polyforge-studio','pulse-maze','rift-relay','rune-depths','steel-rebellion','stormwake-rescue','strata-cipher','vanta-frontline','vector-shatter','velocity-wilds','verdant-echoes'];
 
 function boot({width=960,height=540,css=[1440,810],dpr=1,search='',autoSized=false}={}){
   class HTMLCanvasElement{
