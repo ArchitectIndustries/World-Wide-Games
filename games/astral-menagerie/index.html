@@ -5,6 +5,8 @@
 
 /* Touch labels fit their buttons and direction keys sit where they point. */
 .touch button{padding:0}
+/* Keep text and controls off the board on phones. */
+@media(pointer:coarse){.brand{display:none}}
 </style></head><body>
 <canvas id="c" tabindex="-1" width="960" height="600" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)"></canvas>
 <div class="hud"><div class="pill">Habitat <b id="hab">1/3</b></div><div class="pill">Quest <b id="quest">0/2 · trainer</b></div><div class="pill">Crests <b id="crest">0/3</b></div><div class="pill">Codex <b id="codex">0/15</b></div><div class="pill">Active <b id="active">—</b></div><div class="pill">Caps <b id="caps">6</b></div><div class="pill">Starlight <b id="starlight">0</b></div><div class="pill objective-pill">Next <b id="objective">Choose a starter</b></div></div>

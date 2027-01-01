@@ -27,6 +27,8 @@
  .sector-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin:7px 0}
  .sector-grid button,.actions button{min-height:44px}
 }
+/* Keep text and controls off the board on phones. */
+@media(pointer:coarse) and (min-height:421px){.status{top:112px;bottom:auto}}@media(pointer:coarse) and (max-height:420px){.status{top:62px;bottom:auto}}
 </style></head><body>
 <canvas id="game" aria-label="Lattice Armada game canvas"></canvas>
 <div class="hud"><div class="pill">Sector<b id="sectorHud">1 / 4</b></div><div class="pill">Hull<b id="hullHud">4</b></div><div class="pill">Score<b id="scoreHud">0</b></div><div class="pill">Combo<b id="comboHud">x1</b></div><div class="pill">Burst<b id="burstHud">0%</b></div><div class="pill">Best<b id="bestHud">0</b></div></div>
