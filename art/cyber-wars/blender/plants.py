@@ -143,7 +143,7 @@ def vcol(o, fn):
     o.data.color_attributes.active_color = a
 
 
-def cards(places, name, cen, rad):
+def cards(places, name, cen, rad, lod=False):
     """Crossed leaf-cluster cards with normals bent outward so a crown shades as one mass."""
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new('UVMap')
@@ -156,13 +156,19 @@ def cards(places, name, cen, rad):
             bend = n_ * size * .22
             g = [[bm.verts.new(c + s * size * (u - .5) + d * size * (v - .38) - bend * ((u - .5) ** 2 * 4 + (v - .4) ** 2 * 2)) for v in (0, .5, 1)] for u in (0, .5, 1)]
             ox, oy = (var % 2) * .5, (1 - var // 2) * .5
-            for a in range(2):
-                for b in range(2):
-                    f = bm.faces.new((g[a][b], g[a + 1][b], g[a + 1][b + 1], g[a][b + 1]))
-                    for lp, (i, j) in zip(f.loops, ((a, b), (a + 1, b), (a + 1, b + 1), (a, b + 1))):
+            st = 2 if lod else 1
+            if lod:
+                for r_ in (g[0][1], g[1][0], g[1][1], g[1][2], g[2][1]):
+                    bm.verts.remove(r_)
+            for a in range(0, 2, st):
+                for b in range(0, 2, st):
+                    f = bm.faces.new((g[a][b], g[a + st][b], g[a + st][b + st], g[a][b + st]))
+                    for lp, (i, j) in zip(f.loops, ((a, b), (a + st, b), (a + st, b + st), (a, b + st))):
                         lp[uv].uv = (ox + i * .25, oy + j * .25)
-            for r in g:
-                for v in r:
+            for ri, r in enumerate(g):
+                for vi, v in enumerate(r):
+                    if lod and (ri == 1 or vi == 1):
+                        continue
                     q = Vector(((v.co.x - cen.x) / rad.x, (v.co.y - cen.y) / rad.y, (v.co.z - cen.z) / rad.z))
                     nrm.append((Vector((q.x / rad.x, q.y / rad.y, q.z / rad.z + .12)).normalized() * .8 + n_ * (.2 if n_.z > 0 else -.2)).normalized())
                     shade.append(min(1, .34 + .62 * min(1, q.length) ** 2 * (.75 + .25 * max(-1, min(1, q.z)))))
@@ -217,6 +223,10 @@ def tree(name, H, spread, seed, flare, nb, var, flat=.45):
     finish(o, name + 'Trunk')
     # crown geometry tightly follows actual card bounds for lighting
     finish(cards(places, name + 'Leaves', cen, rad), name + 'Leaves')
+    far = copy(o, name + 'FarTrunk')
+    mod(far, 'DECIMATE', ratio=.16)
+    finish(far, name + 'FarTrunk')
+    finish(cards([(c, s * 1.28, d, v) for c, s, d, v in places[::2]], name + 'FarLeaves', cen, rad, True), name + 'FarLeaves')
 
 
 tree('TreeA', 19, 5.6, 3, 5, 10, (0, 0, 2))

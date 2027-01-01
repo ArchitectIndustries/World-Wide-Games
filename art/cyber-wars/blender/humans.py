@@ -131,8 +131,8 @@ def shell(body, name, keep, off, iters=6, mat=None, thick=.008):
     bm.normal_update()
     bm.to_mesh(o.data)
     bm.free()
-    if thick:
-        mod(o, 'SOLIDIFY', thickness=thick, offset=-1, use_rim=True)
+    # cloth stays single-sided here and renders double-sided: a decimated inner
+    # skin would fight the outer one and bake black occlusion triangles
     if mat:
         o.data.materials.append(mat)
     return o
@@ -201,7 +201,6 @@ def drape(name, body, rows, seg, prof, frames=46, pin=2, mat=None, gap=None, sti
         if ok and (v.co - loc).dot(nr) < .010 and (v.co - loc).length < .08:
             v.co = loc + nr * .012
     mod(o, 'SMOOTH', factor=.4, iterations=2)
-    mod(o, 'SOLIDIFY', thickness=thick, offset=-1)
     return o
 
 
@@ -932,9 +931,9 @@ for m in char.data.materials:
 im_c = bake('DIFFUSE', WHO + '_color', False, 6)
 im_n = bake('NORMAL', WHO + '_normal', samples=4)
 im_r = bake('ROUGHNESS', 'rough', samples=1)
-im_a = bake('AO', 'ao', samples=10 if PREVIEW else 24)
+im_a = bake('AO', 'ao', samples=12)
 orm = np.ones((RES, RES, 4), np.float32)
-orm[..., 0] = arr(im_a)[..., 0]
+orm[..., 0] = .25 + .75 * arr(im_a)[..., 0]
 orm[..., 1] = arr(im_r)[..., 0]
 orm[..., 2] = arr(im_m)[..., 0]
 im_o = bpy.data.images.new(WHO + '_orm', RES, RES)

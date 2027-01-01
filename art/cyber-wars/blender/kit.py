@@ -135,6 +135,18 @@ def glyphs(w, h, loc, rot, n=5, mat='GlowSun', d=.03, seed=3):
 
 FR = (R(90), 0, 0)
 
+
+def cage(n=6, h=.32):
+    """Open lantern: dish, glazing bars and a pitched cap, so the flame is visible."""
+    o = [lathe('La', [(0, 0), (.05, 0), (.15, .03), (.15, .05), (0, .05)], n, M['Bronze']), lathe('Lc', [(0, h - .02), (.18, h - .02), (.17, h + .02), (.05, h + .13), (0, h + .15)], n, M['Bronze'])]
+    for i in range(n):
+        a = i / n * math.tau
+        o.append(box('Lb', (.016, .016, h - .05), (math.cos(a) * .135, math.sin(a) * .135, h / 2 + .01), (0, 0, a), M['Bronze'], 0))
+    q = join(o, 'Cage')
+    boxuv(q)
+    return q
+
+
 # ---------------------------------------------------------------- root vault
 # authored in world metres: Blender (x, -z, y)
 W = lambda x, y, z: Vector((x, -z, y))
@@ -175,9 +187,9 @@ if 1:
     o.append(hoop(2.2, .16, .12, 0, mat='Bronze'))
     xf(o[-1], W(0, 12.4, 27.35), FR)
     for x in (7, -7, 11, -11):
-        for z, rr in ((2.25, .80), (2.65, .78)):
+        for z, rr in ((2.25, .74), (2.65, .73)):
             o.append(hoop(rr, .07, .05, z, x, -28, seg=24))
-        o.append(glyphs(.5, .28, (x, -28 + .80, 2.45), (0, 0, 0), 1, 'GlowTeal', .05, 5))
+        o.append(glyphs(.5, .28, (x, -28 + .72, 2.45), (0, 0, 0), 1, 'GlowTeal', .05, 5))
         for a in range(6):
             o.append(block((.5, .42, .30), (x + math.cos(a * 1.047) * .62, -28 + math.sin(a * 1.047) * .62, .10), (0, 0, a * 1.047), amp=.03))
     done('RootVault', o, 2.2)
@@ -339,7 +351,7 @@ for i in range(13):
 for i in range(6):          # hanging lanterns
     x = i * 2.0
     o.append(tube('Ch', [(x, -2.35, 4.6), (x, -2.35, 3.75)], .012, 4, M['Bronze']))
-    o.append(lathe('La', [(.05, 0), (.15, .03), (.15, .05), (.13, .05), (.13, .30), (.16, .30), (.05, .42)], 8, M['Bronze']))
+    o.append(cage(8, .30))
     xf(o[-1], (x, -2.35, 3.38))
     o.append(xf(lathe('Lg', [(0, .06), (.105, .06), (.105, .29), (0, .29)], 8, M['GlowSun']), (x, -2.35, 3.38)))
 o.append(box('Sign', (3.4, .10, .62), (5, -2.52, 4.15), mat=M['Planks'], bevel=.03))
@@ -475,7 +487,7 @@ o = [lathe('Rl', [(0, -.22), (.07, -.2), (.16, -.05), (.16, .05), (.07, .2), (0,
 done('RelicCore', o, .1)
 o = [limb('Ps', [(0, 0, -.1), (.02, 0, 1.3), (-.02, 0, 2.5), (.1, 0, 2.95), (.42, 0, 3.05)], [.10, .07, .055, .05, .03], 8, 'Wood', .05, 4, 4, .2), block((.42, .42, .22), (0, 0, .05), amp=.03)]
 o.append(tube('Ch', [(.42, 0, 3.03), (.42, 0, 2.82)], .01, 4, M['Bronze']))
-o.append(xf(lathe('La', [(.05, 0), (.15, .03), (.15, .05), (.12, .05), (.12, .32), (.17, .32), (.05, .46)], 6, M['Bronze']), (.42, 0, 2.38)))
+o.append(xf(cage(), (.42, 0, 2.38)))
 o.append(xf(lathe('Lg', [(0, .05), (.11, .05), (.11, .31), (0, .31)], 6, M['GlowSun']), (.42, 0, 2.38)))
 done('Lantern', o, .4)
 
@@ -523,7 +535,7 @@ o.append(box('Tb', (1.5, .7, .07), (2.6, 2.4, .78), mat=M['Planks'], bevel=.02))
 for x in (2.0, 3.2):
     o.append(box('Lg', (.1, .6, .76), (x, 2.4, .38), mat=M['Wood'], bevel=.02))
 o += [xf(q, (2.5, 2.3, .78)) for q in book(.06, 'Leaf')]
-o.append(xf(lathe('La', [(.05, 0), (.15, .03), (.15, .05), (.12, .05), (.12, .32), (.17, .32), (.05, .46)], 6, M['Bronze']), (0, 0, 3.0)))
+o.append(xf(cage(), (0, 0, 3.0)))
 o.append(xf(lathe('Lg', [(0, .05), (.11, .05), (.11, .31), (0, .31)], 6, M['GlowSun']), (0, 0, 3.0)))
 done('Home', o, 1.0)
 o = []

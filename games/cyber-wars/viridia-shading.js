@@ -50,7 +50,7 @@ export function extend(mat,{packed=false,moss=0,wind=0,trans=0,fade=false,wet=1,
    ${color}
    ${wet?`{float w=uWet*(.35+.65*saturate(cwN.y));diffuseColor.rgb*=1.-.38*w;}`:''}`);
   if(packed)f=f.replace('#include <roughnessmap_fragment>',`float roughnessFactor=roughness*mix(.45,1.05,texture2D(normalMap,vNormalMapUv).b);roughnessFactor=mix(roughnessFactor,.95,cwMoss);`);
-  if(wet)f=f.replace('#include <metalnessmap_fragment>',`roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.22),uWet*(.3+.6*saturate(normalize(vWN).y)));
+  if(wet)f=f.replace('#include <metalnessmap_fragment>',`roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.40),uWet*(.3+.5*saturate(normalize(vWN).y)));
    #include <metalnessmap_fragment>`);
   if(packed)f=f.replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace(/vec3 mapN = texture2D\( normalMap, vNormalMapUv \)\.xyz \* 2\.0 - 1\.0;/,'vec3 mapN;mapN.xy=texture2D(normalMap,vNormalMapUv).xy*2.-1.;mapN.z=sqrt(max(.05,1.-dot(mapN.xy,mapN.xy)));mapN.xy*=1.-cwMoss*.6;').replace(/normalScale/g,'normalScale'));
   if(normal)f=f.replace('#include <normal_fragment_maps>',normal);
