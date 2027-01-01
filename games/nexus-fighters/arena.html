@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nexus Fighters: Convergence Arena · ThePlayingClub</title>
-<meta name="description" content="Nexus Fighters 5.0 Convergence: a free-roaming 3D arena brawler with eight fighters in the Arcane Sanctum, with throwable objects, Nexus Fragments and Ascendant transformations.">
+<meta name="description" content="Fight one on one in The Archive or Arcane Sanctum. Eight 3D fighters, local multiplayer, training and CPU duels.">
 <link rel="stylesheet" href="../../assets/nexus-convergence/arena.css">
 <script type="importmap">{"imports":{"three":"../../assets/vendor/three-r187/three.module.js"}}</script>
 </head>
@@ -12,71 +12,128 @@
 <main id="app">
   <section id="select" class="screen" aria-label="Choose your fighters">
     <header class="brand">
-      <div><small>THEPLAYINGCLUB · ARCHITECT INDUSTRIES</small><h1>NEXUS <b>FIGHTERS</b></h1><p class="tag">5.0 · THE CONVERGENCE</p></div>
-      <a class="ghost" href="index.html">Legacy Classic (16 fighters) →</a>
+      <div class="logotype">
+        <svg viewBox="-40 -40 80 80" width="64" height="64" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle r="31"/><circle r="27" stroke-dasharray="1 3.24"/>
+          <path d="M0-39 2-8 39 0 2 8 0 39-2 8-39 0-2-8Z" fill="currentColor" opacity=".65"/>
+          <path d="M-19-25 15 15 11-9 19-23 19 25-15-15-11 9-19 23Z" fill="#f8edcd" stroke="#071725" stroke-width="1.6"/>
+        </svg>
+        <div><h1>NEXUS <b>FIGHTERS</b></h1><p>THE CONVERGENCE <span>5.0</span></p></div>
+      </div>
+      <a class="ghost" href="index.html" aria-label="Legacy Classic (16 fighters) →">Legacy Classic →</a>
     </header>
+
     <div class="select-grid">
-      <div class="slot" id="slot0">
-        <span class="pill">P1</span>
-        <img id="portrait0" alt="" width="320" height="400">
-        <h2 id="name0"></h2><p class="cls" id="title0"></p><p class="bio" id="bio0"></p>
+      <section class="slot" id="slot0" aria-label="First fighter">
+        <span class="assignment" id="assignment0">P1</span>
+        <div class="art"><img id="portrait0" alt="" width="320" height="400"></div>
+        <div class="identity" aria-live="polite"><h2 id="name0"></h2><p class="cls" id="title0"></p><p class="bio" id="bio0"></p></div>
         <div class="roster" data-slot="0" role="radiogroup" aria-label="Player 1 fighter"></div>
-      </div>
-      <div class="center">
-        <div class="stage-card stage-card--sanctum"><img src="../../assets/nexus-convergence/renders/arcane-sanctum.jpg" alt="" width="480" height="270"><b>ARCANE SANCTUM</b><small>Floating ruins · Ley Springs · Rune crates · Arcane urns</small></div>
-        <div class="stage-card stage-card--archive">
-          <svg viewBox="0 0 480 270" width="480" height="270" aria-hidden="true" focusable="false">
-            <defs><radialGradient id="archive-card-glow"><stop stop-color="#39404d"/><stop offset="1" stop-color="#14131f"/></radialGradient></defs>
-            <path fill="url(#archive-card-glow)" d="M0 0h480v270H0z"/>
-            <g fill="none" stroke="#7e7895" stroke-width="2" opacity=".55">
-              <path d="M84 33v109l41 41h230l41-41V33M105 36v98l32 32h206l32-32V36"/>
-              <path d="M126 47h40m148 0h40M126 70h40m148 0h40M126 93h40m148 0h40M141 131l29-20m169 20-29-20"/>
-              <path d="M182 160h116m-96 9h76m-54 9h32"/>
-            </g>
-            <ellipse cx="240" cy="122" rx="66" ry="22" fill="#e9af6430" stroke="#f6ca88" stroke-width="2" stroke-dasharray="5 5"/>
-            <path d="m195 65 45-22 45 22-45 21Z" fill="#313644" stroke="#e0c197" stroke-width="2"/>
-            <circle cx="240" cy="67" r="7" fill="#ffd89a"/>
-            <path d="m234 79-14 39h40l-14-39Z" fill="#ffc77b3d"/>
-          </svg>
-          <b>THE ARCHIVE</b><small>Sentinel hazard · Dodge the marked circle</small>
+      </section>
+
+      <section class="center" aria-label="Match settings">
+        <div class="stage-card stage-card--sanctum">
+          <img src="../../assets/nexus-convergence/renders/arcane-sanctum.jpg" alt="" width="480" height="270">
+          <small>Leap from springs and throw explosive urns.</small>
         </div>
-        <label>Mode<select id="mode"><option value="cpu">Arena Duel vs CPU</option><option value="local">Local 2-player</option><option value="training">Training Grounds</option><option value="demo">CPU vs CPU showcase</option></select></label>
-        <label>CPU level<select id="level"><option value="rookie">Rookie</option><option value="standard" selected>Standard</option><option value="master">Master</option></select></label>
-        <label>Quality<select id="quality"><option value="high">High (shadows)</option><option value="low">Low (mobile)</option></select></label>
-        <label>Camera motion<select id="motion"><option value="full">Full (shake + cinematic)</option><option value="reduced">Reduced motion</option></select></label>
-        <div class="pad-panel"><strong>Controller support</strong><p id="padStatus" role="status">Connect a standard USB or Bluetooth controller, then press a button.</p><label>Controller mapping<select id="padMapping"><option value="standard">Standard (Xbox / PlayStation)</option><option value="compatible">Unmapped standard-style (16+ buttons)</option></select></label><small>Click inside the game if input focus is lost. D-pad / stick selects menu controls · A / Cross confirms · LB / RB changes options · Start / Options fights · B / Circle focuses Fight.</small></div><button id="start" class="primary">FIGHT</button>
+        <div class="stage-card stage-card--archive">
+          <svg viewBox="0 0 480 210" width="480" height="210" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <radialGradient id="light"><stop stop-color="#dbfff9"/><stop offset=".18" stop-color="#57d3c5"/><stop offset=".5" stop-color="#27627a"/><stop offset="1" stop-color="#071628"/></radialGradient>
+              <linearGradient id="brass"><stop stop-color="#855430"/><stop offset=".5" stop-color="#ffe9ae"/><stop offset="1" stop-color="#91673a"/></linearGradient>
+              <pattern id="books" width="23" height="16" patternUnits="userSpaceOnUse">
+                <path fill="#38252a" d="M0 0h23v16H0z"/>
+                <path stroke="#a26445" stroke-width="3" d="M2 13V4m4 9V2m4 11V6m7 7-3-9m7 9V3"/>
+                <path stroke="#ca9359" d="M0 15h23M0 9h6m13 0h3"/>
+              </pattern>
+              <g id="gallery">
+                <path fill="#071725" stroke="#cc995b" stroke-width="2" d="M0 0h170v146L0 194Z"/>
+                <path fill="url(#books)" stroke="#ac7b42" stroke-width="3" d="M9 180V48a28 28 0 0 1 56 0v118zm63-18V70a23 23 0 0 1 46 0v80zm51-12V88a19 19 0 0 1 38 0v52z"/>
+                <path fill="none" stroke="url(#brass)" stroke-width="4" d="M6 181V45A31 31 0 0 1 68 45v120m2-1V65a25 25 0 0 1 50 0v86m1-1V82a21 21 0 0 1 42 0v58M3 25V8h162v40"/>
+                <path stroke="#d6ae64" fill="#1d3540" d="M0 152l173-25v8L0 169zM0 66l172 27v8L0 80z"/>
+                <path fill="url(#brass)" d="M55 63h25l-6 9v81l10 10H51l12-10V72Zm59 15h14l-3 7v57l6 6h-20l6-6V85Z"/>
+              </g>
+            </defs>
+            <rect width="480" height="210" fill="url(#light)"/>
+            <use href="#gallery"/><use href="#gallery" transform="translate(480) scale(-1 1)"/>
+            <path d="M188 0h18l-40 153h-67zm86 0h18l89 153h-67z" fill="#a1faff" opacity=".14"/>
+            <g transform="translate(240,81)" stroke="#ffdfa1" fill="none">
+              <circle r="60"/><circle r="55" stroke-width="4" stroke-dasharray="1 4.76"/>
+              <ellipse rx="38" ry="67" transform="rotate(38)" stroke-width="2"/>
+              <ellipse rx="38" ry="67" transform="rotate(-38)" stroke-width="2"/>
+              <path fill="#1e4359" d="M0-36 26 0 0 36-26 0Z"/>
+              <path fill="#63e5dc" d="M0-24 11 0 0 24-11 0Z"/><path fill="white" d="M0-18 3 0 0 18-3 0Z"/>
+              <ellipse cy="89" rx="198" ry="24" fill="#19384a"/>
+              <ellipse cy="86" rx="141" ry="17"/><ellipse cy="84" rx="106" ry="13" stroke="#8bfff5"/>
+            </g>
+          </svg>
+          <small>Dodge the Sentinel’s marked circle.</small>
+        </div>
+        <div class="fields">
+          <label class="wide">Arena<select id="stage"><option value="sanctum">Arcane Sanctum</option><option value="archive">The Archive</option></select></label>
+          <label class="wide">Mode<select id="mode"><option value="cpu">Duel vs CPU</option><option value="local">Local 2-player</option><option value="training">Training Grounds</option><option value="demo">CPU vs CPU</option></select></label>
+          <label>CPU level<select id="level"><option value="rookie">Rookie</option><option value="standard" selected>Standard</option><option value="master">Master</option></select></label>
+          <label>Graphics<select id="quality"><option value="low">Low</option><option value="balanced" selected>Balanced</option><option value="high">High</option></select></label>
+          <label>Motion<select id="motion"><option value="full">Full</option><option value="reduced">Reduced</option></select></label>
+          <label>Gamepad<select id="padMapping"><option value="standard">Standard</option><option value="compatible">Compatible</option></select></label>
+          <label>Sound<input type="range" id="volume" min="0" max="100" value="75"></label>
+          <label>Visual FX<input type="range" id="effects" min="0" max="100" value="70"></label>
+        </div>
+        <button id="start" class="primary">FIGHT</button>
         <p id="loadStatus" role="status"></p>
-      </div>
-      <div class="slot" id="slot1">
-        <span class="pill p2">P2</span>
-        <img id="portrait1" alt="" width="320" height="400">
-        <h2 id="name1"></h2><p class="cls" id="title1"></p><p class="bio" id="bio1"></p>
+      </section>
+
+      <section class="slot" id="slot1" aria-label="Second fighter">
+        <span class="assignment" id="assignment1">CPU</span>
+        <div class="art"><img id="portrait1" alt="" width="320" height="400"></div>
+        <div class="identity" aria-live="polite"><h2 id="name1"></h2><p class="cls" id="title1"></p><p class="bio" id="bio1"></p></div>
         <div class="roster" data-slot="1" role="radiogroup" aria-label="Player 2 fighter"></div>
-      </div>
+      </section>
     </div>
-    <details class="howto"><summary>Controls and the Convergence rules</summary>
-      <div class="cols">
-        <p><b>Player 1</b> WASD move anywhere · Space jump · J / F light combo · K / G heavy · L / H special · I / T grab / throw · Shift / E dash · U / R hold guard · Q / B ascend / ultimate.</p>
-        <p><b>Player 2</b> Arrow keys move · Numpad 0 jump · 1 light · 2 heavy · 3 special · 4 grab / throw · 5 dash · 6 guard · Enter ascend.</p>
-        <p><b>Gamepad</b> Left stick or D-pad move · A / Cross jump · X / Square light · Y / Triangle heavy · B / Circle grab / throw · RB / R1 dash · LB / L1 special · LT / L2 guard · RT / R2 ascend or ultimate · Start / Options pause or resume. During pause A resumes, B returns to fighter select. Results: A / Start rematch, B returns. Up to two standard controllers; release held inputs after connecting or changing focus. Touch controls appear on touch screens.</p>
-        <p><b>Nexus Resonance</b> Collect Nexus Fragments (pink crystals), land hits and take hits to fill Resonance. When full, press ascend: the 40-frame transformation can be interrupted. Ascendant forms hit harder, but their energy drains in about 12 seconds; press ascend again to spend 40 energy on an ultimate. Strong hits knock carried energy loose as fragments.</p>
-        <p><b>The arena</b> Jump onto the daises, ride the Ley Springs up to the altar, grab rune crates and arcane urns and throw them. Urns explode. Pillars and walls stop projectiles.</p>
-      </div>
-    </details>
-    <p class="fineprint">Convergence: all eight fighters are 3D models generated from the roster concept art with TRELLIS.2 image-to-3D, then retopologised, textured, rigged and animated in Blender (23 animations each). They are first-pass game models, not final hand-sculpted art. Legacy Classic keeps the original 16-fighter side-view game and its progression.</p>
+
+    <div class="support">
+      <details class="howto"><summary>Controls &amp; rules</summary>
+        <div class="cols">
+          <p><b>Win two rounds</b>Deplete your opponent’s health or lead when the timer expires. Collect fragments and land attacks to charge Resonance. Ascend at full charge. Spend 40 energy while transformed to unleash an ultimate.</p>
+          <p><b>Player 1</b>WASD move · Space jump · J/F light combo · K/G heavy · L/H special · I/T grab or throw · Left Shift/E dash · U/R guard · Q/B ascend or ultimate · Esc pause</p>
+          <p><b>Player 2</b>Arrow keys move. Use the number pad for 0 jump · 1 light · 2 heavy · 3 special · 4 grab or throw · 5 dash · 6 guard · Enter ascend or ultimate.</p>
+          <p><b>Gamepad</b>Left stick or D-pad move · A/Cross jump · X/Square light · Y/Triangle heavy · B/Circle grab or throw · RB/R1 dash · LB/L1 special · LT/L2 guard · RT/R2 ascend or ultimate · Start/Options pause or resume.</p>
+          <p><b>Controller menus</b>Stick or D-pad navigate · A selects · LB/RB change options · Start fights. At pause or results, A resumes or rematches and B returns to selection. Release sticks and buttons after connecting. Compatible mapping is for nonstandard pads with a standard button layout.</p>
+          <p><b>Training Grounds</b>Practice against a stationary opponent. Show hitboxes to check reach. On touchscreens, drag the left stick and tap the action buttons on the right.</p>
+        </div>
+      </details>
+      <span id="objective">Win two rounds. Collect fragments to ascend.</span>
+      <span id="padStatus" role="status">Connect a USB or Bluetooth controller and press a button.</span>
+    </div>
   </section>
 
   <section id="game" class="screen" hidden aria-label="Arena battle">
     <canvas id="view" tabindex="0" aria-label="Nexus Fighters Convergence arena"></canvas>
     <div class="hud" aria-live="off">
-      <div class="side" id="hud0"><b class="nm"></b><div class="bar hp"><i></i></div><div class="bar res"><i></i></div><span class="ready"></span><span class="pips"></span></div>
+      <div class="side" id="hud0"><b class="nm"></b><span class="pips"></span><div class="bar hp"><i></i></div><div class="bar res"><i></i></div><span class="ready"></span></div>
       <div class="mid"><span id="timer">99</span><small id="roundLbl">ROUND 1</small></div>
-      <div class="side right" id="hud1"><b class="nm"></b><div class="bar hp"><i></i></div><div class="bar res"><i></i></div><span class="ready"></span><span class="pips"></span></div>
+      <div class="side right" id="hud1"><b class="nm"></b><span class="pips"></span><div class="bar hp"><i></i></div><div class="bar res"><i></i></div><span class="ready"></span></div>
     </div>
     <div id="announce" role="status" aria-live="polite"></div>
-    <div class="toolbar"><button id="pauseBtn">Pause</button><button id="muteBtn" aria-pressed="false">Sound on</button><button id="hitboxBtn" aria-pressed="false" hidden>Show hitboxes</button><button id="quitBtn">Fighter select</button><span class="fight-keys">WASD · J/F light · K/G heavy · L/H special · U/R guard · Shift/E dash · Space jump</span><span id="perf" class="perf"></span><span id="padHud" class="pad-hud" aria-live="off"></span></div>
-    <div id="pause" class="overlay" hidden><div><h2>Paused</h2><button id="resumeBtn" class="primary">Resume</button><button id="quit2">Fighter select</button></div></div>
-    <div id="results" class="overlay" hidden><div><h2 id="resultTitle"></h2><p id="resultLine"></p><button id="rematch" class="primary">Rematch</button><button id="quit3">Fighter select</button><a class="ghost" href="index.html">Legacy Classic</a></div></div>
+    <div id="prompt" role="status"></div>
+    <div class="toolbar">
+      <button id="pauseBtn">Pause</button><button id="muteBtn" aria-pressed="false">Sound on</button>
+      <button id="hitboxBtn" aria-pressed="false" hidden>Show hitboxes</button><button id="quitBtn">Fighter select</button>
+      <span id="padHud" class="pad-hud" aria-live="off"></span>
+    </div>
+    <div id="pause" class="overlay" hidden><div>
+      <h2>Paused</h2>
+      <label>Motion<select id="pauseMotion"><option value="full">Full</option><option value="reduced">Reduced</option></select></label>
+      <label>Sound<input type="range" id="pauseVolume" min="0" max="100" value="75"></label>
+      <label>Visual FX<input type="range" id="pauseEffects" min="0" max="100" value="70"></label>
+      <button id="resumeBtn" class="primary">Resume</button><button id="quit2">Fighter select</button>
+      <small>WASD move · J light · K heavy · L special<br>Space jump · E dash · U guard · I grab · Q ascend</small>
+      <span id="perf"></span>
+    </div></div>
+    <div id="results" class="overlay" hidden><div>
+      <h2 id="resultTitle"></h2><p id="resultLine"></p><button id="rematch" class="primary">Rematch</button>
+      <button id="quit3">Fighter select</button><a class="ghost" href="index.html">Legacy Classic</a>
+    </div></div>
     <div id="touch" class="touch" hidden>
       <div class="stick" id="stick"><i></i></div>
       <div class="btns">
