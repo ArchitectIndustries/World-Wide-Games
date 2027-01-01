@@ -12,14 +12,19 @@ the Legacy Classic mode, with its progression keys. It links to the arena.
 | `assets/nexus-convergence/ai.js` | Deterministic CPU opponent (Rookie / Standard / Master): collects fragments (jumping to raised ones), picks up and throws objects, kites as a caster, dodges projectiles and dash attacks, guards, ascends, spends ultimates, avoids an Ascendant opponent, unsticks itself. |
 | `assets/nexus-convergence/sanctum-layout.js` | Arena layout shared by the simulation and the Blender build. |
 | `assets/nexus-convergence/arena.js` | Three.js r187 client: GLTFLoader, SkeletonUtils clones, one AnimationMixer per fighter with crossfades, PBR materials from Blender, ACES tone mapping, shadow maps, fog, sky dome, pooled additive VFX, synthesized audio, HUD, keyboard/gamepad/touch input, dynamic camera. Rendering only reads simulation state. |
+| `assets/nexus-convergence/render-pipeline.js` | HDR frame: multisampled half-float target, bloom pyramid, film grade. Low quality draws straight to the screen. |
+| `assets/nexus-convergence/sanctum-stage.js` | Sanctum sky, environment light and animated materials (portal, flames, banners, blossom, water, drifting petals). |
+| `assets/nexus-convergence/combat-vfx.js` | Pooled hit sparks, dust, debris, slashes, shockwaves, beams, barriers and fighter sigils. |
+| `assets/nexus-convergence/performance-rig.js` | Cosmetic pose corrections and fighter shading (rim light, aura, hit flash). |
 
 Animations never move fighters or decide damage. Clips are chosen from simulation
 state (`animFor`); attack clips are scrubbed by attack progress.
 
 ## Gameplay summary
 
-- Movement is camera-relative and fully 360 degrees, with an elevated camera that zooms
-  with fighter separation, reframes transformations and ultimates, fades pillars that
+- Movement is camera-relative and fully 360 degrees, with a low camera that zooms
+  with fighter separation, rises over platforms that hide a fighter, flies in on round one,
+  closes on the winner after a K.O., reframes transformations and ultimates, fades pillars that
   block the view, and has a reduced-motion option (no shake, no cinematic reframing).
 - Arcanon: staff light combo (3 hits), Rune Burst AoE, Arcane Bolt, blink dash, barrier
   guard (blocks projectiles fully). Astral Archmage: Astral Nova, three-bolt homing

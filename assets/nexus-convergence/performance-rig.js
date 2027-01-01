@@ -1,9 +1,8 @@
 // Cosmetic, post-mixer corrections for the original Convergence rigs. All distances
 // are metres. Never write to the fighter, collision volumes or animation clips.
-import { Vector3, Quaternion, BufferAttribute, MathUtils } from 'three';
+import { Vector3, Quaternion, BufferAttribute, MathUtils, Color } from 'three';
 
 const geometryCache = new WeakMap();
-const dressed = new WeakSet();
 const {clamp} = MathUtils;
 
 // The TRELLIS bakes use green and blue in the ORM image. Red is effectively empty,
@@ -68,27 +67,44 @@ function finish(mesh) {
   return vertices;
 }
 
-// Preserve authored base colour, tangent normals and microtexture. Scale the
-// roughness range rather than painting metals and cloth a single flat colour.
-function shade(m, id) {
-  if (dressed.has(m)) return;
-  dressed.add(m);
+// Preserve authored base colour, tangent normals and microtexture. The TRELLIS bakes are
+// dark and nearly fully metallic, so lift the albedo, give cloth and skin back their
+// diffuse response, and separate the silhouette with a two-sided rim. Each view owns its
+// clone, because hit flash and Ascendant glow differ between two copies of one fighter.
+const RIM = {'arcanon':[.62,.52,1.25],'raijin-kade':[1.25,.50,.50],'colt-vesper':[1.25,.74,.40],'aegis-9':[.34,.85,.95],
+  'hex-volt':[.38,.92,1.2],'embermaw':[1.35,.50,.20],'nexis':[.80,.48,1.4],'xylar-voss':[.62,1.0,.60]};
+// [gamma, gain, saturation] per baked texture set, matched by eye to the roster concept sheet.
+const LIFT = {'embermaw':[.84,1.35,1.5],'nexis':[.80,1.25,1.3],'raijin-kade':[.86,1.25,1.3],'colt-vesper':[.84,1.2,1.3],'xylar-voss':[.86,1.15,1.35],'hex-volt':[.88,1.1,1.25],'arcanon':[.88,1.1,1.3],'aegis-9':[1.1,1.02,1.1]};
+function shade(source, id, look) {
+  const m = source.clone();
   m.roughness = id==='aegis-9' ? .85 : id==='colt-vesper' ? 1.09 : 1;
-  m.metalness = id==='embermaw' ? .58 : id==='xylar-voss' ? .73 : 1;
-  m.envMapIntensity = id==='aegis-9' ? 1.24 : 1;
+  m.metalness = id==='embermaw' ? .38 : id==='aegis-9' ? .55 : .48;
+  m.envMapIntensity = id==='aegis-9' ? .9 : 1.1;
+  const lift = (LIFT[id]??[.88,1.1,1.2]).map(v => v.toFixed(3));
   m.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, look);
     shader.vertexShader = 'attribute vec3 nxSurface; varying vec3 vSurface;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface=nxSurface;');
-    shader.fragmentShader = 'varying vec3 vSurface;\n' + shader.fragmentShader
+    shader.fragmentShader = 'varying vec3 vSurface; uniform vec3 uRim, uAura; uniform float uFlash;\n' + shader.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        diffuseColor.rgb = pow(max(diffuseColor.rgb,0.), vec3(${lift[0]}))*${lift[1]};
+        diffuseColor.rgb = max(mix(vec3(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722))), diffuseColor.rgb, ${lift[2]}), 0.);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + .26*vSurface.r - .09*vSurface.g,.23,.98);
         metalnessFactor = clamp(metalnessFactor*(1.0-.85*vSurface.r)+.23*vSurface.g,0.,1.);`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         reflectedLight.indirectDiffuse *= 1.0-vSurface.b;
-        reflectedLight.indirectSpecular *= 1.0-vSurface.b*.65;`);
+        reflectedLight.indirectSpecular *= 1.0-vSurface.b*.65;`)
+      .replace('#include <opaque_fragment>', `
+        float nxEdge = 1.0-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        vec3 nxUp = (viewMatrix*vec4(0.,1.,0.,0.)).xyz;
+        outgoingLight += uRim*smoothstep(.55,1.,nxEdge)*nxEdge*nxEdge*(.16+.44*clamp(dot(normal,nxUp)*.5+.5,0.,1.));
+        outgoingLight += uAura*(pow(nxEdge,2.)*1.1+.045);
+        outgoingLight = mix(outgoingLight, vec3(1.7,1.62,1.55), uFlash*(.34+.5*nxEdge));
+        #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'nexus-surface-1';
-  m.needsUpdate = true;
+  m.customProgramCacheKey = () => 'nexus-surface-2-'+lift;
+  return m;
 }
 
 // A large yaw change between two authored poses (notably Raijin's rising strike)
@@ -124,7 +140,8 @@ function bendKnee(foot, depth) {
 }
 
 export function prepareRig(root, id) {
-  const soles=[], chains=[], saved=[];
+  const soles=[], chains=[], saved=[], skins=new Map();
+  const look={uRim:{value:new Color(...(RIM[id]??[1,1,1]))},uAura:{value:new Color(0,0,0)},uFlash:{value:0}};
   let spine, head;
   function remember(bone) {
     saved.push([bone,bone.quaternion.clone()]);
@@ -136,7 +153,8 @@ export function prepareRig(root, id) {
         const foot=o.skeleton.bones[bone];
         soles.push({mesh:o,indices,foot});
       }
-      shade(o.material,id);
+      if (!skins.has(o.material)) skins.set(o.material,shade(o.material,id,look));
+      o.material=skins.get(o.material);
     }
     if (!o.isBone) return;
     if (/^(thigh|shin|foot)[LR]$/.test(o.name)) remember(o);
@@ -212,5 +230,7 @@ export function prepareRig(root, id) {
     for (const [bone,q] of saved) bone.quaternion.copy(q);
     if (rig) rig.position.y=restY;
   };
+  update.look = look;
+  update.dispose = () => { for (const m of skins.values()) m.dispose(); };
   return update;
 }

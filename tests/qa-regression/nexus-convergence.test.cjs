@@ -283,7 +283,7 @@ test('Archive portrait camera retains both conservative fighter envelopes, inclu
     assert.ok(extent(fs,t,aspect,fit(fs,t,aspect,42,base))<=.900001);
     if(focus) { const lag={x:fs[0].x,y:1.3,z:fs[0].z};assert.ok(extent(fs,lag,aspect,fit(fs,lag,aspect,42,base))<=.900001); }
   }
-  assert.match(src,/isArchive && aspect > 0 && aspect < 1/);
+  assert.match(src,/portrait = aspect > 0 && aspect < 1/);  // every stage shares the fitted portrait camera
   assert.match(src,/focus && !g.reduced && !portrait/);
 });
 
@@ -336,12 +336,12 @@ test('performance HUD refresh stays at 30-frame intervals after the rolling wind
   assert.match(source, /frameTimes: \[\], perfFrames: 0/, 'new matches reset the refresh counter');
   let frame = 0, rendered = 0, stepped = 0;
   const refreshed = [];
-  const game = {last: 0, acc: 0, paused: false, frameTimes: [], perfFrames: 0, s: {}};
+  const game = {last: 0, acc: 0, paused: false, frameTimes: [], perfFrames: 0, kick: 0, s: {}};
   const noop = () => {};
   const ctx = {game, TICK: 60, inputsFor: () => [], encodeInput: noop, step: () => stepped++,
     handleEvents: noop, syncWorld: noop, syncArchiveCue: noop, syncArchiveDrone: noop,
-    updateFx: noop, updateCamera: noop, updateHud: noop, updateHitboxes: noop,
-    scene: {}, camera: {}, renderer: {render: () => rendered++, info: {render: {calls: 1, triangles: 1000}}},
+    updateFx: noop, updateCamera: noop, updateHud: noop, updateHitboxes: noop, intensity: () => 1,
+    scene: {}, camera: {}, pipeline: {grade: {uSplit: {value: 0}, uFlash: {value: {setScalar: noop}}}, render: () => { rendered++; return {calls: 1, triangles: 1000}; }},
     $: (id) => { assert.equal(id, 'perf'); return {set textContent(value) { assert.match(value, /fps/); refreshed.push(frame); }}; }};
   vm.createContext(ctx);
   vm.runInContext(source.slice(loopStart, loopEnd), ctx);

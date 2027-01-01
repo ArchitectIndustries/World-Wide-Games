@@ -18,7 +18,7 @@ function rig(){
  const elem=id=>(elements[id]??={disabled:false,value:'local',focus(){this.focused=true},classList:{add(){}}});
  const document={
   querySelectorAll(q){if(q==='.roster')return roster;if(q==='.roster button:not(:disabled)')return buttons.filter(b=>!b.disabled);return buttons.filter(b=>b.slot===Number(q.match(/"(\d)"/)?.[1]));},
-  querySelector(){return {};},
+  querySelector(){return {dataset:{}};},
   createElement(){return {disabled:false,dataset:{},attrs:{},setAttribute(k,v){this.attrs[k]=v;}};}
  };
  class Effect {constructor(){this.position={};this.geometry={dispose(){}};this.material={dispose(){}};}}
@@ -28,7 +28,8 @@ function rig(){
   loadGLB(file){let ok,no;const promise=new Promise((yes,reject)=>{ok=yes;no=reject});loads.push({file,ok,no});return promise;},
   tameEmissive(){},setupArena(){ctx.arenaRoot={};},arenaRoot:null,console:{error(e){errors.push(e);}},
   scene:{add(n){if(n.char===draft.attachError)throw Error('synthetic attach failure');nodes.add(n)},remove(n){nodes.delete(n)}},
-  GLOW:{},prepareRig(){return Object.assign(()=>{},{restore(){}});},
+  GLOW:{},prepareRig(){return Object.assign(()=>{},{restore(){},dispose(){},look:{}});},
+  vfx:{sigil:()=>new Effect(),barrier:()=>new Effect(),clear(){}},pipeline:{setQuality(){},resize(){}},
   SkeletonUtils:{clone(model){if(model.char===draft.cloneError)throw Error('synthetic construction failure');const root={char:model.char,traverse(){},add(){}};created.push(root);return root;}},
   THREE:{RingGeometry:class{rotateX(){}},CircleGeometry:class{rotateX(){return this}},PointLight:Effect,Mesh:Effect,MeshBasicMaterial:class{},Color:class{},AnimationMixer:Mixer,Vector3:class{}},
   renderer:{shadowMap:{},setPixelRatio(){}},key:{},camera:{position:{clone(){}}},devicePixelRatio:1,

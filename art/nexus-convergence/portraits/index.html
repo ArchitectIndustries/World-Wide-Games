@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>Nexus portrait studio</title>
+<script type="importmap">{"imports":{"three":"/assets/vendor/three-r187/three.module.js"}}</script>
+<script type="module">
+// Renders the shipped GLBs with the shipped in-game materials, so cards always match play.
+// Driven by render.cjs in this folder.
+import * as T from 'three';
+import {GLTFLoader} from '/assets/vendor/three-r187/examples/jsm/loaders/GLTFLoader.js';
+import {prepareRig} from '/assets/nexus-convergence/performance-rig.js';
+import {createSanctumSky, skyProbe} from '/assets/nexus-convergence/sanctum-stage.js';
+const BASE = '/assets/nexus-convergence/';
+const r = new T.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true});
+r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = .98; r.setClearColor(0, 0);
+const env = skyProbe(r, createSanctumSky());
+const out = document.createElement('canvas'), pen = out.getContext('2d');
+window.shoot = async ({id, clip, time, yaw, tint, face = {}}) => {
+  const g = await new GLTFLoader().loadAsync(BASE + id + '.glb'), s = new T.Scene(), o = g.scene;
+  s.environment = env; s.environmentIntensity = .95;
+  const add = (c, i, x, y, z) => { const l = new T.DirectionalLight(c, i); l.position.set(x, y, z); s.add(l); };
+  add(0xfff0e0, 3.6, -3, 4, 5); add(tint, 3.2, 4, 3, -4); add(0x8fa8ff, 2.0, -5, 2, -3); add(0xffffff, .9, 2, 1, 6);
+  s.add(o); o.rotation.y = yaw;
+  o.traverse((m) => { if (/Ascendant|^Asc_/.test(m.name)) m.visible = false; if (m.isMesh) m.frustumCulled = false; });
+  prepareRig(o, id);
+  const mixer = new T.AnimationMixer(o);
+  mixer.clipAction(g.animations.find((a) => a.name === clip)).play(); mixer.update(time); o.updateMatrixWorld(true);
+  const shot = (w, h, cam, W, H, q) => {
+    r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); r.render(s, cam);
+    out.width = W; out.height = H; pen.imageSmoothingQuality = 'high'; pen.drawImage(r.domElement, 0, 0, W, H);
+    return out.toDataURL('image/webp', q);
+  };
+  // Fit the posed body (CPU skinning, sparse sample) into the card.
+  const box = new T.Box3(), v = new T.Vector3();
+  o.traverse((m) => { if (m.isSkinnedMesh && m.visible && !/Shard|Halo|Drone/.test(m.name)) for (let i = 0; i < m.geometry.attributes.position.count; i += 23) { m.getVertexPosition(i, v); box.expandByPoint(v.applyMatrix4(m.matrixWorld)); } });
+  const cam = new T.PerspectiveCamera(22, .8, .1, 100), c = box.getCenter(new T.Vector3()), z = box.getSize(new T.Vector3());
+  const d = Math.max(z.y / .9, Math.min(z.x, z.y * .98) / .8 / .96) / 2 / Math.tan(11 * Math.PI / 180) + z.z * .3;
+  cam.position.set(c.x, c.y + .12, c.z + d); cam.lookAt(c);
+  const card = shot(1280, 1600, cam, 640, 800, .86);
+  const head = o.getObjectByName('head').getWorldPosition(new T.Vector3()).add(new T.Vector3(face.x || 0, (face.y ?? .1), 0));
+  const lens = new T.PerspectiveCamera(20, 1, .05, 100); lens.position.copy(head).add(new T.Vector3(0, .04, face.d || 1.45)); lens.lookAt(head);
+  const bust = shot(640, 640, lens, 192, 192, .88);
+  return {card, bust, size: z.toArray()};
+};
+window.ready = 1;
+</script>
