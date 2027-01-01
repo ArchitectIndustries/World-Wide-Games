@@ -26,7 +26,7 @@
 <div class="panel"><button id="guide">? Objective</button><button id="pause">P Pause</button><button id="restart">R Retry Maze</button></div>
 <div class="touch"><span></span><button data-a="up">▲</button><span></span><button data-a="left">◀</button><button data-a="down">▼</button><button data-a="right">▶</button></div>
 <div class="overlay show" id="ov" role="dialog" aria-modal="true" aria-labelledby="ot" aria-describedby="op"><div class="card"><h2 id="ot">Pulse Maze</h2><p id="op" tabindex="0">Collect every cyan signal shard AND claim the yellow cache before a maze can be cleared, while avoiding the four Prism Hunters. Corner pulse nodes temporarily reverse the hunt: touch a hunter while powered to send it back to its launch point for bonus score. Clear all three mazes to finish the run.<br><br><span class="status">Move: Arrow keys or WASD · P pause · R retry current maze (unbanked points reset)</span></p><button id="next">Start Maze</button></div></div>
-<script src="../../assets/wwg-input.js"></script><script>
+<script src="../../assets/wwg-hidpi.js" data-canvas="#c"></script><script src="../../assets/wwg-input.js"></script><script>
 const C=document.getElementById('c'),X=C.getContext('2d'),$=s=>document.querySelector(s),N=21,S=C.width/N;
 const WALLS=[
  [[3,3,8,3],[12,3,17,3],[3,7,3,12],[17,7,17,12],[6,6,6,10],[14,6,14,10],[6,14,10,14],[11,14,14,14],[9,5,11,5],[9,10,11,10],[3,17,8,17],[12,17,17,17]],
