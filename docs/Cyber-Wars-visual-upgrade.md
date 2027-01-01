@@ -39,7 +39,7 @@ new canon is included.
 
 Screens were checked in Chromium with a software renderer. That shows what is drawn, not how fast. No
 frame rate has been measured on a real graphics card, phone or tablet. At medium detail views draw
-about 1.2 to 2.3 million triangles in 160 to 390 calls, shadows included; high detail reached 2.4 million in about 420 calls. Physical controllers were not tested.
+about 1.2 to 2.3 million triangles in 160 to 390 calls, shadows included; high detail reached 2.8 million in 482 calls. Physical controllers were not tested.
 Only Viridia exists; this is not the full seven-world game.
 
 # Cyber Wars 0.66 — Canopy Archive and district feedback
