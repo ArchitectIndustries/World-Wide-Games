@@ -57,6 +57,7 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8765/games/lattice-armada/index.html >/dev/null
           python tests/qa-regression/catalog-browser.py --base http://127.0.0.1:8765
+          python tests/qa-regression/classics-hidpi-browser.py --base http://127.0.0.1:8765
 
 
   # Verify the public production release via the existing Git-to-Vercel flow.
