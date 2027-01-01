@@ -170,7 +170,7 @@ function draw(){let camX=Math.max(0,Math.min(W*T-C.width,p.x*T-C.width/2)),camY=
 }
 function action(a,on=true){if(['up','down','left','right'].includes(a))keys[a]=on;if(a==='primary'&&on)attack();if(a==='secondary'&&on)dashGo()}
 addEventListener('keydown',e=>{for(const a of['up','down','left','right','primary','secondary'])if(WWGInput.is(e,a)){e.preventDefault();action(a,true);return}if(e.code==='KeyB'){e.preventDefault();plant()}if(e.code==='KeyF'){e.preventDefault();interact()}if(e.code==='KeyR'){e.preventDefault();clearSave();location.reload()}});
-addEventListener('keyup',e=>{for(const a of['up','down','left','right'])if(WWGInput.is(e,a))action(a,false)});
+addEventListener('keyup',e=>{for(const a of['up','down','left','right'])if(WWGInput.is(e,a))action(a,false)});addEventListener('blur',()=>{for(const a of['up','down','left','right'])action(a,false)});
 document.querySelectorAll('[data-a]').forEach(b=>{b.onpointerdown=()=>action(b.dataset.a,true);b.onpointerup=()=>action(b.dataset.a,false);b.onpointercancel=()=>action(b.dataset.a,false)});
 document.querySelectorAll('[data-special]').forEach(b=>b.onclick=()=>b.dataset.special==='bomb'?plant():interact());
 $('#next').onclick=()=>{won=false;clearSave();location.reload()};
