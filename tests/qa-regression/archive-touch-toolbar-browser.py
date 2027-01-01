@@ -67,6 +67,20 @@ with sync_playwright() as pw:
             },{capture:true,passive:true});
           }
         }""")
+        if stage=='sanctum':
+            # Force the two independently changing status strings to their short
+            # and long values while a real fight is running. Geometry must stay
+            # invariant across status reflow; the actual touch tap below is kept.
+            stable=page.evaluate("""() => {
+              const p=document.querySelector('#perf'),d=document.querySelector('#padHud'),q=document.querySelector('#quitBtn');
+              const old=[p.textContent,d.textContent],samples=[];
+              const rect=()=>{const r=q.getBoundingClientRect();return [r.x,r.y,r.width,r.height,document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.id];};
+              for(const pair of [['9 fps · 9 draws · 9k tris','Ready'],['120 fps · 1500 draws · 900k tris','Controller detected with an unmapped layout. Select compatibility mapping if its buttons match the standard layout.'],['1 fps · 10 draws · 0k tris','No controller detected. Connect via USB/Bluetooth, click the game and press a button.']]){
+                [p.textContent,d.textContent]=pair;samples.push(rect());
+              }
+              [p.textContent,d.textContent]=old;return samples;
+            }""")
+            assert all(v[4]=='quitBtn' and all(abs(a-b)<.5 for a,b in zip(v[:4],stable[0][:4])) for v in stable),stable
         quit=page.locator('#quitBtn')
         quit_before=page.evaluate("""() => {
           const el=document.querySelector('#quitBtn'),r=el.getBoundingClientRect();

@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright, expect
 BASE=os.getenv('TPC_TEST_BASE','http://127.0.0.1:8765').rstrip('/')
 CLASSICS=('mosaic-drop','lantern-labyrinth','ion-outpost','sproutbound',
           'merge-foundry','number-sanctuary','crossway-rush','blast-borough','steel-rebellion')
-ALL=(*CLASSICS,'nexus-fighters','velocity-wilds','royal-tactics')
+ALL=(*CLASSICS,'nexus-fighters','velocity-wilds','royal-tactics','kestrel-passage','prism-exchange')
 VIEWS=((False,{'width':1280,'height':800}),(True,{'width':390,'height':844}))
 
 def discover(browser):
@@ -26,14 +26,14 @@ def discover(browser):
         assert set(all_cards.evaluate_all('(els)=>els.map(e=>e.dataset.id)'))=={g['id'] for g in receipt['games']}
         p.locator('#collectionFilter').select_option('Classic Arcade')
         cards=p.locator('#gameGrid .game-card')
-        expect(cards).to_have_count(12)
+        expect(cards).to_have_count(14)
         assert set(cards.evaluate_all('(els)=>els.map(e=>e.dataset.id)'))==set(ALL)
         p.locator('#collectionFilter').select_option('All')
         for title,id in [('Ironfall Frontier','ironfall-frontier'),('Quiet Protocol','quiet-protocol'),('Space Pirate','space-pirate')]:
             p.locator('#searchInput').fill(title)
             expect(p.locator('#gameGrid .game-card[data-id="'+id+'"]')).to_have_count(1)
         assert not errors,errors
-        print('PASS discovery:',receipt['catalogCount'],'games, twelve classics, Ironfall, Ghostline and Space Pirate',flush=True)
+        print('PASS discovery:',receipt['catalogCount'],'games, fourteen classics, Ironfall, Ghostline and Space Pirate',flush=True)
 
 def play(browser,id,mobile,viewport):
     with browser.new_context(viewport=viewport,is_mobile=mobile,has_touch=mobile,service_workers='block') as ctx:
