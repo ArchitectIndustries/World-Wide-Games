@@ -326,6 +326,8 @@
   <div class="worldnote">Visual language: monumental solar-stone architecture, jungle reclamation, luminous cybernetic infrastructure and scavenger-field tension. All geometry, code and synthesized audio in this build are original to Architect Industries/ThePlayingClub.</div>
   <p class="warning">This is the first connected ThePlayingClub Cyber Wars district—not a claim that the full seven-world RPG, vehicles, online MMO layer or final production graphics are complete.</p>
 </div></div>
+<script type="importmap">{"imports":{"three":"../../assets/vendor/three-r187/three.module.js"}}</script>
+<script type="module" src="viridia-scene.js"></script>
 <script src="../../assets/wwg-input.js"></script><script src="../../assets/wwg-webgl.js"></script>
 <script src="viridia-renderer.js"></script><script src="viridia-world.js"></script>
 <script src="archive-collection.js"></script>
@@ -3131,7 +3133,26 @@ function pollGamepad(dt){
 }
 
 function drawHumanoid(x,z,color='#a8d8c5',yaw=0,id='resident'){const civic=id==='steward'||id==='archivist',attending=civic&&active&&Math.hypot(x-player.x,z-player.z)<6;if(attending)yaw=Math.atan2(player.x-x,player.z-z);if(viridiaWorld?.person(engine,{id,x,z,color,yaw,reduced:reducedSceneMotion,crouched:id==='player'&&sneaking,time:weather.time,attending,mission:state.mission}))return;engine.cube(x,1.5,z,.75,1.6,.55,color,yaw);engine.cube(x,2.55,z,.62,.62,.62,'#bf9b78',yaw);engine.cube(x-.23,.48,z,.22,.95,.25,'#263b32',yaw);engine.cube(x+.23,.48,z,.22,.95,.25,'#263b32',yaw)}
-function render(){if(!engine)return;const fx=Math.sin(player.yaw)*Math.cos(player.pitch),fz=Math.cos(player.yaw)*Math.cos(player.pitch),fy=Math.sin(player.pitch);let eye,target;if(cameraThird){eye={x:player.x-fx*6,y:(sneaking?3.5:4.2)-fy*2,z:player.z-fz*6};target={x:player.x+fx*2,y:(sneaking?1.1:1.7)+fy*2,z:player.z+fz*2}}else{eye={x:player.x,y:sneaking?1.18:1.75,z:player.z};target={x:player.x+fx*8,y:(sneaking?1.18:1.75)+fy*8,z:player.z+fz*8}}illuminateDistrict(weather.time*1000);engine.begin(eye,target);
+// Read-only snapshot for the remastered renderer (viridia-scene.js). It never
+// writes back, so gameplay, saves, collision and timing are the same either way.
+function remasterFrame(eye,target,fx,fz){
+ const focus=active?nearestInteractable(3.2):null,near=(x,z)=>active&&Math.hypot(x-player.x,z-player.z)<6,face=(x,z,yaw)=>near(x,z)?Math.atan2(player.x-x,player.z-z):yaw;
+ const people=[{id:'steward',x:0,z:8,yaw:face(0,8,Math.PI),attending:near(0,8)},{id:'archivist',x:-31,z:-8,yaw:face(-31,-8,1.2),attending:near(-31,-8)}];
+ for(const [id,p] of peers)if(peerVisible(p))people.push({id:'peer:'+id,x:p.x,z:p.z,yaw:p.yaw||0,color:p.color,wet:riverImmersion(p.x,p.z)});
+ const wet=raft.boarded?0:riverImmersion();if(cameraThird)people.push({id:'player',x:player.x,z:player.z,yaw:player.yaw,sneaking,wet});
+ const t=reducedSceneMotion?0:weather.time,marks=[];if(spoorEnabled)for(let i=spoorMarks.length-1;i>=0&&marks.length<64;i--){const m=spoorMarks[i];if(Math.hypot(m.x-eye.x,m.z-eye.z)<=SPOOR_RANGE)marks.push({x:m.x,z:m.z,yaw:m.yaw,old:m.age>SPOOR_LIFETIME*.66});}
+ return {world:{key:groundSolids,seed:world,solids:groundSolids,interactables,objects:worldObjects,landmark,debris:riverDebris,gates:riverRunGates,pods:RIVER_CARGO_PODS},
+  eye,target,fx,fz,third:cameraThird,player,people,wet,paused:paused||!active,time:weather.time,rain:weather.intensity,reduced:reducedSceneMotion,
+  phase:visualPhaseOverride??(reducedSceneMotion?.24:((weather.time/300000+.24)%1)),hurt:active&&lastDamage?Math.max(0,1-(performance.now()-lastDamage)/600):0,
+  talking:$('#dialogue').style.display==='block'&&focus?.kind==='steward'?'steward':null,focus:focus?{x:focus.x,z:focus.z}:null,
+  enemies,fauna,shots,bolts,particles,aegis:aegisPulse.active>0?aegisPulse.active/PARRY_WINDOW:0,parryRadius:PARRY_RADIUS,
+  cores:state.cores,obelisks:state.obelisks,ownsHome:state.ownsHome,manualFound:state.pilotManualFound,signal:signalEnabled?signalState:null,
+  survey:interactables.find(o=>o.kind==='survey'&&state.surveyActive&&o.route===state.surveyCount%SURVEY_ROUTES.length&&o.step===state.surveyStage)||null,
+  raft,skiffX:((t*5)%116)-58,cover:coverKit.solid,bait:echoBait.active,debris:riverDebris,debrisClock:reducedSceneMotion?0:debrisClock,river:riverRun,
+  cargo:RIVER_CARGO_PODS.map((p,i)=>riverRun.active&&!riverCargo.picked[i]?cargoPosition(p):null),ghost:riverRun.active&&riverRun.bestTrace.length?riverGhostAt(Math.max(0,riverRun.elapsed)):null,
+  shear:riverRun.active?RIVER_SHEAR_CHANNELS:[],spoor:marks,trail:trailMarks.filter(m=>Math.hypot(m.x-eye.x,m.z-eye.z)<=36).map(m=>({x:m.x,z:m.z,yaw:m.yaw,k:Math.max(.12,1-m.age/m.life)})),sentryY:()=>0};
+}
+function render(){if(!engine)return;const fx=Math.sin(player.yaw)*Math.cos(player.pitch),fz=Math.cos(player.yaw)*Math.cos(player.pitch),fy=Math.sin(player.pitch);let eye,target;if(cameraThird){eye={x:player.x-fx*6,y:(sneaking?3.5:4.2)-fy*2,z:player.z-fz*6};target={x:player.x+fx*2,y:(sneaking?1.1:1.7)+fy*2,z:player.z+fz*2}}else{eye={x:player.x,y:sneaking?1.18:1.75,z:player.z};target={x:player.x+fx*8,y:(sneaking?1.18:1.75)+fy*8,z:player.z+fz*8}}illuminateDistrict(weather.time*1000);if(window.CWViridiaScene?.ready&&CWViridiaScene.frame(remasterFrame(eye,target,fx,fz))){sceneMetrics.renderer='viridia-remaster';sceneMetrics.drawCalls=CWViridiaScene.stats.calls;drawMap();renderWeather();return;}engine.begin(eye,target);
   viridiaWorld?.render(engine,eye,{x:fx,z:fz},{time:weather.time,rain:weather.intensity,day:sceneMetrics.day,reduced:reducedSceneMotion,low:innerWidth<=720,mission:state.mission,cores:state.cores,obelisks:state.obelisks,bossDefeated:state.bossDefeated,ownsHome:state.ownsHome,sliceComplete:state.sliceComplete,focus:active?nearestInteractable(3.2):null});
   renderDistrict(eye,fx,fz);
   // Three-cube original poling raft; the player changes its actual world position.
