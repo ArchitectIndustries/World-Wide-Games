@@ -24,7 +24,7 @@ function bootGame(id,probe,{width=960,height=540}={}){
     return e;
   }
   const byKey=k=>{if(!elements.has(k))elements.set(k,element());return elements.get(k)};
-  const document={body:element('body'),documentElement:element('html'),activeElement:null,hidden:false,visibilityState:'visible',
+  const document={body:element('body'),head:element('head'),documentElement:element('html'),activeElement:null,hidden:false,visibilityState:'visible',
     getElementById:i=>byKey('#'+i),querySelector:byKey,querySelectorAll:()=>[],createElement:element,createDocumentFragment:element,
     addEventListener:(n,f)=>on(listeners,n,f),removeEventListener:noop};
   const saved=new Map(),localStorage={getItem:k=>saved.has(k)?saved.get(k):null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)};
