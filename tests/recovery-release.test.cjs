@@ -91,7 +91,9 @@ test('Convergence GLBs are shipped and excluded from the installation cache',()=
  assert.ok(files.includes(drone),'the opt-in Archive drone must be published');
  const coffer='assets/nexus-convergence/archive-coffer.glb';
  assert.ok(files.includes(coffer),'the Archive coffer must be published');
- assert.equal(files.filter(p=>p!==drone&&p!==coffer).length,10,'the existing Convergence model inventory must be preserved');
+ const vista='assets/nexus-convergence/sanctum-vista.glb';
+ assert.ok(files.includes(vista),'the streamed Sanctum vista must be published');
+ assert.equal(files.filter(p=>p!==drone&&p!==coffer&&p!==vista).length,10,'the existing Convergence model inventory must be preserved');
  const entries=JSON.parse(read('sw.js').match(/const ASSETS\s*=\s*(\[[\s\S]*?\]);/)[1]);
  for(const f of files){assert.ok(!entries.includes('./'+f),f);assert.ok(fs.statSync(path.join(dist,f)).size>0,f)}
  assert.ok(release.sha256['games/nexus-fighters/arena.html']);

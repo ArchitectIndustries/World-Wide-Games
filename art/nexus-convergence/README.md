@@ -12,8 +12,8 @@ BLENDER=/path/to/blender art/nexus-convergence/blender/build.sh
 ```
 
 The script rebuilds the editable `.blend` sources in `blender/source/`, exports the
-runtime GLBs to `assets/nexus-convergence/`, and renders the select-screen portraits
-and stage card. A full rebuild takes about 30 seconds on a 4-core CPU with no GPU.
+runtime GLBs to `assets/nexus-convergence/`, and shoots the select-screen portraits and
+HUD faces in a browser from the shipped GLBs (run `npm run build` first for three.js). A full rebuild takes about 30 seconds on a 4-core CPU with no GPU.
 
 | Script | Produces |
 | --- | --- |
@@ -22,7 +22,10 @@ and stage card. A full rebuild takes about 30 seconds on a 4-core CPU with no GP
 | `nxtex.py` | Procedural texture authoring in Blender (numpy): tileable fabric weaves, engraved gold filigree, lamellar armor, hakama cloud pattern, rune glyph sheets, hair strand maps, painted lat-long face and oni-mask sheets, plus glTF-safe textured materials |
 | `build_arcanon.py` | `arcanon.blend` / `arcanon.glb` |
 | `build_raijin.py` | `raijin-kade.blend` / `raijin-kade.glb` |
-| `build_sanctum.py` | `arcane-sanctum.blend` / `.glb` from `assets/nexus-convergence/sanctum-layout.js` (the same layout the gameplay collision uses), plus `sanctum-props.blend` / `.glb` |
+| `sanctum_textures.py` | Original tiling colour/normal/ORM sets (marble, rock, frieze, wood) plus blossom and banner cards, made with numpy and Pillow into `source/textures/` (not tracked; the `.blend` files link to it, so run this before opening them) |
+| `build_sanctum.py` | `arcane-sanctum`, `sanctum-vista` and `sanctum-props` `.blend` / `.glb` from `assets/nexus-convergence/sanctum-layout.js` (the same layout the gameplay collision uses), with ray-traced vertex occlusion |
+| `pack_glb.py` | Quantizes those GLBs for the web (KHR_mesh_quantization) |
+| `../portraits/` | Renders portraits and HUD faces from the shipped GLBs with the in-game materials |
 | `render_preview.py`, `render_portrait.py`, `render_arena.py` | Cycles validation renders |
 
 ## What exists now (benchmark quality, not final art)
@@ -31,8 +34,9 @@ and stage card. A full rebuild takes about 30 seconds on a 4-core CPU with no GP
 | --- | --- | --- |
 | Arcanon | Art pass 2 (matched to the owner's roster concept): sculpted head with a painted face sheet, voluminous swept-back silver hair built from tapered clumps, deep violet coat with a tall flared collar and six split, pointed tails with gold trim and rune lines, ivory tabard with gold chevrons and violet diamond emblems, layered gold pauldrons with spikes, bell sleeves with ivory lining, translucent astral cape and two veil ribbons carrying glowing rune circles, tall gold-greaved boots, crescent-and-armillary staff with an astral orb and crystal spear tip, diamond rune cards. Ascendant (Astral Archmage) mesh: halo, astral wings, crown, waist rune rings | 29,294 body + 2,928 Ascendant |
 | Raijin Kade | Art pass 2: oni menpo (sculpted snarl, painted pearl mask with red lacquer markings, ember eye slits, fangs) with small swept horns, slick black hair, tall topknot and a wide wild ponytail on a 2-bone chain, gorget, pearl lamellar do and layered sode, twisted red rope belt with bow knot and long tassels, black hakama aprons with a grey cloud pattern, kusazuri, suneate with red trim, glowing red katana and saya. Ascendant (Thunder Sovereign) mesh: storm crest, lightning ring, armor glow, extended energy blade | 17,458 body + 1,502 Ascendant |
-| Arcane Sanctum | Floating island floor with baked stone texture, rune inlays, balustrade, two daises, altar with portal gate and spires, four broken pillars, two Ley Spring launch pads, backdrop isles, crystals and blossom trees | 25,898 |
-| Props | Rune crate, arcane urn, Nexus Fragment | 2,068 |
+| Arcane Sanctum | Art pass 3: paved marble court with a brass compass star, rune band and glowing conduits, panelled daises with friezes, altar and portal gate with swirling veil, four broken fluted pillars, ruined arcade with banners and braziers, balustrade, two Ley Spring pads, blossom trees, cliffed isle | 87,773 |
+| Sanctum vista (streamed after start) | Distant floating isles, towers, waterfalls and a ringed arc | 26,756 |
+| Props | Rune crate, arcane urn, Nexus Fragment | 5,910 |
 
 Arcanon has a 26-bone rig and Raijin Kade a 22-bone rig (a 19-bone humanoid plus weapon, cape, hair and artifact bones). Each has 23 named
 Actions: Idle, Run, Jump, Fall, Land, Dash, Light1-3, Heavy, Special, AirAttack, Guard,

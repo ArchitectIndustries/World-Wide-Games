@@ -74,7 +74,8 @@ with sync_playwright() as pw:
     p.on("response",lambda r:assets.add(r.url.split("/")[-1]) if r.ok and r.url.endswith(".glb") else None)
     p.goto(BASE+"/games/nexus-fighters/arena.html",wait_until="domcontentloaded")
     expect(p.locator("#loadStatus")).to_have_text("Ready.",timeout=60000)
-    assert len(assets)==4,assets
+    # The distant vista streams in after the match can start, so it may or may not have landed yet.
+    assert assets-{"sanctum-vista.glb"}=={"arcanon.glb","raijin-kade.glb","arcane-sanctum.glb","sanctum-props.glb"},assets
     p.locator("#mode").select_option("training")
     p.locator("#quality").select_option("low")
     p.locator("#motion").select_option("reduced")
