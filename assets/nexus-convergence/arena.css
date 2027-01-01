@@ -106,3 +106,21 @@ button.primary:disabled{filter:grayscale(1);opacity:.6;cursor:wait}
   .archive-preview .btns button{height:48px;font-size:9px}
   .archive-preview .overlay{z-index:10}
 }
+
+/* Sanctum touch dock must not move between pointerup and the delayed click.
+   Live FPS/controller text used to rewrap the bottom-anchored flex toolbar. */
+@media (pointer:coarse) and (max-width:680px){
+  html:not(.archive-preview) #game:has(#touch:not([hidden])) .toolbar{
+    right:12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:3px;pointer-events:none
+  }
+  html:not(.archive-preview) #game:has(#touch:not([hidden])) .toolbar button{
+    min-width:0;height:36px;padding:3px 4px;font-size:11px;line-height:1.1;pointer-events:auto
+  }
+  html:not(.archive-preview) #game:has(#touch:not([hidden])) .toolbar .fight-keys{display:none}
+  html:not(.archive-preview) #game:has(#touch:not([hidden])) .toolbar :is(.perf,.pad-hud){
+    grid-column:1/-1;width:100%;max-width:none;min-width:0;overflow:hidden;pointer-events:none;box-sizing:border-box
+  }
+  html:not(.archive-preview) #game:has(#touch:not([hidden])) .toolbar .perf{height:16px;line-height:16px;white-space:nowrap;text-overflow:ellipsis}
+  html:not(.archive-preview) #game:has(#touch:not([hidden])) .toolbar .pad-hud{height:32px;padding:3px 7px;line-height:13px;overflow-wrap:anywhere}
+}
