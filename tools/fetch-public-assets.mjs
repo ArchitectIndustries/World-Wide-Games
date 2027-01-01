@@ -22,7 +22,8 @@ const approvedEntries=new Map([
   ['package/build/three.module.js','assets/vendor/three-r187/three.module.js'],
   ['package/examples/jsm/loaders/GLTFLoader.js','assets/vendor/three-r187/examples/jsm/loaders/GLTFLoader.js'],
   ['package/examples/jsm/utils/BufferGeometryUtils.js','assets/vendor/three-r187/examples/jsm/utils/BufferGeometryUtils.js'],
-  ['package/examples/jsm/utils/SkeletonUtils.js','assets/vendor/three-r187/examples/jsm/utils/SkeletonUtils.js']
+  ['package/examples/jsm/utils/SkeletonUtils.js','assets/vendor/three-r187/examples/jsm/utils/SkeletonUtils.js'],
+  ['package/examples/jsm/libs/meshopt_decoder.module.js','assets/vendor/three-r187/examples/jsm/libs/meshopt_decoder.module.js']
 ]);
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 function integrityDescriptor(value){

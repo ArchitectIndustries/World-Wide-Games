@@ -1,3 +1,11 @@
+# Cyber Wars 0.67: Living Canopy, January 1, 2027
+
+A new WebGL 2 presentation of Viridia with Blender models made for this game. Buildings, props, trees,
+the Relic Warden, sentries, grazers, clothing, rigs and animation are original. Human anatomy starts from
+the CC0 Blender Studio Human Base Meshes; surface scans, understory plants and rocks start from CC0 Poly
+Haven assets. Gameplay, saves and canon are unchanged, and the 0.66 renderer remains as the fallback.
+Details and file hashes are in [the upgrade record](../../docs/Cyber-Wars-visual-upgrade.md).
+
 # Cyber Wars 0.66 — Canopy Archive, November 26, 2026
 
 This update makes the existing Canopy Archive usable: the archivist opens a

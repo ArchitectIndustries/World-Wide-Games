@@ -18,3 +18,7 @@ The same pinned archive also supplies three unmodified example modules, extracte
 - `examples/jsm/loaders/GLTFLoader.js` (from `package/examples/jsm/loaders/GLTFLoader.js`): 119,861 bytes; SHA-256 `532ac726e120039acbcd6cf54328c57acbf7b438176afaa6951257126d11bff1`.
 - `examples/jsm/utils/BufferGeometryUtils.js`: 39,153 bytes; SHA-256 `7bda2a8ba836b2bcf67cb938d4b9e1bb5d1b1bc616817103ed858c0b58296ce7`.
 - `examples/jsm/utils/SkeletonUtils.js`: 11,535 bytes; SHA-256 `b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f`.
+
+## Meshopt decoder for Cyber Wars (added January 1, 2027)
+
+- `examples/jsm/libs/meshopt_decoder.module.js`: 29,256 bytes; SHA-256 `d428e73a000057c6c94bfcedc3412d0c2dc14ca8800e88553aab05113ad2bf19`. Unmodified from the same pinned archive; the decoder is by Arseny Kapoulkine, MIT. It unpacks the compressed Cyber Wars models.
