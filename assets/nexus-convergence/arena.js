@@ -471,6 +471,15 @@ function noise(dur, vol = 0.2, freq = 1200) {
   f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = vol;
   src.buffer = b; src.connect(f).connect(g).connect(a.destination); src.start();
 }
+// Start silent when the site's own settings say so; the Sound button still works.
+(function followSiteSound() {
+  let site = {};
+  try { site = JSON.parse(localStorage.getItem('wwg:prefs')) || {}; } catch { /* unreadable settings: keep the default */ }
+  if (site.muted !== true && site.volume !== 0 && params.get('muted') !== '1') return;
+  muted = true;
+  $('muteBtn').textContent = 'Sound off';
+  $('muteBtn').setAttribute('aria-pressed', 'true');
+})();
 const SFX = {
   swing: () => noise(0.12, 0.08, 2400), hit: (h) => { noise(0.14, h ? 0.35 : 0.22, 700); tone(h ? 90 : 140, 0.18, 'triangle', 0.25, 0.5); },
   cast: () => tone(880, 0.25, 'sawtooth', 0.06, 0.3), collect: () => { tone(660, 0.1, 'sine', 0.12); setTimeout(() => tone(990, 0.12, 'sine', 0.12), 70); setTimeout(() => tone(1320, 0.16, 'sine', 0.1), 140); },
