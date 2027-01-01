@@ -5,7 +5,9 @@
   const safeStore={
     read(key,fallback){try{const raw=memory.has(key)?memory.get(key):localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw);}catch{storageNotice();return fallback;}},
     write(key,value){const raw=JSON.stringify(value);memory.set(key,raw);try{localStorage.setItem(key,raw);return true;}catch{storageNotice();return false;}},
-    best(key,value){const previous=this.read(key,0);const best=Math.max(Number.isFinite(previous)?previous:0,Number.isFinite(value)?value:0);this.write(key,best);return best;},
+    // A damaged save must never be shown as a score.
+    high(key){const value=this.read(key,0);return Number.isFinite(value)&&value>0?value:0;},
+    best(key,value){const best=Math.max(this.high(key),Number.isFinite(value)?value:0);this.write(key,best);return best;},
     available(){return !storageFailed;}
   };
   function sound(button){let ac=null;const query=new URLSearchParams(location.search);const parsed=Number(query.get('volume')??'.7'),volume=Number.isFinite(parsed)?Math.max(0,Math.min(1,parsed)):.7;const locked=query.get('muted')==='1'||volume===0;let enabled=!locked&&safeStore.read('wwg:arcade:sound',true)!==false;
