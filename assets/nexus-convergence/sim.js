@@ -281,15 +281,17 @@ const BUSY = new Set(['attack', 'hit', 'knockdown', 'getup', 'dash', 'pickup', '
 
 function setState(f, state) { f.state = state; f.st = 0; }
 
-function startMove(s, f, key, foe) {
+function startMove(s, f, key, foe, aim = null) {
   const c = FIGHTERS[f.char];
   const mv = c.moves[key];
   f.move = key;
   f.moveHit = [];
   setState(f, 'attack');
-  // Soft lock-on: snap toward a nearby opponent in front, Power Stone style.
+  // Neutral attacks face the duel target even after a retreat. A deliberate
+  // direction outside the assist cone keeps manual aim, including dash attacks.
+  if (aim !== null) f.facing = aim;
   const dx = foe.x - f.x, dz = foe.z - f.z, d = hyp(dx, dz), ang = Math.atan2(dx, dz);
-  if (foe.state !== 'ko' && (d < 6 || mv.proj || mv.seek) && (Math.abs(wrapAngle(ang - f.facing)) < 1.9 || mv.seek || d < 2.5)) f.facing = ang;
+  if (foe.state !== 'ko' && (d < 6 || mv.proj || mv.seek) && (aim === null || Math.abs(wrapAngle(ang - f.facing)) < 1.9 || mv.seek || d < 2.5)) f.facing = ang;
   if (mv.cooldown) f.cooldown = mv.cooldown;
   s.events.push({type: 'swing', who: f.idx, move: key, label: mv.label || null});
 }
@@ -297,7 +299,9 @@ function startMove(s, f, key, foe) {
 function moveOf(f) { return FIGHTERS[f.char].moves[f.move]; }
 
 function tryDamage(s, att, def, mv, ox, oz, isProj) {
-  if (def.state === 'ko' || def.invuln > 0) return false;
+  // A grounded heavy finisher guarantees an escape. Do not restart knockdown
+  // (or the KO countdown) by repeatedly hitting a defenseless fighter.
+  if (s.phase !== 'fight' || def.hp <= 0 || def.state === 'knockdown' || def.state === 'ko' || def.invuln > 0) return false;
   const c = FIGHTERS[def.char];
   let dmg = mv.dmg * (att && att.asc > 0 ? 1.25 : 1) * (def.asc > 0 ? 0.8 : 1);
   const facingHit = Math.cos(wrapAngle(Math.atan2(ox - def.x, oz - def.z) - def.facing)) > -0.2;
@@ -314,7 +318,7 @@ function tryDamage(s, att, def, mv, ox, oz, isProj) {
     if (!guardBreak) {
       const chip = isProj && c.guardKind === 'barrier' ? 0 : dmg * 0.15;
       const hpBefore = def.hp;
-      def.hp = Math.max(0, def.hp - chip);
+      def.hp = Math.max(s.training ? 1 : 0, def.hp - chip);
       if (s.sentinel) creditOpponentHit(s.sentinel,{attacker:att?.idx,victim:def.idx,hpBefore,hpAfter:def.hp});
       def.vx += Math.sin(Math.atan2(def.x - ox, def.z - oz)) * 2;
       def.vz += Math.cos(Math.atan2(def.x - ox, def.z - oz)) * 2;
@@ -356,16 +360,16 @@ function dropHeld(s, f) {
   f.held = -1;
 }
 
-function meleeHits(s, f, foe, mv) {
-  if (f.moveHit.includes(foe.idx)) return;
+function meleeHits(s, {f, foe, mv, facing, moveHit}) {
+  if (moveHit.includes(foe.idx)) return;
   const dx = foe.x - f.x, dz = foe.z - f.z, dy = foe.y - f.y, d = hyp(dx, dz);
   if (Math.abs(dy) > (mv.aoe ? 2.2 : 1.6)) return;
   if (mv.aoe) { if (d > mv.aoe + RADIUS) return; }
   else {
     if (d > mv.reach + RADIUS) return;
-    if (mv.arc < 360 && d > 0.6 && Math.abs(wrapAngle(Math.atan2(dx, dz) - f.facing)) > (mv.arc * Math.PI / 360)) return;
+    if (mv.arc < 360 && d > 0.6 && Math.abs(wrapAngle(Math.atan2(dx, dz) - facing)) > (mv.arc * Math.PI / 360)) return;
   }
-  if (tryDamage(s, f, foe, mv, f.x, f.z, false)) f.moveHit.push(foe.idx);
+  if (tryDamage(s, f, foe, mv, f.x, f.z, false)) moveHit.push(foe.idx);
 }
 
 function spawnProjectiles(s, f, foe, mv) {
@@ -378,7 +382,7 @@ function spawnProjectiles(s, f, foe, mv) {
   s.events.push({type: 'cast', who: f.idx, kind: p.kind});
 }
 
-function updateFighter(s, f, foe, inp, prevBits) {
+function updateFighter(s, f, foe, inp, prevBits, strikes) {
   const c = FIGHTERS[f.char];
   const pressed = (b) => inp[b] && !(prevBits & (1 << BUTTONS.indexOf(b)));
   const L = s.layout;
@@ -410,8 +414,13 @@ function updateFighter(s, f, foe, inp, prevBits) {
   } else switch (f.state) {
     case 'idle': case 'run': case 'jump': case 'fall': case 'guard': {
       const air = !f.grounded;
-      if (f.state === 'guard' && !inp.guard) setState(f, 'idle');
-      if (!air && inp.guard && f.held < 0 && f.state !== 'guard') { setState(f, 'guard'); }
+      const roll = f.buf === 'dash' && f.dashCd === 0;
+      if (f.state === 'guard' && (!inp.guard || roll)) setState(f, 'idle');
+      if (!air && inp.guard && !roll && f.held < 0 && f.state !== 'guard') {
+        // Orient once on entry. Crossing behind a held guard still works.
+        f.facing = Math.atan2(foe.x - f.x, foe.z - f.z);
+        setState(f, 'guard');
+      }
       if (f.state === 'guard') { f.vx *= 0.7; f.vz *= 0.7; break; }
       // movement
       const sp = c.speed * speedMul * (air ? 0.95 : 1);
@@ -425,6 +434,7 @@ function updateFighter(s, f, foe, inp, prevBits) {
       }
       if (!air) setState2(f, moving ? 'run' : 'idle');
       else setState2(f, f.vy > 0 ? 'jump' : 'fall');
+      const attack = key => startMove(s, f, key, foe, moving ? Math.atan2(mx, mz) : null);
       // actions (held object first)
       if (f.held >= 0) {
         if (take('light') || take('heavy') || take('interact') || take('special')) { setState(f, 'throw'); f.thrown = false; }
@@ -433,11 +443,11 @@ function updateFighter(s, f, foe, inp, prevBits) {
       }
       if (take('ascend')) {
         if (f.asc === 0 && f.res >= 100 && !air) { setState(f, 'transform'); f.vx = f.vz = 0; s.events.push({type: 'transform', who: f.idx}); break; }
-        if (f.asc > 0 && f.res >= ULT_COST) { f.res -= ULT_COST; startMove(s, f, 'U', foe); f.ult = true; s.events.push({type: 'ultimate', who: f.idx, label: c.moves.U.label}); break; }
+        if (f.asc > 0 && f.res >= ULT_COST) { f.res -= ULT_COST; attack('U'); f.ult = true; s.events.push({type: 'ultimate', who: f.idx, label: c.moves.U.label}); break; }
       }
-      if (take('dash') && f.dashCd === 0) { setState(f, 'dash'); f.dashCd = 30; const a = moving ? Math.atan2(mx, mz) : f.facing; f.dashA = a; f.invuln = 10; s.events.push({type: 'dash', who: f.idx}); break; }
+      if (f.dashCd === 0 && take('dash')) { setState(f, 'dash'); f.dashCd = 30; const a = moving ? Math.atan2(mx, mz) : f.facing; f.dashA = a; f.invuln = 10; s.events.push({type: 'dash', who: f.idx}); break; }
       if (air) {
-        if ((take('light') || take('heavy')) && !f.airUsed) { f.airUsed = true; startMove(s, f, 'A', foe); }
+        if ((take('light') || take('heavy')) && !f.airUsed) { f.airUsed = true; attack('A'); }
         break;
       }
       if (take('jump')) { f.vy = c.jump; f.grounded = false; setState(f, 'jump'); s.events.push({type: 'jump', who: f.idx}); break; }
@@ -450,9 +460,9 @@ function updateFighter(s, f, foe, inp, prevBits) {
         }
         if (best) { setState(f, 'pickup'); f.target = best.id; f.vx = f.vz = 0; f.facing = Math.atan2(best.x - f.x, best.z - f.z); break; }
       }
-      if (take('light')) { startMove(s, f, 'L1', foe); break; }
-      if (take('heavy')) { startMove(s, f, f.asc > 0 ? 'AH' : 'H', foe); break; }
-      if (take('special') && f.cooldown === 0) { startMove(s, f, f.asc > 0 ? 'AS' : 'S', foe); break; }
+      if (take('light')) { attack('L1'); break; }
+      if (take('heavy')) { attack(f.asc > 0 ? 'AH' : 'H'); break; }
+      if (f.cooldown === 0 && take('special')) { attack(f.asc > 0 ? 'AS' : 'S'); break; }
       break;
     }
     case 'attack': {
@@ -467,7 +477,11 @@ function updateFighter(s, f, foe, inp, prevBits) {
       else if (f.grounded) { f.vx *= 0.75; f.vz *= 0.75; }
       if (inActive) {
         if (mv.proj) { if (t === mv.startup + 1) spawnProjectiles(s, f, foe, mv); }
-        else meleeHits(s, f, foe, mv);
+        else {
+          if (!mv.aoe && t === mv.startup + 1) s.events.push({type: 'active', who: f.idx, move: f.move});
+          // Store the active swing, even if a cancel queues the next attack below.
+          strikes.push({f, foe, mv, facing: f.facing, moveHit: f.moveHit});
+        }
         if (mv.aoe && t === mv.startup + 1) s.events.push({type: 'aoe', who: f.idx, r: mv.aoe, x: f.x, y: f.y, z: f.z, asc: f.asc > 0});
         if (t === mv.startup + 1) breakCratesNear(s, f, mv);
       }
@@ -713,8 +727,12 @@ export function step(s, inputs) {
   else if (s.phase === 'fight' && !s.training) { if (--s.timer <= 0) endRound(s, 'time'); }
   else if (s.phase === 'roundEnd') { if (--s.phaseT <= 0) { if (s.winner >= 0) { s.phase = 'matchEnd'; s.events.push({type: 'match', winner: s.winner}); } else { s.round++; resetRound(s); s.events.push({type: 'round', round: s.round}); } } }
   const [a, b] = s.fighters;
-  updateFighter(s, a, b, ins[0], a.prev);
-  updateFighter(s, b, a, ins[1], b.prev);
+  // Resolve both defensive inputs before either fighter's melee can connect.
+  // Equal-tick swings trade, and P2 has the same parry window as P1.
+  const strikes = [];
+  updateFighter(s, a, b, ins[0], a.prev, strikes);
+  updateFighter(s, b, a, ins[1], b.prev, strikes);
+  for (const swing of strikes) meleeHits(s, swing);
   a.prev = encodeInput(ins[0]) >> 10;
   b.prev = encodeInput(ins[1]) >> 10;
   separate(a, b);

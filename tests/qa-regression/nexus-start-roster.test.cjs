@@ -28,6 +28,7 @@ function rig(){
   loadGLB(file){let ok,no;const promise=new Promise((yes,reject)=>{ok=yes;no=reject});loads.push({file,ok,no});return promise;},
   tameEmissive(){},setupArena(){ctx.arenaRoot={};},arenaRoot:null,console:{error(e){errors.push(e);}},
   scene:{add(n){if(n.char===draft.attachError)throw Error('synthetic attach failure');nodes.add(n)},remove(n){nodes.delete(n)}},
+  GLOW:{},prepareRig(){return Object.assign(()=>{},{restore(){}});},
   SkeletonUtils:{clone(model){if(model.char===draft.cloneError)throw Error('synthetic construction failure');const root={char:model.char,traverse(){},add(){}};created.push(root);return root;}},
   THREE:{RingGeometry:class{rotateX(){}},CircleGeometry:class{rotateX(){return this}},PointLight:Effect,Mesh:Effect,MeshBasicMaterial:class{},Color:class{},AnimationMixer:Mixer,Vector3:class{}},
   renderer:{shadowMap:{},setPixelRatio(){}},key:{},camera:{position:{clone(){}}},devicePixelRatio:1,
