@@ -130,7 +130,7 @@ test('Vandal cache fallback stays open and empty after recovery, including reloa
  updateVault(paused,true,0,false);assert.equal(paused.open,partial);
  assert.ok(src.includes('updateVault(vault,s.raided,dt,reducedMotion)'));
  const main=fs.readFileSync(path.join(root,'games/space-pirate/main.js'),'utf8');
- assert.ok(main.includes('world.render(state,paused||motion?0:dt,motion)'));
+ assert.ok(main.includes('world.render(state,paused||motion?0:visualDt,motion)'));
  assert.ok(src.includes('g.visible=!!vault||active'));assert.ok(src.includes('beacon.visible=ring.visible=active'));
 });
 

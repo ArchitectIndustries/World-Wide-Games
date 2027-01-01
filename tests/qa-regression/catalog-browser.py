@@ -488,6 +488,24 @@ def nexus(page, mobile):
 
 
 
+def space_pirate(page, mobile):
+    expect(page.locator('#renderer')).not_to_have_text('INITIALIZING', timeout=10000)
+    expect(page.locator('#error')).to_be_hidden()
+    page.locator('#start').click()
+    expect(page.locator('#menu')).to_be_hidden()
+    expect(page.locator('#location')).to_contain_text('KESTREL')
+    before = page.locator('#map').evaluate("c => c.toDataURL()")
+    page.keyboard.down('ArrowRight')
+    page.wait_for_timeout(650)
+    page.keyboard.up('ArrowRight')
+    assert page.locator('#map').evaluate("c => c.toDataURL()") != before, 'player radar did not move'
+    page.keyboard.press('p')
+    expect(page.locator('#paused')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(page.locator('#paused')).to_be_hidden()
+    print('Space Pirate actual renderer:', page.locator('#renderer').text_content(), flush=True)
+
+
 def game_paths(game):
     prefix = f'games/{game}/'
     names = ['index.html', 'game.js', 'engine.js', 'style.css'] if game == 'aurora-hockey' else ['index.html']
@@ -548,7 +566,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--base', required=True)
     parser.add_argument('--chrome', default=os.getenv('CHROME_BIN'))
-    parser.add_argument('--game', choices=['lattice-armada', 'astral-menagerie', 'orbit-breaker', 'aurora-hockey', 'nexus-fighters'])
+    parser.add_argument('--game', choices=['lattice-armada', 'astral-menagerie', 'orbit-breaker', 'aurora-hockey', 'nexus-fighters', 'space-pirate'])
     parser.add_argument('--candidate-checks', action='store_true')
     parser.add_argument('--expected-root', type=Path)
     parser.add_argument('--expected-commit')
@@ -557,7 +575,7 @@ def main():
         parser.error('--expected-commit requires --expected-root')
     if args.candidate_checks and args.game not in ('lattice-armada', 'astral-menagerie', 'aurora-hockey', 'orbit-breaker'):
         parser.error('--candidate-checks requires a supported repair game')
-    games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit), ('aurora-hockey', aurora), ('nexus-fighters', nexus)]
+    games = [('lattice-armada', lattice), ('astral-menagerie', astral), ('orbit-breaker', orbit), ('aurora-hockey', aurora), ('nexus-fighters', nexus), ('space-pirate', space_pirate)]
     if args.game:
         games = [(game, play) for game, play in games if game == args.game]
     failures = []
