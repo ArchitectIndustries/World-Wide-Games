@@ -2,7 +2,9 @@
 (function browser(){
  const E=window.TPC_ROYAL,$=id=>document.getElementById(id),board=$('board'),mode=$('mode'),side=$('side'),difficulty=$('difficulty'),start=$('start'),pause=$('pause'),status=$('status'),history=$('history'),promotion=$('promotion'),claim=$('claim'),resign=$('resign'),copy=$('copy'),flip=$('flip'),reset=$('restart'),mute=$('mute');
  const names={p:'pawn',r:'rook',n:'knight',b:'bishop',q:'queen',k:'king'},colors={w:'Ivory',b:'Obsidian'},SAVE='tpc:royal-tactics:v1';
- let g=E.game(),started=false,paused=false,orientation='w',human='w',selected=-1,focused=E.index('e2'),moves=[],pending=[],worker=null,timeout=null,serial=0,thinking=false,ranked=true,reported=false,config={mode:'solo',difficulty:'standard'},muted=false,audio=null,notice='',record={rookie:0,standard:0,master:0};
+ // Mute and Volume come from the site's settings; .7 is the site's default level.
+ const sitePrefs=(()=>{try{return JSON.parse(localStorage.getItem('wwg:prefs'))||{};}catch{return{};}})(),loudness=Number.isFinite(sitePrefs.volume)?Math.max(0,Math.min(1,sitePrefs.volume))/.7:1;
+ let g=E.game(),started=false,paused=false,orientation='w',human='w',selected=-1,focused=E.index('e2'),moves=[],pending=[],worker=null,timeout=null,serial=0,thinking=false,ranked=true,reported=false,config={mode:'solo',difficulty:'standard'},muted=sitePrefs.muted===true,audio=null,notice='',record={rookie:0,standard:0,master:0};
  try{const v=JSON.parse(localStorage.getItem(SAVE)||'null');if(v)for(const k of Object.keys(record))if(Number.isSafeInteger(v[k])&&v[k]>=0)record[k]=Math.min(999999,v[k]);}catch{notice='Local records are unavailable.';}
  const art={
  p:'<circle cx="32" cy="20" r="10"/><path d="M25 29H39L44 48H20Z"/>',
@@ -17,7 +19,7 @@
  function arrangement(){const active=document.activeElement,keep=squares.includes(active);for(let j=0;j<64;j++)board.append(squares[orientation==='w'?j:63-j]);if(keep)active.focus();}
  function navigate(e,i){if(e.key==='Escape'){cancelPromotion();selected=-1;render();return;}const delta={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];if(!delta)return;e.preventDefault();const j=orientation==='w'?i:63-i,r=j>>3,c=j&7,nr=r+delta[0],nc=c+delta[1];if(nr<0||nr>7||nc<0||nc>7)return;focused=orientation==='w'?nr*8+nc:63-(nr*8+nc);for(let k=0;k<64;k++)squares[k].tabIndex=k===focused?0:-1;squares[focused].focus();}
  function canAct(){return started&&!paused&&!thinking&&g.result.kind==='playing'&&(config.mode==='local'||g.p.turn===human);}
- function tone(f=420){if(muted)return;try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;audio=audio||new A();if(audio.state==='suspended')audio.resume().catch(()=>{});const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;o.type='sine';o.frequency.setValueAtTime(f,t);v.gain.setValueAtTime(.035,t);v.gain.exponentialRampToValueAtTime(.001,t+.13);o.connect(v);v.connect(audio.destination);o.start(t);o.stop(t+.14);}catch{}}
+ function tone(f=420){if(muted||!loudness)return;try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;audio=audio||new A();if(audio.state==='suspended')audio.resume().catch(()=>{});const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;o.type='sine';o.frequency.setValueAtTime(f,t);v.gain.setValueAtTime(.035*loudness,t);v.gain.exponentialRampToValueAtTime(.001,t+.13);o.connect(v);v.connect(audio.destination);o.start(t);o.stop(t+.14);}catch{}}
  function stopAI(){serial++;if(timeout!==null)clearTimeout(timeout);timeout=null;if(worker){worker.terminate();worker=null;}thinking=false;}
  function cancelPromotion(){pending=[];promotion.hidden=true;}
  function select(i){if(!canAct()||pending.length)return;focused=i;const options=moves.filter(m=>m.from===selected&&m.to===i);if(options.length){if(options.length>1){pending=options;promotion.hidden=false;$('promote-q').focus();render();}else commit(options[0]);return;}selected=g.p.board[i]?.[0]===g.p.turn?(selected===i?-1:i):-1;render();}
@@ -47,6 +49,6 @@
  $('promote-cancel').addEventListener('click',()=>{cancelPromotion();render();squares[focused].focus();});
  claim.addEventListener('click',()=>{if(canAct()&&E.claim(g)){stopAI();render();}});resign.addEventListener('click',()=>{if(canAct()&&confirm('Resign this match?')){E.resign(g,g.p.turn);stopAI();render();}});
  copy.addEventListener('click',async()=>{const v=pgn();try{await navigator.clipboard.writeText(v);$('notice').textContent='PGN copied.';}catch{$('pgn').hidden=false;$('pgn').value=v;$('pgn').focus();$('pgn').select();}});
- mute.addEventListener('click',()=>{muted=!muted;mute.textContent=muted?'Sound off':'Sound on';mute.setAttribute('aria-pressed',String(muted));});document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused)setPause(true);});window.addEventListener('pagehide',stopAI);
+ const syncMute=()=>{mute.textContent=muted?'Sound off':'Sound on';mute.setAttribute('aria-pressed',String(muted));};syncMute();mute.addEventListener('click',()=>{muted=!muted;syncMute();});document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused)setPause(true);});window.addEventListener('pagehide',stopAI);
  setup();
 })();

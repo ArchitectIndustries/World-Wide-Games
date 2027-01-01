@@ -93,7 +93,8 @@ modeB.onclick=()=>{if(guideOpen||suspended)return;setMode(mode==='circuit'?'ai':
 const keys1={up:0,down:0,left:0,right:0},keys2={up:0,down:0,left:0,right:0};
 const p1={x:210,y:270,vx:0,vy:0,r:24,cd:0,drive:0,driveTime:0,lastHit:0};const p2={x:750,y:270,vx:0,vy:0,r:24,cd:0,drive:0,driveTime:0,lastHit:0};const ball={x:480,y:270,vx:0,vy:0,r:15,lastTouch:0};const particles=[];
 function rival(){return RIVALS[Math.min(stage,RIVALS.length-1)]}
-function tone(freq=320,dur=.05,type='sine',vol=.025){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=freq;g.gain.value=vol;o.connect(g);g.connect(audio.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+dur);o.stop(audio.currentTime+dur)}catch{}}
+const sitePrefs=(()=>{try{return JSON.parse(localStorage.getItem('wwg:prefs'))||{};}catch{return{};}})(),loudness=Number.isFinite(sitePrefs.volume)?Math.max(0,Math.min(1,sitePrefs.volume))/.7:1;
+function tone(freq=320,dur=.05,type='sine',vol=.025){if(sitePrefs.muted||!loudness)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=freq;g.gain.value=vol*loudness;o.connect(g);g.connect(audio.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+dur);o.stop(audio.currentTime+dur)}catch{}}
 function emit(event,score=null,extra={}){
   try{
     const message={type:'wwg:game-event',game:'glasswing-polo',event,

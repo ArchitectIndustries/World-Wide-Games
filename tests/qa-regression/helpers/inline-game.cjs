@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.join(__dirname,'../../..');
 
-function bootGame(id,probe,{width=960,height=540}={}){
+function bootGame(id,probe,{width=960,height=540,storage={},globals={}}={}){
   const dir=path.join(root,'games',id),html=fs.readFileSync(path.join(dir,'index.html'),'utf8');
   const listeners=new Map(),frames=[],elements=new Map();
   let now=1000;
@@ -14,7 +14,7 @@ function bootGame(id,probe,{width=960,height=540}={}){
   const gl=()=>new Proxy({},{get:(o,k)=>k in o?o[k]:typeof k==='string'&&/^[A-Z_0-9]+$/.test(k)?1:()=>1});
   function element(tag='div'){
     const own=new Map(),classes=new Set();
-    const e={tagName:tag.toUpperCase(),style:{setProperty:noop},dataset:{},children:[],own,hidden:false,disabled:false,textContent:'',innerHTML:'',value:'',
+    const e={tagName:tag.toUpperCase(),style:{setProperty:noop},dataset:{},children:[],own,options:Array.from({length:12},()=>({})),hidden:false,disabled:false,textContent:'',innerHTML:'',value:'',
       width:960,height:540,clientWidth:960,clientHeight:540,
       classList:{add:(...c)=>c.forEach(x=>classes.add(x)),remove:(...c)=>c.forEach(x=>classes.delete(x)),contains:c=>classes.has(c),toggle(c,f){const v=f===undefined?!classes.has(c):!!f;v?classes.add(c):classes.delete(c);return v}},
       getContext:kind=>kind==='2d'?context2d():gl(),getBoundingClientRect:()=>({left:0,top:0,right:width,bottom:height,width,height}),
@@ -27,12 +27,13 @@ function bootGame(id,probe,{width=960,height=540}={}){
   const document={body:element('body'),head:element('head'),documentElement:element('html'),activeElement:null,hidden:false,visibilityState:'visible',
     getElementById:i=>byKey('#'+i),querySelector:byKey,querySelectorAll:()=>[],createElement:element,createDocumentFragment:element,
     addEventListener:(n,f)=>on(listeners,n,f),removeEventListener:noop};
-  const saved=new Map(),localStorage={getItem:k=>saved.has(k)?saved.get(k):null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)};
+  const saved=new Map(Object.entries(storage)),localStorage={getItem:k=>saved.has(k)?saved.get(k):null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)};
   const window={document,localStorage,navigator:{getGamepads:()=>[]},performance:{now:()=>now},location:{search:'',origin:'http://test',href:'http://test/',reload:noop},
     innerWidth:width,innerHeight:height,devicePixelRatio:1,console,URLSearchParams,
     addEventListener:(n,f)=>on(listeners,n,f),removeEventListener:noop,postMessage:noop,matchMedia:()=>({matches:false,addEventListener:noop}),
     requestAnimationFrame:f=>frames.push(f),cancelAnimationFrame:noop,setTimeout:()=>1,clearTimeout:noop,setInterval:()=>1,clearInterval:noop,getComputedStyle:()=>({})};
-  window.window=window.self=window.globalThis=window;window.parent={postMessage:noop};
+  window.window=window.self=window.globalThis=window;window.parent={postMessage:noop};Object.assign(window,globals);
+  const bodyTag=/<body([^>]*)>/.exec(html);for(const [,k,v] of bodyTag?bodyTag[1].matchAll(/data-([\w-]+)="([^"]*)"/g):[])document.body.dataset[k.replace(/-(\w)/g,(_,c)=>c.toUpperCase())]=v;
   const sandbox=vm.createContext(window);
   const scripts=[...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)];
   scripts.forEach((m,i)=>{
@@ -41,7 +42,7 @@ function bootGame(id,probe,{width=960,height=540}={}){
     if(i===scripts.length-1){
       const hook='\n;globalThis.__probe=()=>('+probe+');\n',end=code.lastIndexOf('})();');
       // Keep the probe inside the page's closure when the page has one.
-      code=end>=0&&/^\s*(?:'use strict';\s*)?\(\(\)=>\{/.test(code)?code.slice(0,end)+hook+code.slice(end):code+hook;
+      code=end>=0&&/^\s*(?:'use strict';\s*)?(?:\(\(\)=>|\(function\s*\w*\(\))\s*\{/.test(code)?code.slice(0,end)+hook+code.slice(end):code+hook;
     }
     vm.runInContext(code,sandbox,{filename:id+'#'+i});
   });
